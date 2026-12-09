@@ -261,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091625" defer></script>
+<script src="fb.js?v=202612091629" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -408,8 +408,9 @@ function fits(p,g,pa){const meal=mealOf(pa);if(meal==="Colazione"||meal==="Spunt
 // Scheda del piatto: ingredienti per le persone di casa e passaggi per prepararlo.
 async function recipeSteps(t){const r=await call("get_values",{spreadsheetId:RICETTE,range:"'"+t.replace(/'/g,"''")+"'!A1:A400"});const v=(r.values||[]).map(x=>String(x[0]||""));
  const i=v.findIndex(x=>/^procedimento/i.test(x.trim()));if(i<0)return[];const out=[];for(let k=i+1;k<v.length;k++){if(!v[k].trim()){if(out.length)break;continue}if(/^valori nutrizionali/i.test(v[k]))break;out.push(v[k])}return out}
-async function aiSteps(p,pers){const ing=p.ingr.filter(i=>i.n&&!(i.q!==""&&+i.q===0)).map(i=>(i.q!==""?i.q+" "+i.u+" ":"")+i.n).join(", ");
- const o=await aiJson("Scrivi in italiano i passaggi per preparare il piatto «"+p.nome+"» per "+pers+(pers===1?" persona":" persone")+", in modo semplice e veloce per una cucina di casa"+(p.pasto==="Bimbi"?" (è per bambini: niente piccante)":"")+". Ingredienti (quantità per 2 persone"+(p.pasto==="Colazione"||p.pasto==="Spuntino"?", ma è una porzione":"")+"): "+(ing||"non indicati: deducili dal nome")+". "+(p.note?"Nota: "+p.note+". ":"")+(CFG.dieta!=="onnivora"&&p.pasto!=="Bimbi"?"L'alimentazione è "+DIETA_TXT+": non aggiungere ingredienti che non vanno bene. ":"")+"Usa solo gli ingredienti elencati più acqua, sale, pepe, spezie ed erbe. Indica tempi e fuoco. Rispondi SOLO con JSON: {\"tempo\":\"es. 25 minuti\",\"passi\":[\"Metti a bollire...\",\"...\"]}");
+async function aiSteps(p,pers){const noIng=!p.ingr.some(i=>i.n&&!(i.q!==""&&+i.q===0)),ing=p.ingr.filter(i=>i.n&&!(i.q!==""&&+i.q===0)).map(i=>(i.q!==""?i.q+" "+i.u+" ":"")+i.n).join(", ");
+ const o=await aiJson("Scrivi in italiano i passaggi per preparare il piatto «"+p.nome+"» per "+pers+(pers===1?" persona":" persone")+", in modo semplice e veloce per una cucina di casa"+(p.pasto==="Bimbi"?" (è per bambini: niente piccante)":"")+". Ingredienti (quantità per 2 persone"+(p.pasto==="Colazione"||p.pasto==="Spuntino"?", ma è una porzione":"")+"): "+(ing||"non indicati: deducili dal nome")+". "+(p.note?"Nota: "+p.note+". ":"")+(CFG.dieta!=="onnivora"&&p.pasto!=="Bimbi"?"L'alimentazione è "+DIETA_TXT+": non aggiungere ingredienti che non vanno bene. ":"")+(noIng?"Gli ingredienti non ci sono: proponili tu, con le quantità per 2 persone in grammi (o pz), adatti a un piatto veloce e ricco di proteine. ":"Usa solo gli ingredienti elencati più acqua, sale, pepe, spezie ed erbe. ")+"Indica tempi e fuoco. Rispondi SOLO con JSON: {\"tempo\":\"es. 25 minuti\","+(noIng?"\"ingredienti\":[{\"n\":\"nome\",\"q\":0,\"u\":\"g\"}],":"")+"\"passi\":[\"Metti a bollire...\",\"...\"]}");
+ if(noIng&&o&&Array.isArray(o.ingredienti)&&o.ingredienti.length){p.ingr=o.ingredienti.filter(x=>x&&x.n).map(x=>{const xn=String(x.n).trim(),lx=xn.toLowerCase(),f=ALIM.find(a=>a.n.toLowerCase()===lx||(a.syn||[]).some(y=>y.toLowerCase()===lx)),n=f?f.n:xn,q=num(x.q);return{n,q:q>0?Math.round(q):"",u:x.u||"g",r:repOf(n)}});p.ingr.push(...COND.filter(c=>!p.ingr.some(r=>r.n.toLowerCase()===c.toLowerCase())).map(c=>({n:c,q:0,u:"g",r:repOf(c)})));if(/^Creato dal menù/i.test(p.note||""))p.note="";save("Piatti","Ingredienti")}
  const L=(o&&Array.isArray(o.passi)?o.passi:[]).map(x=>String(x).replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean);if(!L.length)throw{message:"nessun passaggio"};return(o.tempo?"Tempo: "+String(o.tempo).trim()+"\n":"")+L.join("\n")}
 function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g,pa);return}
  const meal=mealOf(pa),pers=meal==="Pranzo"||meal==="Cena"?(pa===KIDS?0:+CFG.persone||2):1,k=pers&&p.pasto!=="Colazione"&&p.pasto!=="Spuntino"&&!p.ric?pers/2:1;
@@ -417,7 +418,7 @@ function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g
  const ing=p.ingr.filter(i=>i.n),zero=ing.filter(i=>i.q!==""&&+i.q===0),used=ing.filter(i=>!(i.q!==""&&+i.q===0));
  const dose=p.ric?"Dosi della ricetta intera ("+(p.porz||"?")+" porzioni)":pers?"Dosi per "+pers+(pers===1?" persona":" persone"):"Dosi come nel piatto";
  $("#sh").innerHTML='<h2>'+esc(p.nome)+'</h2><p class="sub">'+esc(g)+" · "+esc(PL(pa))+(p.prot?" · "+esc(p.prot):"")+(p.ric?" · dal ricettario":"")+'</p>'+
-  (p.note&&!/^Dal (diario|ricettario)|^Archivio di base$/.test(p.note)?'<p class="sub">'+esc(p.note)+'</p>':"")+
+  (p.note&&!/^Dal (diario|ricettario)|^Archivio di base$|^Creato dal menù/i.test(p.note)?'<p class="sub">'+esc(p.note)+'</p>':"")+
   '<h3 style="margin:14px 0 6px">Ingredienti</h3><p class="sub" style="margin:0 0 6px">'+esc(dose)+'</p>'+
   (used.length?'<ul style="margin:0 0 6px;padding-left:20px">'+used.map(i=>'<li>'+esc(i.n)+(fq(i)?' <b>'+esc(fq(i))+'</b>':"")+'</li>').join("")+'</ul>':'<p class="sub">Nessun ingrediente inserito.</p>')+
   (zero.length?'<p class="sub" style="font-size:13px">Se servono: '+esc(zero.map(i=>i.n).join(", "))+'</p>':"")+
@@ -430,8 +431,9 @@ function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g
   if($("#dsed"))$("#dsed").onclick=()=>{$("#dsteps").innerHTML='<textarea id="dsta" rows="9" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">'+esc(p.proc||"")+'</textarea><p class="sub" style="font-size:13px">Un passaggio per riga. La prima riga può essere «Tempo: 20 minuti».</p><button type="button" class="btn pri" id="dssv">Salva i passaggi</button>';
    $("#dssv").onclick=()=>{p.proc=$("#dsta").value.trim();save("Piatti");showSteps(p.proc)}};
   if($("#dsre"))$("#dsre").onclick=()=>gen()};
- const gen=async()=>{$("#dsteps").innerHTML='<p class="sub">Scrivo i passaggi…</p>';
-  try{p.proc=await aiSteps(p,pers||2);save("Piatti");if($("#dsteps"))showSteps(p.proc)}
+ const gen=async()=>{$("#dsteps").innerHTML='<p class="sub">'+(p.ingr.some(i=>i.n)?"Scrivo i passaggi con l\'IA…":"Il piatto non ha ingredienti: li propongo io con i passaggi…")+' (di solito pochi secondi; se Gemini è al limite ci mette di più e poi te lo dico)</p>';
+  const had=p.ingr.some(i=>i.n);
+  try{p.proc=await aiSteps(p,pers||2);save("Piatti");if(!had&&p.ingr.some(i=>i.n)&&$("#dsteps")){openDish(g,pa);return}if($("#dsteps"))showSteps(p.proc)}
   catch(e){const mm=e&&e.message||"errore";if(!$("#dsteps"))return;$("#dsteps").innerHTML='<p class="sub">'+(mm==="CHIAVE_MANCANTE"?"Per farli scrivere all\'IA serve la chiave Gemini (⚙ Impostazioni).":mm==="QUOTA"?"Il limite gratuito di Gemini per ora è finito: riprova più tardi.":"Non sono riuscito a scriverli ("+esc(mm)+").")+'</p><p><button type="button" class="btn" id="dsed2">Scrivili tu</button> <button type="button" class="btn" id="dsre2">Riprova</button></p>';
    $("#dsre2").onclick=gen;$("#dsed2").onclick=()=>{showSteps("Scrivi qui i passaggi");$("#dsed").click()}}};
  if(p.ric){recipeSteps(p.ric).then(L=>{if(!$("#dsteps"))return;if(L.length)showSteps(L.join("\n"),"ric");else if(p.proc)showSteps(p.proc);else gen()}).catch(()=>{if(p.proc)showSteps(p.proc);else gen()})}
