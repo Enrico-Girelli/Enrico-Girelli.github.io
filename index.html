@@ -257,14 +257,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612092018";
+window.APPV="202612092045";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612092018" defer></script>
+<script src="fb.js?v=202612092045" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -393,6 +393,11 @@ function renderWeek(){
 }
 const noDish=n=>{n=String(n||"").trim();return!n||/\?/.test(n)||/^(uguale|natale|befana|santo stefano|capodanno|pasqua|fuori|avanzi|niente|digiuno)\b/i.test(n)||/^(cena|pranzo) (aziendale|fuori|dai|da |al ristorante)/i.test(n)};
 let lastNewDish=null;
+// Pasto scritto a mano: come per le stime del diario, l'IA ricava ingredienti e quantità e il piatto nasce completo.
+async function fillNewDish(p,g,pa){$("#sh").innerHTML='<h2>'+esc(p.nome)+'</h2><p class="sub">Piatto nuovo: stimo ingredienti e quantità'+((p.pasto==="Colazione"||p.pasto==="Spuntino")?" per una persona":" per 2 persone")+' e scrivo come si prepara… (qualche secondo)</p>';openOv();
+ try{p.proc=await aiSteps(p,(p.pasto==="Colazione"||p.pasto==="Spuntino")?1:2);if(/^Creato dal menù/i.test(p.note||""))p.note="Ingredienti stimati dall'IA: controlla le quantità";save("Piatti","Ingredienti");if($("#sh"))openDish(g,pa)}
+ catch(e){const mm=e&&e.message||"errore";$("#sh").innerHTML='<h2>'+esc(p.nome)+'</h2><p class="sub">L\'ho messo nel menù e tra i Piatti, ma non sono riuscito a stimare gli ingredienti ('+esc(mm==="CHIAVE_MANCANTE"?"manca la chiave Gemini in ⚙ Impostazioni":mm==="QUOTA"?"limite di Gemini raggiunto":mm)+').</p><div class="acts"><span></span><button type="button" class="btn" id="aiLater">Più tardi</button><button type="button" class="btn" id="aiRetry">Riprova</button><button type="button" class="btn pri" id="aiNow">Li scrivo io</button></div>';
+  $("#aiLater").onclick=closeOv;$("#aiRetry").onclick=()=>fillNewDish(p,g,pa);$("#aiNow").onclick=()=>openEdit(p.id)}}
 function askIngr(){const p=lastNewDish;lastNewDish=null;if(!p||!byId(p.id)){closeOv();return}
  $("#sh").innerHTML='<h2>Piatto nuovo</h2><p class="sub">«'+esc(p.nome)+'» non c\'era tra i piatti: l\'ho aggiunto ai Piatti e messo nel menù. Vuoi inserire adesso gli ingredienti? Servono per la lista della spesa e per il diario.</p><div class="acts"><span></span><button type="button" class="btn" id="aiLater">Più tardi</button><button type="button" class="btn pri" id="aiNow">Sì, inserisci gli ingredienti</button></div>';
  $("#aiLater").onclick=closeOv;$("#aiNow").onclick=()=>openEdit(p.id)}
@@ -412,7 +417,7 @@ function fits(p,g,pa){const meal=mealOf(pa);if(meal==="Colazione"||meal==="Spunt
 async function recipeSteps(t){const r=await call("get_values",{spreadsheetId:RICETTE,range:"'"+t.replace(/'/g,"''")+"'!A1:A400"});const v=(r.values||[]).map(x=>String(x[0]||""));
  const i=v.findIndex(x=>/^procedimento/i.test(x.trim()));if(i<0)return[];const out=[];for(let k=i+1;k<v.length;k++){if(!v[k].trim()){if(out.length)break;continue}if(/^valori nutrizionali/i.test(v[k]))break;out.push(v[k])}return out}
 async function aiSteps(p,pers){const noIng=!p.ingr.some(i=>i.n&&!(i.q!==""&&+i.q===0)),ing=p.ingr.filter(i=>i.n&&!(i.q!==""&&+i.q===0)).map(i=>(i.q!==""?i.q+" "+i.u+" ":"")+i.n).join(", ");
- const o=await aiJson("Scrivi in italiano i passaggi per preparare il piatto «"+p.nome+"» per "+pers+(pers===1?" persona":" persone")+", in modo semplice e veloce per una cucina di casa"+(p.pasto==="Bimbi"?" (è per bambini: niente piccante)":"")+". Ingredienti (quantità per 2 persone"+(p.pasto==="Colazione"||p.pasto==="Spuntino"?", ma è una porzione":"")+"): "+(ing||"non indicati: deducili dal nome")+". "+(p.note?"Nota: "+p.note+". ":"")+(CFG.dieta!=="onnivora"&&p.pasto!=="Bimbi"?"L'alimentazione è "+DIETA_TXT+": non aggiungere ingredienti che non vanno bene. ":"")+(noIng?"Gli ingredienti non ci sono: proponili tu, con le quantità per 2 persone in grammi (o pz), adatti a un piatto veloce e ricco di proteine. ":"Usa solo gli ingredienti elencati più acqua, sale, pepe, spezie ed erbe. ")+"Indica tempi e fuoco. Rispondi SOLO con JSON: {\"tempo\":\"es. 25 minuti\","+(noIng?"\"ingredienti\":[{\"n\":\"nome\",\"q\":0,\"u\":\"g\"}],":"")+"\"passi\":[\"Metti a bollire...\",\"...\"]}");
+ const o=await aiJson("Scrivi in italiano i passaggi per preparare il piatto «"+p.nome+"» per "+pers+(pers===1?" persona":" persone")+", in modo semplice e veloce per una cucina di casa"+(p.pasto==="Bimbi"?" (è per bambini: niente piccante)":"")+". Ingredienti (quantità per 2 persone"+(p.pasto==="Colazione"||p.pasto==="Spuntino"?", ma è una porzione":"")+"): "+(ing||"non indicati: deducili dal nome")+". "+(p.note?"Nota: "+p.note+". ":"")+(CFG.dieta!=="onnivora"&&p.pasto!=="Bimbi"?"L'alimentazione è "+DIETA_TXT+": non aggiungere ingredienti che non vanno bene. ":"")+(noIng?"Gli ingredienti non ci sono: deducili dal nome o dalla descrizione del piatto e proponili tu, con quantità realistiche per "+((p.pasto==="Colazione"||p.pasto==="Spuntino")?"UNA persona":"2 persone adulte")+" in grammi (o pz), compresi condimenti e contorni se descritti. Se un ingrediente corrisponde a uno di questa tabella usa ESATTAMENTE quel nome: "+ALIM.map(f=>f.n).slice(0,400).join("; ")+". ":"Usa solo gli ingredienti elencati più acqua, sale, pepe, spezie ed erbe. ")+"Indica tempi e fuoco. Rispondi SOLO con JSON: {\"tempo\":\"es. 25 minuti\","+(noIng?"\"ingredienti\":[{\"n\":\"nome\",\"q\":0,\"u\":\"g\"}],":"")+"\"passi\":[\"Metti a bollire...\",\"...\"]}");
  if(noIng&&o&&Array.isArray(o.ingredienti)&&o.ingredienti.length){p.ingr=o.ingredienti.filter(x=>x&&x.n).map(x=>{const xn=String(x.n).trim(),lx=xn.toLowerCase(),f=ALIM.find(a=>a.n.toLowerCase()===lx||(a.syn||[]).some(y=>y.toLowerCase()===lx)),n=f?f.n:xn,q=num(x.q);return{n,q:q>0?Math.round(q):"",u:x.u||"g",r:repOf(n)}});p.ingr.push(...COND.filter(c=>!p.ingr.some(r=>r.n.toLowerCase()===c.toLowerCase())).map(c=>({n:c,q:0,u:"g",r:repOf(c)})));if(/^Creato dal menù/i.test(p.note||""))p.note="";save("Piatti","Ingredienti")}
  const L=(o&&Array.isArray(o.passi)?o.passi:[]).map(x=>String(x).replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean);if(!L.length)throw{message:"nessun passaggio"};return(o.tempo?"Tempo: "+String(o.tempo).trim()+"\n":"")+L.join("\n")}
 function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g,pa);return}
@@ -480,7 +485,7 @@ function openPick(g,pa){
   const items=S.piatti.map(p=>({nome:p.nome,pid:p.id,tag:"piatto"})).concat(usedFree().map(f=>({nome:f.nome,pid:"",tag:"scritto a mano"+(f.n>1?" ×"+f.n:"")})));
   const seen=new Set();return items.map(i=>({...i,s:sc(i.nome)})).filter(i=>i.s>0&&!seen.has(i.nome.toLowerCase())&&seen.add(i.nome.toLowerCase())).sort((a,b)=>b.s-a.s||a.nome.length-b.nome.length).slice(0,6)};
  $("#pfree").insertAdjacentHTML("afterend",'<div id="pfs"></div>');
- {let tm;$("#pfree").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{const v=$("#pfree").value.trim(),L=v.length>=3?simDish(v).filter(i=>i.nome.toLowerCase()!==v.toLowerCase()):[];
+ {let tm;$("#pfree").addEventListener("input",()=>{clearTimeout(tm);tm=setTimeout(()=>{if(!$("#pfree")||!$("#pfs"))return;const v=$("#pfree").value.trim(),L=v.length>=3?simDish(v).filter(i=>i.nome.toLowerCase()!==v.toLowerCase()):[];
   $("#pfs").innerHTML=L.length?'<p class="sub" style="margin:8px 0 6px">Già usati, simili a quello che scrivi:</p>'+L.map((i,k)=>'<button type="button" class="btn" data-fs="'+k+'" style="display:block;width:100%;text-align:left;margin-bottom:6px">'+esc(i.nome)+' <small style="color:var(--mut)">· '+esc(i.tag)+'</small></button>').join(""):"";
   $("#pfs").onclick=e=>{const b=e.target.closest("[data-fs]");if(!b)return;const i=L[+b.dataset.fs];lastNewDish=null;setSlot(g,pa,i.pid,i.nome);askIngr()}},250)})}
  $("#pq").oninput=e=>{q=e.target.value.toLowerCase();draw()};
@@ -490,7 +495,7 @@ function openPick(g,pa){
   if(!d){d={id:"b"+Date.now().toString(36),nome:fo.n,pasto:meal,tipo:"Veloce",prot:"",note:"Prodotto confezionato (codice "+code+")",ric:"",porz:"",val:null,
    ingr:[{n:fo.n,q:fo.gpz||fo.gconf?1:"",u:fo.gpz?"pz":fo.gconf?"conf":"g",r:repOf(fo.n)}]};S.piatti.push(d);save("Piatti","Ingredienti")}
   setSlot(g,pa,d.id,d.nome);closeOv();toast("Aggiunto: "+d.nome)});
- $("#pfok").onclick=()=>{const v=$("#pfree").value.trim();if(v){lastNewDish=null;setSlot(g,pa,"",v);askIngr()}};
+ $("#pfok").onclick=()=>{const v=$("#pfree").value.trim();if(!v)return;lastNewDish=null;setSlot(g,pa,"",v);const nd=lastNewDish;lastNewDish=null;if(nd&&byId(nd.id))fillNewDish(nd,g,pa);else closeOv()};
  $("#pdel").onclick=()=>{setSlot(g,pa,"","");closeOv()};if($("#pdia"))$("#pdia").onclick=()=>openDiario(g,pa,m);$("#pclose").onclick=closeOv;
 }
 async function aiJson(prompt){let o=null;
