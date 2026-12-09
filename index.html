@@ -263,7 +263,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091829" defer></script>
+<script src="fb.js?v=202612091833" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -316,7 +316,7 @@ function unwrap(r){let p=r&&("payload" in r)?r.payload:r;if(typeof p==="string")
  if(p&&Array.isArray(p.content)&&p.content[0]&&p.content[0].text){try{p=JSON.parse(p.content[0].text)}catch(e){}}
  if(p&&p.structuredContent)p=p.structuredContent;return p||{}}
 const GAS=typeof google!=="undefined"&&google.script&&google.script.run;
-const run=(fn,...a)=>new Promise((res,rej)=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;rej({code:"timeout",message:"Il database non ha risposto in tempo"})}},40000);google.script.run.withSuccessHandler(r=>{if(!done){done=true;clearTimeout(t);res(r)}}).withFailureHandler(e=>{if(!done){done=true;clearTimeout(t);rej({code:"errore Google",message:String(e&&e.message||e)})}})[fn](...a)});
+const run=(fn,...a)=>new Promise((res,rej)=>{let done=false;const t=setTimeout(()=>{if(!done){done=true;rej({code:"timeout",message:fn==="gemini"?"Gemini non ha risposto in tempo":"Il database non ha risposto in tempo"})}},fn==="gemini"?95000:40000);google.script.run.withSuccessHandler(r=>{if(!done){done=true;clearTimeout(t);res(r)}}).withFailureHandler(e=>{if(!done){done=true;clearTimeout(t);rej({code:"errore Google",message:String(e&&e.message||e)})}})[fn](...a)});
 async function call(tool,input){if(GAS)return await run("api",tool,input);return unwrap(await mcp.callTool(SRV,tool,input))}
 async function readTab(name){const p=await call("get_values",{spreadsheetId:SID,range:name+"!A1:Z5000"});if(!Array.isArray(p.values)&&!p.range)throw{code:"risposta_inattesa"};const v=(p.values||[]).slice(1);prevRows[name]=v.length;return v}
 
@@ -668,8 +668,8 @@ async function aiSearch(q){
  const ask=g=>"Prodotto alimentare \""+q+"\" venduto in Italia. "+(g?"Cerca su internet, sul sito del produttore, di un supermercato o in un database di etichette: ":"Usando quello che sai dell'etichetta di questo prodotto, indica: ")+"peso netto della confezione, peso di una porzione o di un pezzo o monoporzione, e i valori nutrizionali per 100 g. Se ci sono più versioni scegli la più comune. Non inventare: se un dato non lo conosci con buona sicurezza metti null.\nRispondi SOLO con un oggetto JSON, senza altro testo: {\"nome\":\"\",\"marca\":\"\",\"quantita\":\"testo, es. 2 x 113 g\",\"gconf\":numero o null,\"porzione\":\"testo\",\"gpz\":numero o null,\"kcal\":n,\"prot\":n,\"carb\":n,\"zuc\":n,\"grassi\":n,\"saturi\":n,\"fibre\":n,\"sale\":n (grammi di sale per 100 g),\"fonte\":\"url della pagina usata o null\"}";
  const tries=[];GMODELS.forEach(m=>tries.push([m,true]));GMODELS.forEach(m=>tries.push([m,false]));let last="",quota=false;
  for(const[m,g]of tries){const body={contents:[{role:"user",parts:[{text:ask(g)}]}]};if(g)body.tools=[{google_search:{}}];let r;
-  try{r=await run("gemini",m,body)}catch(e){const msg=e&&e.message||"";if(/CHIAVE_MANCANTE/.test(msg))throw{message:"CHIAVE_MANCANTE"};throw e}
-  if(r.code===404||r.code===429||r.code===403||r.code===400){if(r.code===429)quota=true;try{last="Gemini ("+r.code+"): "+JSON.parse(r.text).error.message.slice(0,120)}catch(e){last="Gemini ("+r.code+")"}continue}
+  try{r=await run("gemini",m,body)}catch(e){const msg=e&&e.message||"";if(/CHIAVE_MANCANTE/.test(msg))throw{message:"CHIAVE_MANCANTE"};last=msg||"errore";continue}
+  if(r.code===404||r.code===429||r.code===403||r.code===400||r.code===504||r.code===503||r.code===500){if(r.code===429)quota=true;try{last="Gemini ("+r.code+"): "+JSON.parse(r.text).error.message.slice(0,120)}catch(e){last="Gemini ("+r.code+")"}continue}
   if(r.code!==200){last="Gemini ("+r.code+")";continue}
   let o,c;try{const j=JSON.parse(r.text);c=(j.candidates||[])[0]||{};const txt=((c.content||{}).parts||[]).map(p=>p.text||"").join("");const a=txt.indexOf("{"),b=txt.lastIndexOf("}");o=JSON.parse(txt.slice(a,b+1))}catch(e){last="risposta non leggibile";continue}
   const nn=v=>v===null||v===undefined||v===""?null:Number(String(v).replace(",","."));
