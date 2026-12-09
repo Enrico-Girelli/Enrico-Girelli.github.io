@@ -1,5 +1,5 @@
 // Tiene in memoria l'app per aprirla anche senza rete; i dati li gestisce Firebase.
-const C="menu-202612092128";
+const C="menu-202612092133";
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(["./","index.html","fb.js?v="+C.slice(5),"manifest.webmanifest","icon-192.png"])).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin)return;
