@@ -261,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091658" defer></script>
+<script src="fb.js?v=202612091711" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -592,7 +592,7 @@ function portionRows(m){const p=byId(m.pid);if(!p||!p.ingr.some(i=>i.n))return[{
   return{n:i.n,q:(i.u==="g"||i.u==="ml")?Math.round(q):+q.toFixed(2),u:i.u==="kg"?"g":i.u==="l"?"ml":i.u}})}
 function localSplit(t){return t.split(/,|\s+con\s+|\s+e\s+|\s+ed\s+|\s+al\s+|\s+alla\s+|\s+allo\s+|\s+ai\s+|\s+alle\s+/i).map(x=>x.trim()).filter(Boolean).map(n=>({n:n.charAt(0).toUpperCase()+n.slice(1),q:"",u:"g"}))}
 function dRow(r){return '<div class="drow"><div class="ing" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;margin:0"><input data-k="n" list="alimlist" placeholder="Ingrediente" style="grid-column:1/-1" value="'+esc(r.n)+'"><input data-k="q" inputmode="decimal" placeholder="'+(r.qb?"q.b.":"Q.tà")+'" value="'+esc(r.q===""?"":String(r.q).replace(".",","))+'"><select data-k="u">'+uopts(r.u)+'</select><button type="button" class="x" aria-label="Togli">×</button></div><div class="dst"></div></div>'}
-function ensureList(){let d=document.getElementById("alimlist");if(!d){d=document.createElement("datalist");d.id="alimlist";document.body.appendChild(d)}d.innerHTML=ALIM.map(f=>'<option value="'+esc(f.n)+'">').join("")}
+function ensureList(){let d=document.getElementById("alimlist");if(!d){d=document.createElement("datalist");d.id="alimlist";document.body.appendChild(d)}d.innerHTML=ricFoods().map(f=>'<option value="'+esc(f.n)+'" label="dal tuo ricettario">').join("")+ALIM.map(f=>'<option value="'+esc(f.n)+'">').join("")}
 async function estimateMeal(text){const names=ALIM.map(f=>f.n).join("; ");
  const prompt="Una persona italiana (alimentazione "+DIETA_TXT+") descrive quello che ha mangiato, spesso fuori casa: \""+text+"\".\nStima gli alimenti e le quantità realistiche di UNA persona adulta per ciascuno, in grammi (bevande in ml come grammi). Se un piatto è composto (es. pizza, lasagne, panino) puoi lasciarlo come un unico alimento con il suo peso totale.\nSe un alimento corrisponde a uno di questa tabella usa ESATTAMENTE quel nome e non dare i valori: "+names+".\nPer gli alimenti che non sono nella tabella dai i valori nutrizionali medi per 100 g (piatti tipici italiani da ristorante o pizzeria).\nRispondi SOLO con JSON: {\"titolo\":\"titolo breve del pasto\",\"alimenti\":[{\"n\":\"nome\",\"g\":numero,\"tabella\":true|false,\"v\":{\"kcal\":n,\"prot\":n,\"carb\":n,\"zuc\":n,\"grassi\":n,\"saturi\":n,\"fibre\":n,\"sale\":n} oppure null}]}";
  let o=null;
@@ -778,7 +778,7 @@ async function saveInviato(ds,pasto,meta,mode,oldDesc){try{const v=await readInv
 let lastGia="";
 const AIBOX=open=>{const inner='<textarea id="dtxt" rows="3" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Es. pizza margherita intera, una birra media, metà tiramisù"></textarea><div class="bar" style="margin:8px 0 0"><button type="button" class="btn pri" id="dai">Stima quantità e valori</button></div><p class="sub" id="daimsg" role="status" style="margin:6px 0 0"></p>';
  return open?'<div class="fld" style="border:1px solid var(--line);border-radius:14px;padding:12px"><label for="dtxt">Mangiato fuori o a occhio? Descrivi cosa hai mangiato</label>'+inner+'</div>':'<details class="fld" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600;color:var(--leafd)">Hai mangiato anche altro? Descrivilo e stimo quantità e valori</summary><div style="margin-top:8px">'+inner+'<small style="color:var(--mut)">Gli alimenti stimati si aggiungono a quelli della lista qui sotto.</small></div></details>'};
-function openDiario(g,pa,m,mode){const add=mode==="add",edit=mode&&mode.edit?mode.edit:null;
+function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&mode.edit?mode.edit:null;
  const d=m.date?parseYmd(m.date):addDays(parseYmd(wk),GIORNI.indexOf(g)),pasto=PORD.includes(pa)?pa:"Cena",p=byId(m.pid),ric=!add&&!!(p&&p.ric&&p.val&&p.val.g)&&!(edit&&!edit.dn);
  ensureList();let cur=null;const key=(m.date||wk)+"|"+g+"|"+pa+(add?"|add":edit?"|edit":"")+(m.free?"|free":"");const dr0=getDraft(),restored=edit||(dr0&&dr0.key===key?dr0:null);
  const free=!!m.free&&!add;
@@ -1177,7 +1177,7 @@ function renderPiatti(){
 }
 const opts=(arr,v)=>arr.map(o=>"<option"+(o===v?" selected":"")+">"+esc(o)+"</option>").join("");
 function knownFoods(){const m=new Map();S.piatti.forEach(p=>p.ingr.forEach(i=>{if(!i.n)return;const c=canon(i.n,i.r);if(!m.has(c.n.toLowerCase()))m.set(c.n.toLowerCase(),c)}));
- (typeof ALIM!=="undefined"?ALIM:[]).forEach(f=>{const k=f.n.toLowerCase();if(!m.has(k))m.set(k,{n:f.n,r:repOf(f.n)})});return[...m.values()]}
+ (typeof ALIM!=="undefined"?[...ALIM,...ricFoods()]:[]).forEach(f=>{const k=f.n.toLowerCase();if(!m.has(k))m.set(k,{n:f.n,r:repOf(f.n)})});return[...m.values()]}
 const STOPW=/^(di|del|della|dei|delle|in|al|alla|e|con|senza|per|da)$/i;
 function similarFoods(name){const raw=String(name||"").trim();if(raw.length<3)return[];const c=canon(raw),k=c.n.toLowerCase(),all=knownFoods();
  if(all.some(f=>f.n.toLowerCase()===raw.toLowerCase()))return[];
