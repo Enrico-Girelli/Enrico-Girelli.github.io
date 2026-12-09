@@ -47,6 +47,8 @@ button{cursor:pointer;border:0;background:none}
 .fbbtn.pri{background:var(--leaf,#2f7d4f);border-color:var(--leaf,#2f7d4f);color:#fff}
 .fblab{display:block;margin:10px 0 4px;font-weight:600}.fblab input{display:block;width:100%;box-sizing:border-box;min-height:46px;margin-top:6px;padding:0 12px;border:1px solid var(--line,#ccc);border-radius:12px;font:inherit;background:var(--card,#fff);color:inherit}
 .fbsmall{font-size:14px;opacity:.8}.fbsel{display:block;width:100%;min-height:46px;margin-top:6px;padding:0 10px;border:1px solid var(--line,#ccc);border-radius:12px;font:inherit;background:var(--card,#fff);color:inherit}.fbchk{display:flex;gap:10px;align-items:center;margin:12px 0;font-weight:600}.fbchk input{width:22px;height:22px}.fberr{color:#b3261e;font-weight:600}.fbcode{font-size:30px;font-weight:800;letter-spacing:4px}
+#fbinst{position:fixed;left:10px;right:10px;bottom:10px;z-index:10000;display:flex;gap:10px;align-items:center;padding:12px 12px 12px 16px;border-radius:16px;background:#1d4a30;color:#fff;font:15px/1.35 system-ui,-apple-system,Roboto,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#fbinst>div{flex:1}#fbinst .fbbtn{margin:0;background:#fff;color:#1d4a30;border-color:#fff}.fbinstx{background:transparent;border:0;color:#fff;font-size:20px;min-width:40px;min-height:40px;cursor:pointer}
 #fbgear{margin-left:8px;min-width:40px;min-height:40px;border-radius:10px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font-size:20px;cursor:pointer}
 </style>
 </head>
@@ -259,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091558" defer></script>
+<script src="fb.js?v=202612091612" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
