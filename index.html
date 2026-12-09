@@ -259,7 +259,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091520" defer></script>
+<script src="fb.js?v=202612091533" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1283,27 +1283,35 @@ $("#drel").onclick=()=>{$("#dbody").innerHTML='<p class="sub">Leggo il diario…
 let RIC={list:null,cat:"",q:"",busy:false,cache:{}};
 
 const RHEAD=["Ingrediente","Grammi","Kcal","Proteine (g)","Carboidrati (g)","Grassi (g)","di cui saturi (g)","Fibre (g)","Sodio (mg)","Potassio (mg)","Calcio (mg)","Ferro (mg)","Magnesio (mg)","Zinco (mg)","Folati (µg)","Vitamina C (mg)","Iodio (µg)"],RKEYS=["kcal","prot","carb","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","zinco","folati","vitc","iodio"];
-async function aiRecipeRead(src,cats){
+async function aiRecipeRead(src,cats,imgs){imgs=imgs||[];
  const isUrl=/^https?:\/\/\S+$/.test(src.split(/\s+/)[0]||"");
- const prompt="Leggi questa ricetta"+(isUrl?" (apri il link; se è un reel o un video usa la descrizione e quello che riesci a ricavare)":"")+" e trascrivila in italiano.\n---\n"+src+"\n---\n"+
+ const prompt="Leggi questa ricetta"+(imgs.length?" dalle immagini allegate (screenshot di un post, di un video o di un sito: leggi titolo, ingredienti, dosi e passaggi scritti nelle immagini)":"")+(isUrl?" (apri il link; se è un reel o un video usa la descrizione e quello che riesci a ricavare)":"")+" e trascrivila in italiano.\n---\n"+(src||"(solo immagini)")+"\n---\n"+
   "Poi calcola i valori nutrizionali: per OGNI ingrediente dai i grammi usati nella ricetta (converti cucchiai, pezzi ecc. in grammi realistici) e i valori per 100 g di quell'ingrediente (tabelle CREA o USDA; per prodotti confezionati usa valori tipici di etichetta). Non contare il sale aggiunto 'quanto basta'. Stima anche il peso finale della preparazione dopo la cottura (resa) e il numero di porzioni.\n"+
   "Categoria: scegli una tra "+cats.join(", ")+".\n"+
   "Rispondi SOLO con JSON valido, senza testo prima o dopo: {\"titolo\":\"\",\"fonte\":\"autore o sito, data se nota\",\"categoria\":\"\",\"porzioni\":4,\"peso_finale_g\":0,\"ingredienti_testo\":[\"200 g di ...\"],\"procedimento\":[\"1. ...\"],\"note\":\"\",\"tabella\":[{\"n\":\"nome preciso dell'ingrediente\",\"g\":0,\"v\":{\"kcal\":0,\"prot\":0,\"carb\":0,\"grassi\":0,\"saturi\":0,\"fibre\":0,\"sodio\":0,\"potassio\":0,\"calcio\":0,\"ferro\":0,\"magnesio\":0,\"zinco\":0,\"folati\":0,\"vitc\":0,\"iodio\":0}}]} (sodio, potassio, calcio, ferro, magnesio, zinco, vitamina C in mg; folati e iodio in µg).";
- let last="",quota=false;
- for(const m of GMODELS){for(const tools of [[{url_context:{}},{google_search:{}}],[{google_search:{}}],null]){let r;
-  const body={contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:.3}};if(tools)body.tools=tools;
+ let last="",quota=false,ok=false;const parts=[{text:prompt},...imgs.map(b=>({inline_data:{mime_type:"image/jpeg",data:b}}))];
+ const tcfg=isUrl?[[{url_context:{}},{google_search:{}}],null]:[null];
+ for(const m of GMODELS){for(const tools of tcfg){let r;
+  const body={contents:[{role:"user",parts}],generationConfig:{temperature:.3}};if(tools)body.tools=tools;
   try{r=await run("gemini",m,body)}catch(e){if(/CHIAVE_MANCANTE/.test(e&&e.message||""))throw{message:"CHIAVE_MANCANTE"};last=e&&e.message||"";break}
-  if(r.code===429){quota=true;break}if(r.code===400&&tools)continue;if(r.code!==200){last="Gemini ("+r.code+")";break}
+  const em=()=>{try{return(JSON.parse(r.text).error||{}).message||""}catch(e){return""}};
+  if(r.code===429){quota=true;last=em()||last;continue}if((r.code===400||r.code===403)&&tools){last=em()||last;continue}if(r.code!==200){last="Gemini ("+r.code+") "+em();if(r.code===404||r.code===400||r.code===503||r.code===500)break;break}
   try{const j=JSON.parse(r.text),txt=(((j.candidates||[])[0]||{}).content||{}).parts.map(p=>p.text||"").join(""),a=txt.indexOf("{"),b=txt.lastIndexOf("}");const o=JSON.parse(txt.slice(a,b+1));if(o&&Array.isArray(o.tabella)&&o.tabella.length)return o;last="ricetta non riconosciuta"}catch(e){last="risposta non leggibile"}break}}
- throw{message:quota?"QUOTA":last||"nessuna risposta"}}
+ throw{message:quota&&!/non leggibile|non riconosciuta/.test(last)?"QUOTA":last||"nessuna risposta"}}
+function shrinkImg(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.85).split(",")[1])};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 async function openAddRecipe(){
  if(!RIC.list){try{await loadRicList()}catch(e){}}
  const cats=[...new Set([...(RIC.list||[]).map(r=>r.cat),"Antipasti","Primi","Secondi","Contorni","Piatti unici","Dolci","Colazione","Basi e salse"])];
- $("#sh").innerHTML='<h2>Aggiungi ricetta</h2><p class="sub">Incolla il link (sito, YouTube) oppure il testo della ricetta. Per i reel di Instagram incolla anche la descrizione del post: Instagram non si lascia leggere da fuori.</p><textarea id="rasrc" rows="6" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)" placeholder="https://... oppure il testo della ricetta"></textarea><p id="ramsg" class="sub" style="min-height:1.2em"></p><div class="acts"><button class="btn" id="rano">Annulla</button><button class="btn pri" id="rago">Leggi e calcola</button></div>';
- openOv();$("#rano").onclick=closeOv;
- $("#rago").onclick=async()=>{const src=$("#rasrc").value.trim();if(!src)return;$("#rago").disabled=true;$("#ramsg").textContent="Leggo la ricetta e calcolo i valori… (può volerci mezzo minuto)";
-  try{const o=await aiRecipeRead(src,cats);reviewRecipe(o,src,cats)}
-  catch(e){$("#rago").disabled=false;const m=e&&e.message||"errore";$("#ramsg").textContent=m==="CHIAVE_MANCANTE"?"Manca la chiave Gemini: aprila da ⚙ Impostazioni.":m==="QUOTA"?"La chiave gratuita di Gemini ha finito le richieste per ora: riprova più tardi.":"Non sono riuscito a leggerla ("+m+"). Se è un link di Instagram, incolla anche il testo della descrizione."}}}
+ $("#sh").innerHTML='<h2>Aggiungi ricetta</h2><p class="sub">Incolla il link (sito, YouTube), il testo della ricetta oppure gli screenshot. Per i reel di Instagram il link da solo non basta (Instagram non si lascia leggere da fuori): aggiungi gli screenshot della descrizione o del video, oppure incolla il testo.</p><textarea id="rasrc" rows="6" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)" placeholder="https://... oppure il testo della ricetta"></textarea><div style="margin:8px 0"><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">📷 Aggiungi screenshot<input type="file" id="raimg" accept="image/*" multiple hidden></label> <span class="sub">puoi anche incollarli qui</span></div><div id="rathumbs" style="display:flex;gap:6px;flex-wrap:wrap"></div><p id="ramsg" class="sub" style="min-height:1.2em"></p><div class="acts"><button class="btn" id="rano">Annulla</button><button class="btn pri" id="rago">Leggi e calcola</button></div>';
+ openOv();$("#rano").onclick=closeOv;const imgs=[];
+ const thumbs=()=>{$("#rathumbs").innerHTML=imgs.map((b,i)=>'<span style="position:relative"><img src="data:image/jpeg;base64,'+b+'" style="height:64px;border-radius:8px;border:1px solid var(--line)"><button type="button" data-x="'+i+'" style="position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:#333;color:#fff">×</button></span>').join("")};
+ const addFiles=async fl=>{for(const f of fl){if(!/^image\//.test(f.type))continue;try{imgs.push(await shrinkImg(f))}catch(e){}}thumbs()};
+ $("#raimg").onchange=e=>{addFiles([...e.target.files]);e.target.value=""};
+ $("#rathumbs").onclick=e=>{const x=e.target.dataset&&e.target.dataset.x;if(x!=null){imgs.splice(+x,1);thumbs()}};
+ $("#sh").onpaste=e=>{const fl=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.kind==="file").map(i=>i.getAsFile()).filter(Boolean);if(fl.length){e.preventDefault();addFiles(fl)}};
+ $("#rago").onclick=async()=>{const src=$("#rasrc").value.trim();if(!src&&!imgs.length)return;$("#rago").disabled=true;$("#ramsg").textContent="Leggo la ricetta e calcolo i valori… (può volerci mezzo minuto)";
+  try{const o=await aiRecipeRead(src,cats,imgs);reviewRecipe(o,src,cats)}
+  catch(e){$("#rago").disabled=false;const m=e&&e.message||"errore";$("#ramsg").textContent=m==="CHIAVE_MANCANTE"?"Manca la chiave Gemini: aprila da ⚙ Impostazioni.":m==="QUOTA"?"Il limite gratuito di Gemini per ora è finito (si azzera a orari fissi). Per non avere più limiti attiva la fatturazione sulla chiave: vedi ⚙ Impostazioni.":"Non sono riuscito a leggerla ("+m+")."+(/instagram\.com/.test(src)&&!imgs.length?" Con Instagram aggiungi gli screenshot della descrizione o incolla il testo.":"")}}}
 function reviewRecipe(o,src,cats){
  const link=(src.match(/https?:\/\/\S+/)||[""])[0];
  const tb=(o.tabella||[]).map(x=>({n:String(x.n||""),g:Math.round(num(x.g)*10)/10,v:x.v||{}}));
