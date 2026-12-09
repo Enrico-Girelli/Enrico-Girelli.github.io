@@ -263,7 +263,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091737" defer></script>
+<script src="fb.js?v=202612091829" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -658,9 +658,11 @@ async function offSearch(q){const F="product_name,product_name_it,brands,quantit
  const urls=[["https://search.openfoodfacts.org/search?page_size=15&langs=it&fields="+F+"&q="+encodeURIComponent(q),j=>j.hits],
   ["https://it.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=15&fields="+F+"&search_terms="+encodeURIComponent(q),j=>j.products],
   ["https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=15&fields="+F+"&search_terms="+encodeURIComponent(q),j=>j.products]];
- for(const[u,pick]of urls){try{const r=await run("leggiWeb",u);if(r.code!==200){errs.push(r.code);continue}const list=(pick(JSON.parse(r.text))||[]).map(offMap).filter(p=>p.nome&&(p.v.kcal!=null||p.gconf||p.gpz));if(list.length)return list;errs.push("0")}
-  catch(e){if(/not a function|leggiWeb/i.test(e&&e.message||""))throw e;errs.push(e&&e.message||"errore")}}
- if(errs.some(x=>x==="0"))return[];throw{message:"Open Food Facts non risponde ("+errs.join(", ")+")"}}
+ // le tre ricerche partono insieme: vince la prima che trova qualcosa (Open Food Facts a volte è lento)
+ return await new Promise((res,rej)=>{let left=urls.length,done=false,old=null;
+  const end=()=>{if(--left||done)return;done=true;if(old)rej(old);else if(errs.some(x=>x==="0"))res([]);else rej({message:"Open Food Facts non risponde ("+errs.join(", ")+")"})};
+  urls.forEach(([u,pick])=>{run("leggiWeb",u).then(r=>{if(done)return;if(r.code!==200){errs.push(r.code);return end()}let list=[];try{list=(pick(JSON.parse(r.text))||[]).map(offMap).filter(p=>p.nome&&(p.v.kcal!=null||p.gconf||p.gpz))}catch(e){errs.push("risposta non leggibile");return end()}
+    if(list.length){done=true;res(list)}else{errs.push("0");end()}},e=>{if(/not a function|leggiWeb/i.test(e&&e.message||""))old=e;errs.push(e&&e.code==="timeout"?"tempo scaduto":e&&e.message||"errore");end()})})})}
 const GMODELS=["gemini-flash-latest","gemini-3.7-flash","gemini-3-flash-preview","gemini-2.5-flash","gemini-flash-lite-latest","gemini-2.5-flash-lite","gemini-2.0-flash","gemini-2.0-flash-lite"];
 async function aiSearch(q){
  const ask=g=>"Prodotto alimentare \""+q+"\" venduto in Italia. "+(g?"Cerca su internet, sul sito del produttore, di un supermercato o in un database di etichette: ":"Usando quello che sai dell'etichetta di questo prodotto, indica: ")+"peso netto della confezione, peso di una porzione o di un pezzo o monoporzione, e i valori nutrizionali per 100 g. Se ci sono più versioni scegli la più comune. Non inventare: se un dato non lo conosci con buona sicurezza metti null.\nRispondi SOLO con un oggetto JSON, senza altro testo: {\"nome\":\"\",\"marca\":\"\",\"quantita\":\"testo, es. 2 x 113 g\",\"gconf\":numero o null,\"porzione\":\"testo\",\"gpz\":numero o null,\"kcal\":n,\"prot\":n,\"carb\":n,\"zuc\":n,\"grassi\":n,\"saturi\":n,\"fibre\":n,\"sale\":n (grammi di sale per 100 g),\"fonte\":\"url della pagina usata o null\"}";
