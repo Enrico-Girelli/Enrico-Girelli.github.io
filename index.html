@@ -261,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091612" defer></script>
+<script src="fb.js?v=202612091625" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -278,7 +278,7 @@ const RICETTE="10eaPmGBtYr-Poz4nsPmoa6TjBsIkzLh9-PKSj_NCy8w";
 const REP=["Frutta e verdura","Legumi e proteine","Carne, pesce e uova","Frigo","Pasta e cereali","Surgelati","Dispensa","Pane","Altro"];
 const UNITA=["g","kg","ml","l","pz","conf","scatole","q.b."];
 const MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
-const H={Piatti:["ID","Nome","Pasto","Tipo","Fonte proteica","Note","Ricettario","Porzioni ricetta","Valori per porzione"],Ingredienti:["ID piatto","Ingrediente","Quantità","Unità","Reparto"],Menu:["Settimana","Giorno","Pasto","ID piatto","Piatto"],Spesa:["Settimana","Voce","Quantità","Unità","Reparto","Preso","Aggiunta a mano"],Listino:["Prodotto","Prezzo (€)","Unità","Data listino","Offerta"],Ordine:["Prodotto","Quantità","Unità","Prezzo (€)"],Alimenti:["Alimento", "Sinonimi", "g per pezzo", "g per confezione", "g per cucchiaio", "Kcal", "Proteine (g)", "Carboidrati (g)", "di cui zuccheri (g)", "Grassi (g)", "di cui saturi (g)", "Fibre (g)", "Sodio (mg)", "Potassio (mg)", "Calcio (mg)", "Ferro (mg)", "Magnesio (mg)", "Vitamina C (mg)", "Vitamina D (µg)", "Vitamina B12 (µg)", "Fonte", "Codice a barre"]};
+const H={Piatti:["ID","Nome","Pasto","Tipo","Fonte proteica","Note","Ricettario","Porzioni ricetta","Valori per porzione","Preparazione"],Ingredienti:["ID piatto","Ingrediente","Quantità","Unità","Reparto"],Menu:["Settimana","Giorno","Pasto","ID piatto","Piatto"],Spesa:["Settimana","Voce","Quantità","Unità","Reparto","Preso","Aggiunta a mano"],Listino:["Prodotto","Prezzo (€)","Unità","Data listino","Offerta"],Ordine:["Prodotto","Quantità","Unità","Prezzo (€)"],Alimenti:["Alimento", "Sinonimi", "g per pezzo", "g per confezione", "g per cucchiaio", "Kcal", "Proteine (g)", "Carboidrati (g)", "di cui zuccheri (g)", "Grassi (g)", "di cui saturi (g)", "Fibre (g)", "Sodio (mg)", "Potassio (mg)", "Calcio (mg)", "Ferro (mg)", "Magnesio (mg)", "Vitamina C (mg)", "Vitamina D (µg)", "Vitamina B12 (µg)", "Fonte", "Codice a barre"]};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>{let t=String(v??"").trim();if(/,/.test(t))t=t.replace(/\./g,"").replace(",",".");const n=parseFloat(t);return isFinite(n)?n:0};
@@ -323,7 +323,7 @@ const KK15=["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potass
 const parseMenu=me=>me.filter(r=>r[0]&&r[1]).map(r=>({wk:r[0],g:r[1],pasto:r[2],pid:r[3]||"",nome:r[4]||""}));
 const parseSpesa=sp=>sp.filter(r=>r[0]&&r[1]).map(r=>({wk:r[0],voce:r[1],q:r[2]===""||r[2]==null?"":num(r[2]),u:r[3]||"",r:r[4]||"Altro",preso:/^(sì|si|true|vero)$/i.test(r[5]||""),man:/^(sì|si|true|vero)$/i.test(r[6]||"")}));
 function parsePiatti(pi,ing){const ingBy={};ing.forEach(r=>{if(!r[0])return;(ingBy[r[0]]=ingBy[r[0]]||[]).push({n:r[1]||"",q:r[2]===""||r[2]==null?"":num(r[2]),u:r[3]||"",r:r[4]||"Altro"})});
- return pi.filter(r=>r[0]).map(r=>{let v=null;try{v=r[8]?JSON.parse(r[8]):null}catch(e){}return{id:r[0],nome:r[1]||"",pasto:r[2]||"Pranzo",tipo:r[3]||"Veloce",prot:r[4]||"",note:r[5]||"",ric:r[6]||"",porz:r[7]?num(r[7]):"",val:v,ingr:ingBy[r[0]]||[]}})}
+ return pi.filter(r=>r[0]).map(r=>{let v=null;try{v=r[8]?JSON.parse(r[8]):null}catch(e){}return{id:r[0],nome:r[1]||"",pasto:r[2]||"Pranzo",tipo:r[3]||"Veloce",prot:r[4]||"",note:r[5]||"",ric:r[6]||"",porz:r[7]?num(r[7]):"",val:v,proc:r[9]||"",ingr:ingBy[r[0]]||[]}})}
 const parseAlim=al=>al.filter(r=>r[0]).map(r=>({n:r[0],syn:String(r[1]||"").split(",").map(x=>x.trim()).filter(Boolean),gpz:r[2]?num(r[2]):"",gconf:r[3]?num(r[3]):"",gcuc:r[4]?num(r[4]):"",v:Object.fromEntries(KK15.map((k,i)=>[k,num(r[5+i])])),src:r[20]||"",ean:String(r[21]||"").replace(/\D/g,"")}));
 const KEYF={Listino:x=>okey(x.n),Ordine:x=>okey(x.n),Menu:m=>m.wk+"|"+m.g+"|"+m.pasto,Spesa:x=>x.wk+"|"+String(x.voce).toLowerCase()+"|"+(x.man?1:0),Piatti:p=>p.id,Alimenti:f=>String(f.n).toLowerCase()};
 const getArr=g=>g==="Listino"?S.listino:g==="Ordine"?S.ordine:g==="Menu"?S.menu:g==="Spesa"?S.spesa:g==="Piatti"?S.piatti:ALIM;
@@ -353,7 +353,7 @@ async function writeTab(name,rows){
  await call("update_values",{spreadsheetId:SID,range:name+"!A1",values:vals});prevRows[name]=rows.length}
 const T=v=>"'"+v;
 function rowsFor(name){
- if(name==="Piatti")return S.piatti.map(p=>[p.id,p.nome,p.pasto,p.tipo,p.prot,p.note,p.ric||"",p.porz===""||p.porz==null?"":p.porz,p.val?JSON.stringify(p.val):""]);
+ if(name==="Piatti")return S.piatti.map(p=>[p.id,p.nome,p.pasto,p.tipo,p.prot,p.note,p.ric||"",p.porz===""||p.porz==null?"":p.porz,p.val?JSON.stringify(p.val):"",p.proc||""]);
  if(name==="Ingredienti")return S.piatti.flatMap(p=>p.ingr.filter(i=>i.n).map(i=>[p.id,i.n,i.q===""?"":i.q,i.u,i.r]));
  if(name==="Alimenti")return ALIM.map(f=>[f.n,f.syn.join(", "),f.gpz,f.gconf,f.gcuc,...["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","vitC","vitD","b12"].map(k=>f.v[k]??0),f.src||"",f.ean?"'"+f.ean:""]);
  if(name==="Listino")return S.listino.map(x=>[x.n,x.p,x.u,x.d?T(x.d):"",x.o||""]);
@@ -405,6 +405,37 @@ function setSlot(g,pa,pid,nome,noUndo){if(!pid&&nome){const d=dishFor(nome,pa);i
  if(old){saveStoMenu(w,g,pa,old);if(!noUndo)toastUndo((nome?"Cambiato":"Tolto")+": "+g.toLowerCase()+" "+pa.toLowerCase()+" (prima: "+old.nome+")",()=>{const k=wk;wk=w;setSlot(g,pa,old.pid,old.nome,true);wk=k;render();toast("Rimesso: "+old.nome)})}}
 const mealOf=pa=>pa==="Pranzo"?"Pranzo":pa==="Colazione"?"Colazione":pa.startsWith("Spuntino")?"Spuntino":"Cena";
 function fits(p,g,pa){const meal=mealOf(pa);if(meal==="Colazione"||meal==="Spuntino")return p.pasto===meal;const we=GIORNI.indexOf(g)>4;return (p.pasto===meal||p.pasto==="Entrambi")&&(we||p.tipo!=="Weekend")}
+// Scheda del piatto: ingredienti per le persone di casa e passaggi per prepararlo.
+async function recipeSteps(t){const r=await call("get_values",{spreadsheetId:RICETTE,range:"'"+t.replace(/'/g,"''")+"'!A1:A400"});const v=(r.values||[]).map(x=>String(x[0]||""));
+ const i=v.findIndex(x=>/^procedimento/i.test(x.trim()));if(i<0)return[];const out=[];for(let k=i+1;k<v.length;k++){if(!v[k].trim()){if(out.length)break;continue}if(/^valori nutrizionali/i.test(v[k]))break;out.push(v[k])}return out}
+async function aiSteps(p,pers){const ing=p.ingr.filter(i=>i.n&&!(i.q!==""&&+i.q===0)).map(i=>(i.q!==""?i.q+" "+i.u+" ":"")+i.n).join(", ");
+ const o=await aiJson("Scrivi in italiano i passaggi per preparare il piatto «"+p.nome+"» per "+pers+(pers===1?" persona":" persone")+", in modo semplice e veloce per una cucina di casa"+(p.pasto==="Bimbi"?" (è per bambini: niente piccante)":"")+". Ingredienti (quantità per 2 persone"+(p.pasto==="Colazione"||p.pasto==="Spuntino"?", ma è una porzione":"")+"): "+(ing||"non indicati: deducili dal nome")+". "+(p.note?"Nota: "+p.note+". ":"")+(CFG.dieta!=="onnivora"&&p.pasto!=="Bimbi"?"L'alimentazione è "+DIETA_TXT+": non aggiungere ingredienti che non vanno bene. ":"")+"Usa solo gli ingredienti elencati più acqua, sale, pepe, spezie ed erbe. Indica tempi e fuoco. Rispondi SOLO con JSON: {\"tempo\":\"es. 25 minuti\",\"passi\":[\"Metti a bollire...\",\"...\"]}");
+ const L=(o&&Array.isArray(o.passi)?o.passi:[]).map(x=>String(x).replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean);if(!L.length)throw{message:"nessun passaggio"};return(o.tempo?"Tempo: "+String(o.tempo).trim()+"\n":"")+L.join("\n")}
+function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g,pa);return}
+ const meal=mealOf(pa),pers=meal==="Pranzo"||meal==="Cena"?(pa===KIDS?0:+CFG.persone||2):1,k=pers&&p.pasto!=="Colazione"&&p.pasto!=="Spuntino"&&!p.ric?pers/2:1;
+ const fq=i=>{if(i.q===""||i.q==null)return i.u==="q.b."?"q.b.":"";const q=Math.round(+i.q*k*10)/10;return(String(q).replace(".",","))+" "+(i.u||"")};
+ const ing=p.ingr.filter(i=>i.n),zero=ing.filter(i=>i.q!==""&&+i.q===0),used=ing.filter(i=>!(i.q!==""&&+i.q===0));
+ const dose=p.ric?"Dosi della ricetta intera ("+(p.porz||"?")+" porzioni)":pers?"Dosi per "+pers+(pers===1?" persona":" persone"):"Dosi come nel piatto";
+ $("#sh").innerHTML='<h2>'+esc(p.nome)+'</h2><p class="sub">'+esc(g)+" · "+esc(PL(pa))+(p.prot?" · "+esc(p.prot):"")+(p.ric?" · dal ricettario":"")+'</p>'+
+  (p.note&&!/^Dal (diario|ricettario)|^Archivio di base$/.test(p.note)?'<p class="sub">'+esc(p.note)+'</p>':"")+
+  '<h3 style="margin:14px 0 6px">Ingredienti</h3><p class="sub" style="margin:0 0 6px">'+esc(dose)+'</p>'+
+  (used.length?'<ul style="margin:0 0 6px;padding-left:20px">'+used.map(i=>'<li>'+esc(i.n)+(fq(i)?' <b>'+esc(fq(i))+'</b>':"")+'</li>').join("")+'</ul>':'<p class="sub">Nessun ingrediente inserito.</p>')+
+  (zero.length?'<p class="sub" style="font-size:13px">Se servono: '+esc(zero.map(i=>i.n).join(", "))+'</p>':"")+
+  '<h3 style="margin:14px 0 6px">Preparazione</h3><div id="dsteps"><p class="sub">…</p></div>'+
+  '<div class="acts" style="flex-wrap:wrap;gap:8px"><button class="btn" id="dchg">Cambia piatto</button><span style="display:flex;gap:8px;flex-wrap:wrap">'+(pa!==KIDS&&CHI()==="Enrico"?'<button class="btn" id="ddia">Invia al diario</button>':"")+'<button class="btn" id="dedit">Modifica piatto</button><button class="btn pri" id="dclose">Chiudi</button></span></div>';
+ openOv();$("#dchg").onclick=()=>openPick(g,pa);$("#dclose").onclick=closeOv;$("#dedit").onclick=()=>openEdit(p.id);if($("#ddia"))$("#ddia").onclick=()=>openDiario(g,pa,m);
+ const showSteps=(txt,src)=>{const L=String(txt||"").split("\n").map(x=>x.trim()).filter(Boolean),tm=L[0]&&/^Tempo:/i.test(L[0])?L.shift():"";
+  $("#dsteps").innerHTML=(tm?'<p class="sub" style="margin:0 0 6px">⏱ '+esc(tm.replace(/^Tempo:\s*/i,""))+'</p>':"")+'<ol style="margin:0;padding-left:22px">'+L.map(x=>'<li style="margin-bottom:6px">'+esc(x.replace(/^\s*\d+[.)]\s*/,""))+'</li>').join("")+'</ol>'+
+   (src==="ric"?"":'<p style="margin-top:8px"><button type="button" class="btn" id="dsed" style="min-height:36px">Modifica i passaggi</button> <button type="button" class="btn" id="dsre" style="min-height:36px">Riscrivi con l\'IA</button></p>');
+  if($("#dsed"))$("#dsed").onclick=()=>{$("#dsteps").innerHTML='<textarea id="dsta" rows="9" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)">'+esc(p.proc||"")+'</textarea><p class="sub" style="font-size:13px">Un passaggio per riga. La prima riga può essere «Tempo: 20 minuti».</p><button type="button" class="btn pri" id="dssv">Salva i passaggi</button>';
+   $("#dssv").onclick=()=>{p.proc=$("#dsta").value.trim();save("Piatti");showSteps(p.proc)}};
+  if($("#dsre"))$("#dsre").onclick=()=>gen()};
+ const gen=async()=>{$("#dsteps").innerHTML='<p class="sub">Scrivo i passaggi…</p>';
+  try{p.proc=await aiSteps(p,pers||2);save("Piatti");if($("#dsteps"))showSteps(p.proc)}
+  catch(e){const mm=e&&e.message||"errore";if(!$("#dsteps"))return;$("#dsteps").innerHTML='<p class="sub">'+(mm==="CHIAVE_MANCANTE"?"Per farli scrivere all\'IA serve la chiave Gemini (⚙ Impostazioni).":mm==="QUOTA"?"Il limite gratuito di Gemini per ora è finito: riprova più tardi.":"Non sono riuscito a scriverli ("+esc(mm)+").")+'</p><p><button type="button" class="btn" id="dsed2">Scrivili tu</button> <button type="button" class="btn" id="dsre2">Riprova</button></p>';
+   $("#dsre2").onclick=gen;$("#dsed2").onclick=()=>{showSteps("Scrivi qui i passaggi");$("#dsed").click()}}};
+ if(p.ric){recipeSteps(p.ric).then(L=>{if(!$("#dsteps"))return;if(L.length)showSteps(L.join("\n"),"ric");else if(p.proc)showSteps(p.proc);else gen()}).catch(()=>{if(p.proc)showSteps(p.proc);else gen()})}
+ else if(p.proc)showSteps(p.proc);else gen()}
 function openPick(g,pa){
  const m=slot(wk,g,pa),prev=usedPrev(),week=new Set(S.menu.filter(x=>x.wk===wk).map(x=>x.pid));
  let q="",all=false;
@@ -1418,7 +1449,7 @@ $("#rbody").onclick=e=>{const b=e.target.closest("[data-rt]");if(b)openRicetta(b
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.t;render()}};
 $("#prev").onclick=()=>{wk=ymd(addDays(parseYmd(wk),-7));render()};
 $("#next").onclick=()=>{wk=ymd(addDays(parseYmd(wk),7));render()};
-$("#days").onclick=e=>{const b=e.target.closest(".slot");if(b)openPick(b.dataset.g,b.dataset.pa)};
+$("#days").onclick=e=>{const b=e.target.closest(".slot");if(!b)return;const m=slot(wk,b.dataset.g,b.dataset.pa);if(m&&m.pid&&byId(m.pid))openDish(b.dataset.g,b.dataset.pa);else openPick(b.dataset.g,b.dataset.pa)};
 $("#fill").onclick=autoFill;if($("#bkall"))$("#bkall").onclick=()=>exportAll().catch(e=>{$("#bkmsg").textContent="Errore: "+(e&&e.message||e);$("#bkall").disabled=false});$("#copyx").onclick=copyExcel;
 $("#clearw").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.menu=S.menu.filter(m=>m.wk!==wk);save("Menu");render();toast("Settimana svuotata");delete b.dataset.ok;b.textContent="Svuota settimana"}else{b.dataset.ok=1;b.textContent="Tocca di nuovo per svuotare";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota settimana"},3000)}};
 $("#addr").innerHTML=opts(REP,"Frutta e verdura");
