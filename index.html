@@ -261,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091711" defer></script>
+<script src="fb.js?v=202612091714" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -570,7 +570,7 @@ let FIDX=null;
 // Le ricette del ricettario valgono anche come alimenti (valori per 100 g del prodotto finito).
 let RICF=null,RICFK="";
 function ricFoods(){const L=S.piatti.filter(p=>p.ric&&p.val&&p.val.kcal!=null),k=L.map(p=>p.id+":"+(p.val.sig||"")).join("|");if(RICF&&k===RICFK)return RICF;RICFK=k;
- RICF=L.map(p=>({n:p.ric,syn:p.nome!==p.ric?[p.nome]:[],gpz:"",gconf:"",gcuc:"",v:Object.fromEntries(KN.map(x=>[x,num(p.val[x])])),src:"Ricettario",ric:true,ean:""}));FIDX=null;return RICF}
+ RICF=L.map(p=>({n:p.ric,syn:p.nome!==p.ric?[p.nome]:[],gpz:"",gconf:"",gcuc:"",v:(sc=>Object.fromEntries(KN.map(x=>[x,Math.round(num(p.val[x])*sc*100)/100])))(num(p.val.g)>0?100/num(p.val.g):1),src:"Ricettario",ric:true,ean:""}));FIDX=null;return RICF}
 function fidx(){const rf=ricFoods();if(FIDX)return FIDX;FIDX=[];[...ALIM,...rf].forEach(f=>[f.n,...f.syn].forEach(k=>{k=norm(k);if(k)FIDX.push([k,f])}));FIDX.sort((a,b)=>b[0].length-a[0].length);return FIDX}
 function matchFood(name){const t=norm(name).replace(/\b(di|del|della|dei|delle|al|alla|allo|ai|alle|con|in)\b/g," ").replace(/\s+/g," ").trim(),full=norm(name);if(!full)return null;
  const ix=fidx();let e=ix.find(([k])=>k===full||k===t);if(e)return e[1];
