@@ -259,7 +259,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091516" defer></script>
+<script src="fb.js?v=202612091520" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1006,7 +1006,7 @@ async function sendBring(viaRicetta){if(!mcp){toast("Serve il collegamento a Goo
  try{await call("update_values",{spreadsheetId:SID,range:"'"+BRT+"'!A2:C2",values:[[tok,"'"+nowTxt(),JSON.stringify({titolo:tit,voci})]]})}
  catch(e){$("#bmsg").textContent="Non riesco a preparare la lista: riprova tra poco.";return}
  const page=url+"?t="+tok,link="https://api.getbring.com/rest/bringrecipes/deeplink?url="+encodeURIComponent(page)+"&source=web&baseQuantity=1&requestedQuantity=1";
- $("#bmsg").outerHTML='<p class="sub">Lista pronta: '+voci.length+' voci ('+esc(tit)+'). Tocca il pulsante: si apre Bring!, che ti mostra le voci come una «ricetta». Lì scegli di aggiungerle alla lista.</p><div class="bar"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" id="bgo" href="'+esc(link)+'" target="_blank" rel="noopener">Apri Bring!</a></div><p class="sub" style="font-size:13px">Se Bring! non si apre o dice che non trova la ricetta, avvisa Claude.</p>'}
+ $("#bmsg").outerHTML='<p class="sub">Lista pronta: '+voci.length+' voci ('+esc(tit)+'). Tocca il pulsante: si apre Bring!, che ti mostra le voci come una «ricetta». Lì scegli di aggiungerle alla lista.</p><div class="bar"><a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" id="bgo" href="'+esc(link)+'" target="_blank" rel="noopener">Apri Bring!</a></div><p class="sub" style="font-size:13px">Se Bring! non si apre o dice che non trova la ricetta: <a href="'+esc(page+"&d=1")+'" target="_blank" rel="noopener">controlla la pagina della lista</a>.</p>'}
 function copyShop(){const items=shopItems().filter(i=>!i.preso&&!i.nofood);const grp={};items.forEach(i=>{const g=grpOf(i);(grp[g]=grp[g]||[]).push(i)});
  const t=Object.keys(grp).sort(grpOrd).map(g=>g.toUpperCase()+"\n"+grp[g].map(i=>"- "+i.voce+(i.n>1?" x"+i.n:"")).join("\n")).join("\n\n");copyText(t||"Lista vuota","Lista copiata")}
 /* ---------- Frutta ---------- */
