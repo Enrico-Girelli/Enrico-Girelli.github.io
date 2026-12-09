@@ -259,7 +259,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091544" defer></script>
+<script src="fb.js?v=202612091555" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -443,6 +443,8 @@ async function aiJson(prompt){let o=null;
 const SAME="Uguale alla nostra cena",KIDS="Cena Fede e bambini";
 const dishBase=n=>(String(n||"").toLowerCase().match(/^(pasta|farro|orzo|orzotto|cous ?cous|fregola|riso|risotto|zuppa|crema|burger|polpett\w*|tempeh|tofu|seitan|ceci|lenticchie|fagioli|piselli|piadin\w*|pizza|uova|pollo|pesce|vitello|toast|spezzatino|straccetti)/)||[""])[0].replace(/\s/g,"");
 const kidKind=n=>{const l=String(n||"").toLowerCase();return/ricotta|mozzarell|emmental|stracchino|scamorza|formagg|caprese|grana|asiago|fontina|crescenza/.test(l)?"formaggio":/pollo|straccetti/.test(l)?"pollo":/vitello|spezzatino|manzo|carne|polpett/.test(l)?"carne":/pesce|tonno|salmone|merluzz|platessa/.test(l)?"pesce":/uov|frittat/.test(l)?"uova":/fagiol|ceci|lenticch|legum|pasta e/.test(l)?"legumi":l};
+const RX_MEAT=/pollo|tacchino|manzo|vitello|maiale|carne|macinat|prosciutto|salame|speck|pancetta|wurstel|salsiccia|bresaola|tonno|salmone|pesce|orata|branzino|merluzz|acciugh|gamber|cozze|vongol|calamar|polpo/i,RX_ANIM=/uov[ao]|formagg|mozzarell|ricotta|parmigian|grana|emmental|stracchino|scamorza|pecorino|feta|latte(?! di (soia|avena|riso|mandorl|cocco))|burro(?! d)|yogurt(?! (di soia|vegetale))|panna(?! (di soia|vegetale))|miele/i;
+const dishOkFor=(pid,diet)=>{if(!diet||diet==="onnivora")return true;const p=byId(pid);if(!p)return false;const t=[p.nome,...(p.ingr||[]).map(i=>i.n)].join(" ");if(RX_MEAT.test(t)&&!/vegan|vegetal|di soia|di seitan|di tofu/i.test(t))return false;return diet!=="vegana"||!RX_ANIM.test(t)};
 const kidFriendly=n=>{const l=String(n||"").toLowerCase();return!/piccant|curry|zenzero|messican|chili|nduja|harissa|kimchi|wasabi|peperoncino|cumino|capperi|olive|tempeh/.test(l)&&/polpett|burger|crocchett|cotolett|frittat|pizza|piadin|zuppa|crema|vellutat|minestr|passato|pasta|ragù|lasagn|cannellon|polenta|hummus|toast|bocconcin|nugget|hamburger|spezzatino|piselli|lenticchie|fagioli|ceci|tofu al pomodoro|seitan al|scaloppin|risott|gnocch/.test(l)};
 function lastUse(){const m=new Map();S.menu.forEach(x=>{if(!x.pid)return;const t=addDays(parseYmd(x.wk),GIORNI.indexOf(x.g)).getTime();if(!m.has(x.pid)||m.get(x.pid)<t)m.set(x.pid,t)});return m}
 function pickW(c,wf){const ws=c.map(wf),tot=ws.reduce((a,b)=>a+b,0);if(!tot)return c[Math.floor(Math.random()*c.length)];let r=Math.random()*tot;for(let i=0;i<c.length;i++){r-=ws[i];if(r<=0)return c[i]}return c[c.length-1]}
@@ -488,19 +490,19 @@ function fillWeek(all,fresh){
   for(let t=0;t<30;t++){if(!cats.some((c,j)=>j>0&&c===cats[j-1]))break;cats=sh(cats)}kd.forEach((i,j)=>{if(cats[j])kplan[i]=cats[j]})}
  GIORNI.forEach((g,i)=>PA.forEach(pa=>{if(!todo.includes(g+"|"+pa))return;let pick=null;
   if(pa===KIDS&&kplan[i]){const k=kplan[i],our=get(i,"Cena"),bimbi=S.piatti.filter(p=>p.pasto==="Bimbi");
-   if(k==="veg"){if(our&&our.pid&&kidFriendly(our.nome))pick={pid:"",nome:SAME};else{const c=bimbi.filter(p=>kidKind(p.nome)==="legumi");if(c.length){const p=pickW(c,p=>age(p.id)+3);pick={pid:p.id,nome:p.nome}}else pick={pid:"",nome:SAME}}}
+   if(k==="veg"){if(our&&our.pid&&kidFriendly(our.nome)&&dishOkFor(our.pid,CFG.bimbiDieta))pick={pid:"",nome:SAME};else{const c=bimbi.filter(p=>kidKind(p.nome)==="legumi");if(c.length){const p=pickW(c,p=>age(p.id)+3);pick={pid:p.id,nome:p.nome}}else pick={pid:"",nome:SAME}}}
    else{let c=bimbi.filter(p=>kidKind(p.nome)===k&&!used.has(p.id));if(!c.length)c=bimbi.filter(p=>kidKind(p.nome)===k);if(k==="carne"&&c.some(p=>/vitello/i.test(p.nome)))c=c.filter(p=>/vitello/i.test(p.nome));
     if(c.length){const p=pickW(c,p=>age(p.id)+3);pick={pid:p.id,nome:p.nome}}else pick={pid:"",nome:k==="carne"?"Vitello":k.charAt(0).toUpperCase()+k.slice(1)}}}
   else if(pa===KIDS){const our=get(i,"Cena"),near=[get(i-1,KIDS),get(i+1,KIDS)].filter(Boolean).map(m=>kidKind(m.nome)),sameCnt=S.menu.filter(m=>m.wk===w&&m.pasto===KIDS&&m.nome===SAME).length;
    let c=S.piatti.filter(p=>p.pasto==="Bimbi"&&!used.has(p.id));if(!c.length)c=S.piatti.filter(p=>p.pasto==="Bimbi");
-   const pSame=our&&our.pid?Math.max(.1,.4-sameCnt*.1):0;
+   const pSame=our&&our.pid&&dishOkFor(our.pid,CFG.bimbiDieta)?(CFG.bimbiDieta===CFG.dieta||CFG.bimbiDieta==="onnivora"?Math.max(.1,.4-sameCnt*.1):Math.max(.2,.5-sameCnt*.1)):0;
    if(!c.length||Math.random()<pSame)pick={pid:"",nome:SAME};
    else{const p=pickW(c,p=>{let x=Math.pow(age(p.id)+3,1.3);if(near.includes(kidKind(p.nome)))x*=.12;return x});pick={pid:p.id,nome:p.nome}}}
   else{const other=get(i,pa==="Pranzo"?"Cena":"Pranzo"),op=other&&other.pid?P(other.pid):null,nb=[get(i-1,pa),get(i+1,pa)].filter(m=>m&&m.pid).map(m=>P(m.pid));
    const prots=[op,...nb].filter(Boolean).map(p=>String(p.prot||"").toLowerCase()).filter(Boolean),bases=nb.map(p=>dishBase(p.nome)).filter(Boolean);
    const wkday=i<5,ok=p=>fits(p,g,pa)&&!/^dal diario/i.test(p.note||"")&&!(wkday&&p.ric);
    let c=S.piatti.filter(p=>ok(p)&&!used.has(p.id));if(!c.length)c=S.piatti.filter(ok);if(!c.length)c=S.piatti.filter(p=>fits(p,g,pa)&&!used.has(p.id));if(!c.length)c=S.piatti.filter(p=>fits(p,g,pa));if(!c.length)return;
-   const p=pickW(c,p=>{let x=Math.pow(age(p.id)+3,1.5);const pr=String(p.prot||"").toLowerCase();if(pr&&prots.some(q=>q&&(q.includes(pr)||pr.includes(q))))x*=.15;const b=dishBase(p.nome);if(b&&bases.includes(b))x*=.25;if(p.ric)x*=wkday?.3:2.5;if(freshIds.has(p.id))x*=6;if(pa==="Cena"&&kplan[i]==="veg")x*=kidFriendly(p.nome)?5:.15;if(i>4&&p.tipo==="Weekend")x*=2;if(i<5&&p.tipo==="Weekend")x*=.3;return x});
+   const p=pickW(c,p=>{let x=Math.pow(age(p.id)+3,1.5);const pr=String(p.prot||"").toLowerCase();if(pr&&prots.some(q=>q&&(q.includes(pr)||pr.includes(q))))x*=.15;const b=dishBase(p.nome);if(b&&bases.includes(b))x*=.25;if(p.ric)x*=wkday?.3:2.5;if(freshIds.has(p.id))x*=6;if(pa==="Cena"&&kplan[i]==="veg")x*=kidFriendly(p.nome)&&dishOkFor(p.id,CFG.bimbiDieta)?5:.15;if(i>4&&p.tipo==="Weekend")x*=2;if(i<5&&p.tipo==="Weekend")x*=.3;return x});
    pick={pid:p.id,nome:p.nome}}
   if(pick.pid)used.add(pick.pid);S.menu.push({wk:w,g,pasto:pa,...pick});n++}));
  S.menu.sort((a,b)=>a.wk.localeCompare(b.wk)||GIORNI.indexOf(a.g)-GIORNI.indexOf(b.g)||PASTI.indexOf(a.pasto)-PASTI.indexOf(b.pasto));save("Menu");render();
