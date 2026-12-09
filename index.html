@@ -207,7 +207,7 @@ button{cursor:pointer;border:0;background:none}
 </style>
 <section class="view" id="v-piatti" hidden>
  <div class="banner" id="ricban" hidden></div>
- <div class="bar"><button class="btn pri" id="newp">Nuovo piatto</button><button class="btn" id="ricall">Importa dal ricettario</button><button class="btn" id="pdeleted">Piatti eliminati</button><button class="btn" id="palim">Alimenti salvati</button></div>
+ <div class="bar"><button class="btn pri" id="newp">Nuovo piatto</button><button class="btn" id="ricall">Importa dal ricettario</button><button class="btn" id="pdeleted">Piatti eliminati</button><button class="btn" id="palim">Alimenti salvati</button><button class="btn" id="pcheck">Controlla i dati</button></div>
  <input class="srch" id="ps" placeholder="Cerca piatto o ingrediente" autocomplete="off">
  <div class="filt" id="pf" style="margin-bottom:14px"></div>
  <div class="plist" id="plist"></div>
@@ -261,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091714" defer></script>
+<script src="fb.js?v=202612091718" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -438,6 +438,27 @@ function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g
    $("#dsre2").onclick=gen;$("#dsed2").onclick=()=>{showSteps("Scrivi qui i passaggi");$("#dsed").click()}}};
  if(p.ric){recipeSteps(p.ric).then(L=>{if(!$("#dsteps"))return;if(L.length)showSteps(L.join("\n"),"ric");else if(p.proc)showSteps(p.proc);else gen()}).catch(()=>{if(p.proc)showSteps(p.proc);else gen()})}
  else if(p.proc)showSteps(p.proc);else gen()}
+// Controllo di precisione: alimenti con valori incoerenti o stimati, ingredienti che non si possono calcolare.
+function dataCheck(){
+ const kc=f=>4*num(f.v.prot)+4*num(f.v.carb)+9*num(f.v.grassi)+2*num(f.v.fibre);
+ const incoer=ALIM.filter(f=>!/vino|birra|baileys|liquore|grappa|amaro|aceto/i.test(f.n)&&num(f.v.kcal)>=40&&Math.abs(kc(f)-num(f.v.kcal))/num(f.v.kcal)>.15);
+ const stim=ALIM.filter(f=>/stima|gemini|da verificare/i.test(f.src||""));
+ const manc=ALIM.filter(f=>/valori mancanti = 0/i.test(f.src||"")&&["fibre","potassio","calcio","magnesio"].some(k=>!num(f.v[k])));
+ const nomatch=[],noweight=[];
+ S.piatti.filter(p=>!p.ric&&!/^Dal diario/i.test(p.note||"")).forEach(p=>p.ingr.forEach(i=>{if(!i.n||i.u==="q.b."||(i.q!==""&&+i.q===0))return;const f=matchFood(i.n);
+  if(!f){nomatch.push([p,i]);return}if(i.q!==""&&gramsOf(i.q,i.u,f)==null)noweight.push([p,i,f])}));
+ const sec=(t,n,body,ok)=>'<details'+(n&&!ok?" open":"")+' style="margin:10px 0"><summary style="cursor:pointer;font-weight:700">'+(n?"⚠️ ":"✅ ")+esc(t)+' ('+n+')</summary><div style="margin:8px 0 0 4px">'+(n?body:'<p class="sub">Niente da segnalare.</p>')+'</div></details>';
+ const fb=f=>'<button type="button" class="lnk" data-ef="'+esc(f.n)+'">'+esc(f.n)+'</button>',pb=p=>'<button type="button" class="lnk" data-ep="'+esc(p.id)+'">'+esc(p.nome)+'</button>';
+ const grp=L=>{const m=new Map();L.forEach(x=>{const k=x[0].id;if(!m.has(k))m.set(k,[x[0],[]]);m.get(k)[1].push(x)});return[...m.values()]};
+ $("#sh").innerHTML='<div id="dcbox"><h2>Controllo dei dati</h2><p class="sub">Cerca quello che può rendere imprecisi i valori del diario e della spesa. Tocca un nome per correggerlo.</p>'+
+  sec("Ingredienti che l'app non riconosce",nomatch.length,'<p class="sub">Nel diario non avrebbero valori: scrivi il nome come in Alimenti, oppure aggiungi l\'alimento.</p>'+grp(nomatch).map(([p,L])=>'<p style="margin:6px 0">'+pb(p)+': '+L.map(x=>esc(x[1].n)).join(", ")+'</p>').join(""))+
+  sec("Quantità che non si possono convertire in grammi",noweight.length,'<p class="sub">Sono in pezzi o confezioni, ma per quell\'alimento non c\'è il peso di un pezzo o di una confezione.</p>'+grp(noweight).map(([p,L])=>'<p style="margin:6px 0">'+pb(p)+': '+L.map(x=>esc(x[1].n+" ("+x[1].q+" "+x[1].u+")")+" → "+fb(x[2])).join(", ")+'</p>').join(""))+
+  sec("Alimenti con calorie che non tornano con i macronutrienti",incoer.length,'<p class="sub">Le kcal dichiarate si discostano più del 15% da proteine×4 + carboidrati×4 + grassi×9 + fibre×2: probabile errore di battitura o valori di un altro prodotto.</p>'+incoer.map(f=>'<p style="margin:6px 0">'+fb(f)+' · dichiarate '+Math.round(num(f.v.kcal))+' kcal, dai macronutrienti '+Math.round(kc(f))+' kcal</p>').join(""))+
+  sec("Alimenti con valori stimati",stim.length,'<p class="sub">Valori stimati dall\'IA o a occhio: se hai la confezione, scansiona il codice o copia l\'etichetta.</p>'+stim.map(f=>'<p style="margin:6px 0">'+fb(f)+'</p>').join(""),true)+
+  sec("Prodotti con fibre o minerali mancanti",manc.length,'<p class="sub">L\'etichetta non li dichiarava e sono contati come 0: il diario li sottostima.</p>'+manc.map(f=>'<p style="margin:6px 0">'+fb(f)+'</p>').join(""),true)+
+  '<div class="acts"><span></span><button class="btn pri" id="dcx">Chiudi</button></div></div>';
+ openOv();$("#dcx").onclick=closeOv;
+ $("#dcbox").onclick=e=>{const a=e.target.closest("[data-ep],[data-ef]");if(!a)return;if(a.dataset.ep)openEdit(a.dataset.ep);else{const f=ALIM.find(x=>x.n===a.dataset.ef);if(f)editAlim(f,true)}}}
 function openPick(g,pa){
  const m=slot(wk,g,pa),prev=usedPrev(),week=new Set(S.menu.filter(x=>x.wk===wk).map(x=>x.pid));
  let q="",all=false;
@@ -1001,7 +1022,7 @@ function nameIngr(nome){const t=String(nome||"").split("\n")[0].trim();if(!t||/\
 function mealsExcluded(){const r=getR();return rangeDays().filter(d=>!r.ex.has(ymd(d))).flatMap(d=>mealsOfDay(d).filter(m=>r.exm.has(ymd(d)+"|"+m.pasto)))}
 function computed(list){const acc={};(list||mealsInRange()).forEach(m=>{const p=dishOf(m);let ingr,nome,rec=false;
   if(p&&p.ingr.some(i=>i.n)){ingr=p.ingr;nome=p.nome;rec=!!p.ric}else{nome=String(m.nome||"").split("\n")[0].trim();ingr=nameIngr(nome);if(!ingr.length){const a=acc["?|"+nome]||(acc["?|"+nome]={voce:nome,q:"",u:"",r:"Piatti senza ingredienti",da:[nome],n:0,nofood:true});a.n++;return}}
-  const sc=(m.pasto==="Pranzo"||m.pasto==="Cena")&&+CFG.persone&&+CFG.persone!==2?+CFG.persone/2:1;
+  const sc=!rec&&(m.pasto==="Pranzo"||m.pasto==="Cena")&&+CFG.persone&&+CFG.persone!==2?+CFG.persone/2:1;
   const seen=new Set();ingr.forEach(i0=>{if(!i0.n||(i0.q!==""&&i0.q!=null&&+i0.q===0))return;const cn=canon(i0.n,i0.r),i={...i0,n:cn.n,r:cn.r};const g=rec?"Dal ricettario · "+nome:"";const k=(rec?g+"|":"")+i.n.toLowerCase();if(seen.has(k))return;seen.add(k);
    const a=acc[k]||(acc[k]={voce:i.n,q:"",u:i.u,r:rec?g:i.r,rec,da:[],n:0});a.n++;if(i.q!==""&&i.q!=null&&(a.u===i.u||a.q===""))a.q=(a.q===""?0:a.q)+(sc===1?i.q:Math.round(i.q*sc*10)/10);if(!a.da.includes(nome))a.da.push(nome)})});return Object.values(acc)}
 function shopItems(){const st=S.spesa.filter(s=>s.wk===SK());
@@ -1458,6 +1479,7 @@ $("#rbody").onclick=e=>{const b=e.target.closest("[data-rt]");if(b)openRicetta(b
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.t;render()}};
 $("#prev").onclick=()=>{wk=ymd(addDays(parseYmd(wk),-7));render()};
 $("#next").onclick=()=>{wk=ymd(addDays(parseYmd(wk),7));render()};
+if($("#pcheck"))$("#pcheck").onclick=dataCheck;
 $("#days").onclick=e=>{const b=e.target.closest(".slot");if(!b)return;const m=slot(wk,b.dataset.g,b.dataset.pa);if(m&&m.pid&&byId(m.pid))openDish(b.dataset.g,b.dataset.pa);else openPick(b.dataset.g,b.dataset.pa)};
 $("#fill").onclick=autoFill;if($("#bkall"))$("#bkall").onclick=()=>exportAll().catch(e=>{$("#bkmsg").textContent="Errore: "+(e&&e.message||e);$("#bkall").disabled=false});$("#copyx").onclick=copyExcel;
 $("#clearw").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.menu=S.menu.filter(m=>m.wk!==wk);save("Menu");render();toast("Settimana svuotata");delete b.dataset.ok;b.textContent="Svuota settimana"}else{b.dataset.ok=1;b.textContent="Tocca di nuovo per svuotare";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota settimana"},3000)}};
