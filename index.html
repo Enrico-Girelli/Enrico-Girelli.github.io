@@ -261,7 +261,7 @@ var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612091629" defer></script>
+<script src="fb.js?v=202612091658" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -567,9 +567,16 @@ const ULAB={pz:"pezzi o monoporzioni",fette:"fette",conf:"confezioni intere",sca
 const uopts=v=>(DU.includes(v)?DU:[v,...DU]).map(u=>'<option value="'+esc(u)+'"'+(u===v?" selected":"")+">"+esc(ULAB[u]||u)+"</option>").join("");
 const norm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9' ]+/g," ").replace(/\s+/g," ").trim();
 let FIDX=null;
-function fidx(){if(FIDX)return FIDX;FIDX=[];ALIM.forEach(f=>[f.n,...f.syn].forEach(k=>{k=norm(k);if(k)FIDX.push([k,f])}));FIDX.sort((a,b)=>b[0].length-a[0].length);return FIDX}
+// Le ricette del ricettario valgono anche come alimenti (valori per 100 g del prodotto finito).
+let RICF=null,RICFK="";
+function ricFoods(){const L=S.piatti.filter(p=>p.ric&&p.val&&p.val.kcal!=null),k=L.map(p=>p.id+":"+(p.val.sig||"")).join("|");if(RICF&&k===RICFK)return RICF;RICFK=k;
+ RICF=L.map(p=>({n:p.ric,syn:p.nome!==p.ric?[p.nome]:[],gpz:"",gconf:"",gcuc:"",v:Object.fromEntries(KN.map(x=>[x,num(p.val[x])])),src:"Ricettario",ric:true,ean:""}));FIDX=null;return RICF}
+function fidx(){const rf=ricFoods();if(FIDX)return FIDX;FIDX=[];[...ALIM,...rf].forEach(f=>[f.n,...f.syn].forEach(k=>{k=norm(k);if(k)FIDX.push([k,f])}));FIDX.sort((a,b)=>b[0].length-a[0].length);return FIDX}
 function matchFood(name){const t=norm(name).replace(/\b(di|del|della|dei|delle|al|alla|allo|ai|alle|con|in)\b/g," ").replace(/\s+/g," ").trim(),full=norm(name);if(!full)return null;
  const ix=fidx();let e=ix.find(([k])=>k===full||k===t);if(e)return e[1];
+ const tw=t.split(" ").filter(w=>w.length>=3);
+ if(tw.length>=2){const pre=w=>w.slice(0,Math.max(4,w.length-2)),c=ix.filter(([k])=>{const kw=k.split(" ");return tw.every(w=>kw.some(x=>x===w||x.startsWith(pre(w))))});
+  if(c.length){c.sort((a,b)=>(b[1].ric?1:0)-(a[1].ric?1:0)||a[0].length-b[0].length);return c[0][1]}}
  e=ix.find(([k])=>k.length>=3&&(" "+full+" ").includes(" "+k+" "));if(e)return e[1];
  e=ix.find(([k])=>k.length>=4&&(full.includes(k)||(full.length>=4&&k.startsWith(full))));return e?e[1]:null}
 function gramsOf(q,u,f){q=num(q);if(!q)return null;if(u==="g"||u==="ml")return q;
@@ -701,7 +708,7 @@ function bindCode(id,msg,onFound){const run1=async src=>{const r=await barcodeFl
  $("#"+id).onchange=e=>{const fl=e.target.files&&e.target.files[0];e.target.value="";if(fl)run1(fl)};
  $("#"+id+"go").onclick=()=>run1($("#"+id+"n").value);$("#"+id+"n").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run1(e.target.value)}})}
 function altFoods(name,cur){const w=t=>norm(t).split(/\s+/).filter(x=>x.length>=3&&!STOPW.test(x)).map(x=>x.slice(0,Math.max(4,x.length-2)));const keys=new Set(w(name).slice(0,1).concat(cur?w(cur.n).slice(0,1):[]));
- return ALIM.filter(f=>(!cur||f.n!==cur.n)&&w(f.n).slice(0,1).some(x=>[...keys].some(k=>x===k||x.startsWith(k)||k.startsWith(x)))).sort((a,b)=>a.n.localeCompare(b.n)).slice(0,12)}
+ return[...ALIM,...ricFoods()].filter(f=>(!cur||f.n!==cur.n)&&w(f.n).slice(0,1).some(x=>[...keys].some(k=>x===k||x.startsWith(k)||k.startsWith(x)))).sort((a,b)=>a.n.localeCompare(b.n)).slice(0,12)}
 function altBox(row,after){const old=row.querySelector(".altb");if(old){old.remove();return}const inp=row.querySelector('[data-k=n],[data-k="n"]'),n=inp.value.trim(),cur=matchFood(n),L=altFoods(n,cur);
  const b=document.createElement("div");b.className="altb";b.style.cssText="grid-column:1/-1;flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;margin:4px 0 8px;font-size:14px";
  b.innerHTML='<div style="margin-bottom:6px">'+(L.length?"Scegli quello giusto:":"Nella tabella non ho alternative simili.")+'</div>'+L.map((f,i)=>'<button type="button" class="btn" data-ai="'+i+'" style="display:block;width:100%;text-align:left;margin-bottom:6px;min-height:0;padding:8px 12px">'+esc(f.n)+' <small style="color:var(--mut)">· '+Math.round(f.v.kcal)+' kcal/100 g</small></button>').join("")+
@@ -804,7 +811,7 @@ function openDiario(g,pa,m,mode){const add=mode==="add",edit=mode&&mode.edit?mod
    if(gq==null){put(!num(qs)?esc("→ "+f.n+": scrivi la quantità"):esc("→ "+f.n+": non so quanto pesa "+({pz:"un pezzo o una monoporzione",fette:"una fetta",conf:"una confezione",scatole:"una scatola"}[u]||"1 "+u)+".")+' <button type="button" class="lnk" data-web="'+esc(n)+'">Scansiona il codice a barre o cercalo su internet</button> oppure scrivi i grammi.',1);bad.push(n);return}
    any=true;addTo(t,f.v,gq);if(/stima/i.test(f.src))notes.add(f.n+": valori stimati");
    const ex=norm(f.n)===norm(n)||(f.syn||[]).some(x=>norm(x)===norm(n));
-   put(esc("→ "+f.n+" · "+Math.round(gq)+" g · "+Math.round(f.v.kcal*gq/100)+" kcal, "+r1(f.v.prot*gq/100).toString().replace(".",",")+" g proteine")+(ex?"":' · valori generici: se è un prodotto preciso <button type="button" class="lnk" data-web="'+esc(n)+'">scansiona il codice o cercalo su internet</button>')+' · <button type="button" class="lnk" data-alt="1">cambia alimento</button>')});
+   put(esc("→ "+f.n+" · "+Math.round(gq)+" g · "+Math.round(f.v.kcal*gq/100)+" kcal, "+r1(f.v.prot*gq/100).toString().replace(".",",")+" g proteine")+(f.ric?" · dal tuo ricettario (valori per 100 g del piatto finito)":ex?"":' · valori generici: se è un prodotto preciso <button type="button" class="lnk" data-web="'+esc(n)+'">scansiona il codice o cercalo su internet</button>')+' · <button type="button" class="lnk" data-alt="1">cambia alimento</button>')});
   const cn=cafN();if(!add&&any)[["Caffè espresso",cn.e],["Caffè decaffeinato",cn.d]].forEach(([n,k])=>{const f=ALIM.find(x=>x.n===n);if(f&&k)addTo(t,f.v,k*(f.gpz||30))});
   const o=fmtTot(t);o.note=["Calcolato nell'app con la tabella Alimenti (CREA/USDA)",...notes].concat(!add&&(cn.e||cn.d)?["Caffè ~2 kcal a tazzina"]:[]).join(" | ");cur=o;
   $("#dres").innerHTML=any?'<h3 style="font-size:16px;margin:4px 0">Totale del pasto</h3><div class="scroll"><table style="border-collapse:collapse;width:100%;font-size:14px">'+NK.map(([k,l])=>'<tr><td style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(l)+'</td><td style="text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums'+(k==="kcal"?";font-weight:700":"")+'">'+esc(String(o[k]).replace(".",","))+"</td></tr>").join("")+"</table></div>":"";
