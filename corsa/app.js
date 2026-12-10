@@ -324,7 +324,7 @@ const kmTxt = km => km == 21.0975 ? "mezza maratona" : km == 42.195 ? "maratona"
 const garaTxt = g => g.nome + " (" + kmTxt(g.km) + ", importanza " + g.imp + (g.obiettivo ? ", obiettivo " + g.obiettivo : "") + ") il " + C.dmy(g.data);
 function ricalcolaGara(g, old) {
   const dal = old && old.data < g.data ? old.data : g.data, al = old && old.data > g.data ? old.data : g.data;
-  iaPrefill = { tipo: "gara", dal, al, auto: true, testo: old ? "Ho modificato la gara " + garaTxt(old) + ": ora è " + garaTxt(g) + ". Adatta le settimane intorno." : "In calendario c'è la gara " + garaTxt(g) + ". Adatta solo le settimane intorno alla gara." };
+  iaPrefill = { tipo: "gara", dal, al, auto: true, prima: g.imp === "A" ? 2 : g.imp === "B" ? 1 : 0, testo: old ? "Ho modificato la gara " + garaTxt(old) + ": ora è " + garaTxt(g) + ". Adatta le settimane intorno." : "In calendario c'è la gara " + garaTxt(g) + ". Adatta solo le settimane intorno alla gara." };
   nav("ia");
 }
 function garaForm(old) {
@@ -756,6 +756,7 @@ function pIA(m) {
       <label class="fl"><span>Tipo</span><select id="it">${[["gara", "Gara non prevista"], ["malattia", "Malattia o infortunio"], ["impegno", "Impegno, viaggio, poco tempo"], ["stanchezza", "Stanchezza, seduta saltata o andata male"], ["altro", "Altro"]].map(([k, n]) => `<option value="${k}" ${f.tipo === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label class="fl"><span>Dal</span><input id="idal" type="date" value="${f.dal}"></label>
       <label class="fl"><span>Al</span><input id="ial" type="date" value="${f.al}"></label>
+      <label class="fl"><span>Settimane da ricalcolare prima</span><select id="iprima">${[0, 1, 2, 3].map(k => `<option value="${k}" ${k === (f.prima != null ? f.prima : (f.tipo === "gara" ? 1 : 0)) ? "selected" : ""}>${k === 0 ? "nessuna" : k}</option>`).join("")}</select><small>Per le gare: 1 settimana (importanza B), 2 (importanza A) per lo scarico</small></label>
       <label class="fl"><span>Settimane da ricalcolare dopo</span><select id="idopo">${[1, 2, 3, 4].map(k => `<option ${k === 2 ? "selected" : ""}>${k}</option>`).join("")}</select></label>
       <label class="fl wide"><span>Descrivi</span><textarea id="itx" rows="4" placeholder="Es. ho la febbre da ieri, penso di stare fermo 3 giorni">${esc(f.testo)}</textarea></label>
     </div>
@@ -767,6 +768,7 @@ function pIA(m) {
     ${h.length ? `<ul class="gl">${h.map((x, i) => `<li>${new Date(x.at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${esc(x.motivo)} <button class="lnk" data-undo="${i}">ripristina com'era prima</button></li>`).join("")}</ul>` : `<p class="sub">Nessuna.</p>`}
   </section>`;
   $("#ipr").onclick = proponi;
+  $("#it").onchange = () => { $("#iprima").value = $("#it").value === "gara" ? "1" : "0"; };
   $$("[data-undo]").forEach(b => b.onclick = () => {
     const x = storia()[Number(b.dataset.undo)]; if (!x) return;
     snapshot("Ripristino"); S.piano = x.piano; S.gare = x.gare || S.gare; save(true); toast("Piano ripristinato"); render();
@@ -778,7 +780,7 @@ async function proponi() {
   if (!dal || !testo) return toast("Scrivi le date e cosa è successo");
   if (!gkey) return askKey();
   const P = S.piano, imp = (S.gare.find(g => g.data >= dal && g.data <= al) || {}).imp;
-  const prima = tipo === "gara" ? (imp === "A" ? 14 : 7) : 0;
+  const prima = 7 * Number($("#iprima").value);
   let da = C.monday(C.add(dal, -prima)); if (da < C.monday(oggi())) da = C.monday(oggi());
   if (da < oggi()) da = oggi(); // i giorni passati non si toccano
   let a = C.add(C.monday(al), 6 + 7 * dopo); if (a > P.fine) a = P.fine;
