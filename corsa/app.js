@@ -274,15 +274,19 @@ function pPiano(m) {
   <section class="card"><h2>Piano</h2>
     ${P ? `<p class="sub">Dal ${C.dmy(P.inizio)} al ${C.dmy(P.fine)}${P.strategia ? ". " + esc(P.strategia) : ""}</p>` : `<p class="sub">Nessun piano ancora. Compila obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}
     <div class="row">
-      <button class="btn pri" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
+      ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
+      <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
       ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
     </div>
-    <div id="prog" class="prog" ${busy ? "" : "hidden"}>${esc(busy || "")}</div>
+    <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
+    ${P && P.incompleto && !busy ? `<p class="sub">Piano incompleto. ${progMsg()}.</p>` : ""}
   </section>
   ${P ? `<div class="seg"><button data-v="oggi" class="${vista === "oggi" ? "on" : ""}">Da questa settimana</button><button data-v="tutto" class="${vista === "tutto" ? "on" : ""}">Tutto</button></div><div id="weeks"></div>` : ""}`;
   $("#addg").onclick = () => garaForm();
   bindGare();
   $("#gen").onclick = () => genera();
+  if ($("#gcont")) $("#gcont").onclick = () => genera(true);
+  if (busy) progress(busy);
   if ($("#csv")) $("#csv").onclick = csv;
   $$(".seg button").forEach(b => b.onclick = () => { vista = b.dataset.v; pPiano(m); });
   if (P) renderWeeks();
@@ -290,9 +294,10 @@ function pPiano(m) {
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
   if (!g.length) return `<p class="sub">Nessuna gara.</p>`;
-  return `<ul class="gl">${g.map(x => `<li><b>${C.dmy(x.data)}</b> ${esc(x.nome)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · imp. ${esc(x.imp)}${x.obiettivo ? " · ob. " + esc(x.obiettivo) : ""} <button class="lnk" data-edit="${x.id}">modifica</button> <button class="lnk" data-del="${x.id}">rimuovi</button></li>`).join("")}</ul>`;
+  return `<ul class="gl">${g.map(x => `<li><b>${C.dmy(x.data)}</b> ${esc(x.nome)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · imp. ${esc(x.imp)}${x.obiettivo ? " · ob. " + esc(x.obiettivo) : ""} ${S.piano && x.data >= oggi() && x.data <= S.piano.fine ? `<button class="lnk" data-ric="${x.id}">ricalcola</button> ` : ""}<button class="lnk" data-edit="${x.id}">modifica</button> <button class="lnk" data-del="${x.id}">rimuovi</button></li>`).join("")}</ul>`;
 }
 function bindGare() {
+  $$("[data-ric]").forEach(b => b.onclick = () => { const g = S.gare.find(x => x.id === b.dataset.ric); if (g) ricalcolaGara(g); });
   $$("[data-edit]").forEach(b => b.onclick = () => { const g = S.gare.find(x => x.id === b.dataset.edit); if (g) garaForm(g); });
   $$("[data-del]").forEach(b => b.onclick = () => {
     const g = S.gare.find(x => x.id === b.dataset.del); if (!g) return;
@@ -303,6 +308,11 @@ function bindGare() {
 }
 const kmTxt = km => km == 21.0975 ? "mezza maratona" : km == 42.195 ? "maratona" : C.km(Number(km)) + " km";
 const garaTxt = g => g.nome + " (" + kmTxt(g.km) + ", importanza " + g.imp + (g.obiettivo ? ", obiettivo " + g.obiettivo : "") + ") il " + C.dmy(g.data);
+function ricalcolaGara(g, old) {
+  const dal = old && old.data < g.data ? old.data : g.data, al = old && old.data > g.data ? old.data : g.data;
+  iaPrefill = { tipo: "gara", dal, al, auto: true, testo: old ? "Ho modificato la gara " + garaTxt(old) + ": ora è " + garaTxt(g) + ". Adatta le settimane intorno." : "In calendario c'è la gara " + garaTxt(g) + ". Adatta solo le settimane intorno alla gara." };
+  nav("ia");
+}
 function garaForm(old) {
   const g0 = old || { nome: "", data: "", km: 10, imp: "B", obiettivo: "" };
   const std = ["5", "10", "21.0975", "42.195"].includes(String(g0.km));
@@ -325,9 +335,7 @@ function garaForm(old) {
       const inPiano = x => S.piano && x.data >= S.piano.inizio && x.data <= S.piano.fine && x.data >= oggi();
       const pesa = !old || old.data !== g.data || Number(old.km) !== Number(g.km) || old.imp !== g.imp;
       if (pesa && (inPiano(g) || (old && inPiano(old)))) {
-        const dal = old && old.data < g.data ? old.data : g.data, al = old && old.data > g.data ? old.data : g.data;
-        iaPrefill = { tipo: "gara", dal, al, testo: old ? "Ho modificato la gara " + garaTxt(old) + ": ora è " + garaTxt(g) + ". Adatta le settimane intorno." : "Ho aggiunto la gara " + garaTxt(g) + ". Adatta le settimane intorno." };
-        nav("ia"); toast((old ? "Gara modificata" : "Gara aggiunta") + ": controlla la richiesta e premi Proponi modifiche", 6000);
+        ricalcolaGara(g, old); toast("Ricalcolo solo le settimane vicine alla gara", 5000);
       } else { render(); toast(old ? "Gara modificata" : "Gara aggiunta"); }
     };
   });
@@ -404,25 +412,41 @@ function csv() {
 }
 
 // ---------------- IA (Gemini, come nell'app Menu) ----------------
-let gkey = null;
+let gkey = null, gStop = null;
 const GMODELS = ["gemini-flash-latest", "gemini-3.7-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
-async function gemini(prompt, label) {
+// Ragionamento breve: le risposte arrivano in decine di secondi invece che in minuti.
+const thinkCfg = m => /gemini-3|latest/.test(m) ? { thinkingLevel: "low" } : /2\.5-flash-lite/.test(m) ? { thinkingBudget: 0 } : /2\.5/.test(m) ? { thinkingBudget: 512 } : null;
+async function gemini(prompt, onModel) {
   if (!gkey) { askKey(); throw new Error("Serve la chiave Gemini"); }
   let last = "", quota = false;
-  for (const m of GMODELS) {
-    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 180000);
-    try {
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": gkey }, signal: ac.signal,
-        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 32768 } }) });
-      const t = await r.text();
-      if (r.status === 429) { quota = true; continue; }
-      if (r.status === 400 && /API key/i.test(t)) throw new Error("La chiave Gemini non è valida");
-      if (r.status !== 200) { last = "Gemini " + r.status; continue; }
-      const j = JSON.parse(t), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("");
-      const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
-      try { return JSON.parse(txt.slice(a, b + 1)); } catch (e) { last = "risposta non leggibile (" + (j.candidates && j.candidates[0] && j.candidates[0].finishReason || "?") + ")"; }
-    } catch (e) { if (/chiave/i.test(e.message)) throw e; last = e.name === "AbortError" ? "Gemini ci ha messo troppo" : (e.message || "errore"); }
-    finally { clearTimeout(to); }
+  const buono = localStorage.getItem("corsa-gmod");
+  const lista = buono && GMODELS.includes(buono) ? [buono].concat(GMODELS.filter(x => x !== buono)) : GMODELS;
+  for (const m of lista) {
+    let tc = thinkCfg(m);
+    for (let tent = 0; tent < 2; tent++) {
+      if (gStop && gStop.signal.aborted) throw new Error("Interrotto");
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 100000);
+      const stop = () => ac.abort(); if (gStop) gStop.signal.addEventListener("abort", stop);
+      if (onModel) onModel(m);
+      try {
+        const gc = { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 16384 }; if (tc) gc.thinkingConfig = tc;
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": gkey }, signal: ac.signal,
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: gc }) });
+        const t = await r.text();
+        if (r.status === 400 && /API key/i.test(t)) throw new Error("La chiave Gemini non è valida");
+        if (r.status === 400 && tc) { tc = null; continue; } // il modello non accetta le impostazioni di ragionamento: riprovo senza
+        if (r.status === 429) { quota = true; break; }
+        if (r.status !== 200) { last = "Gemini " + r.status; break; }
+        const j = JSON.parse(t), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("");
+        const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+        try { const o = JSON.parse(txt.slice(a, b + 1)); localStorage.setItem("corsa-gmod", m); return o; }
+        catch (e) { last = "risposta non leggibile (" + (j.candidates && j.candidates[0] && j.candidates[0].finishReason || "?") + ")"; break; }
+      } catch (e) {
+        if (/chiave/i.test(e.message)) throw e;
+        if (gStop && gStop.signal.aborted) throw new Error("Interrotto");
+        last = e.name === "AbortError" ? "Gemini ci ha messo troppo" : (e.message || "errore"); break;
+      } finally { clearTimeout(to); if (gStop) gStop.signal.removeEventListener("abort", stop); }
+    }
   }
   throw new Error(quota ? "Quota Gemini esaurita per ora: riprova fra qualche minuto" : "L'IA non ha risposto (" + last + ")");
 }
@@ -532,31 +556,50 @@ function pulisci(x, d) {
   return out;
 }
 
-async function genera() {
+// Generazione: prima la struttura, poi le settimane a blocchi di 2, tre richieste alla volta.
+// Ogni blocco pronto viene salvato subito: se l'app si chiude, "Completa il piano" riparte da lì.
+let wakeLock = null;
+async function tieniAcceso(on) {
+  try { if (on && "wakeLock" in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request("screen"); else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) {}
+}
+function progress(t, err) {
+  busy = err ? null : t;
+  const p = $("#prog");
+  if (p) { p.hidden = !t; p.classList.toggle("errbox", !!err); p.innerHTML = esc(t || "") + (err ? "" : ` <button class="lnk" id="gstop">Interrompi</button>`); const s = $("#gstop"); if (s) s.onclick = () => gStop && gStop.abort(); }
+  const b = $("#gen"); if (b) b.disabled = !!busy;
+}
+const progMsg = () => { const P = S.piano; if (!P || !P.daFare) return ""; const tot = P.totSett || 0; return "Settimane pronte: " + (tot - P.daFare.length) + " di " + tot; };
+
+async function genera(continua) {
   const o = S.obiettivo;
-  if (o.tipo === "migliora" && !distScelte(o).length) return toast("Scegli almeno una distanza da migliorare");
-  if (!fineObiettivo(o)) return toast(o.tipo === "migliora" ? "Inserisci il numero di settimane" : "Inserisci la data della gara obiettivo");
+  if (busy) return;
+  if (!continua) {
+    if (o.tipo === "migliora" && !distScelte(o).length) return toast("Scegli almeno una distanza da migliorare");
+    if (!fineObiettivo(o)) return toast(o.tipo === "migliora" ? "Inserisci il numero di settimane" : "Inserisci la data della gara obiettivo");
+  }
   if (!C.ritmi(S.atleta, S.regole)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
   if (!gkey) return askKey();
-  const inizioDef = C.monday(C.add(oggi(), 7 - (C.dow(oggi()) === 0 ? 7 : 0)));
-  let inizio = C.monday(o.inizio || inizioDef), keepUntil = null;
-  if (S.piano) {
-    const scelta = await new Promise(res => modal(`<h2>Rigenerare il piano?</h2><p>Le settimane già passate restano come sono. Da quando vuoi rifare le tabelle?</p>
-      <div class="row wrap"><button class="btn pri" id="r1">Da lunedì prossimo (${C.dm(C.monday(C.add(oggi(), 7)))})</button><button class="btn" id="r2">Da questa settimana</button><button class="btn" id="r3">Tutto dall'inizio</button><button class="btn" data-close id="r0">Annulla</button></div>`, close => {
-      $("#r1").onclick = () => { close(); res(C.monday(C.add(oggi(), 7))); }; $("#r2").onclick = () => { close(); res(C.monday(oggi())); };
-      $("#r3").onclick = () => { close(); res("tutto"); }; $("#r0").onclick = () => { close(); res(null); };
-    }));
-    if (!scelta) return;
-    if (scelta !== "tutto") { keepUntil = C.add(scelta, -1); inizio = scelta; }
-  }
-  const fine = fineObiettivo(o);
-  if (fine < inizio) return toast("La gara obiettivo è prima dell'inizio");
-  const lunedi = []; for (let d = inizio; d <= fine; d = C.add(d, 7)) lunedi.push(d);
-  const step = t => { busy = t; const p = $("#prog"); if (p) { p.hidden = false; p.textContent = t; } const b = $("#gen"); if (b) b.disabled = true; };
+  gStop = new AbortController(); tieniAcceso(true);
+  const t0 = Date.now(), tick = setInterval(() => { if (busy) progress(busy.replace(/ \(\d+ s\)$/, "") + " (" + Math.round((Date.now() - t0) / 1000) + " s)"); }, 1000);
   try {
-    step("L'IA sta impostando la struttura delle " + lunedi.length + " settimane...");
-    const prec = keepUntil ? [...Array(14)].map((_, i) => C.add(keepUntil, i - 13)).filter(d => S.piano.giorni[d]).map(sedTxt).join("\n") : "";
-    const macro = await gemini(`Sei un allenatore di corsa esperto e preciso. Prepara la struttura di un piano di allenamento in italiano.
+    if (!continua) {
+      let inizio = C.monday(o.inizio || inizioDefault()), keepUntil = null;
+      if (S.piano && !S.piano.incompleto) {
+        const scelta = await new Promise(res => modal(`<h2>Rigenerare il piano?</h2><p>Le settimane già passate restano come sono. Da quando vuoi rifare le tabelle?</p>
+          <p class="sub">Per una gara aggiunta non serve: usa "ricalcola" accanto alla gara, che rifà solo le settimane vicine.</p>
+          <div class="row wrap"><button class="btn pri" id="r1">Da lunedì prossimo (${C.dm(C.monday(C.add(oggi(), 7)))})</button><button class="btn" id="r2">Da questa settimana</button><button class="btn" id="r3">Tutto dall'inizio</button><button class="btn" data-close id="r0">Annulla</button></div>`, close => {
+          $("#r1").onclick = () => { close(); res(C.monday(C.add(oggi(), 7))); }; $("#r2").onclick = () => { close(); res(C.monday(oggi())); };
+          $("#r3").onclick = () => { close(); res("tutto"); }; $("#r0").onclick = () => { close(); res(null); };
+        }));
+        if (!scelta) return;
+        if (scelta !== "tutto") { keepUntil = C.add(scelta, -1); inizio = scelta; }
+      }
+      const fine = fineObiettivo(o);
+      if (fine < inizio) return toast("La gara obiettivo è prima dell'inizio");
+      const lunedi = []; for (let d = inizio; d <= fine; d = C.add(d, 7)) lunedi.push(d);
+      progress("L'IA sta impostando la struttura delle " + lunedi.length + " settimane...");
+      const prec = keepUntil ? [...Array(14)].map((_, i) => C.add(keepUntil, i - 13)).filter(d => S.piano.giorni[d]).map(sedTxt).join("\n") : "";
+      const macro = await gemini(`Sei un allenatore di corsa esperto e preciso. Prepara la struttura di un piano di allenamento in italiano.
 ${atletaTxt()}
 ${obiettivoTxt()}
 ${regoleTxt()}
@@ -564,37 +607,56 @@ Oggi è ${C.dmy(oggi())}. Il piano va dal ${C.dmy(inizio)} (lunedì) ${o.tipo ==
 ${prec ? "ULTIME DUE SETTIMANE GIÀ FATTE/IN CORSO:\n" + prec : ""}
 Valuta se l'obiettivo (o i tempi obiettivo) è realistico rispetto al riferimento attuale e imposta la progressione (base, sviluppo, specifico, scarico, rifinitura) tenendo conto delle gare in calendario.
 Rispondi SOLO con JSON: {"strategia":"2-3 frasi su strategia e realismo dell'obiettivo","settimane":[{"inizio":"AAAA-MM-GG (il lunedì)","fase":"nome breve della fase","km":numero km previsti,"scarico":true/false,"tema":"qualità 1, qualità 2 e lungo previsti, in una frase"}]} con una voce per ognuno dei ${lunedi.length} lunedì.`);
-    const M = (macro.settimane || []).filter(w => lunedi.includes(w.inizio));
-    const giorni = {};
-    const CH = 3;
-    for (let i = 0; i < lunedi.length; i += CH) {
-      const blocco = lunedi.slice(i, i + CH), da = blocco[0], a = C.add(blocco[blocco.length - 1], 6) > fine ? fine : C.add(blocco[blocco.length - 1], 6);
-      step("L'IA sta scrivendo le settimane " + (i + 1) + "-" + Math.min(i + CH, lunedi.length) + " di " + lunedi.length + "...");
-      const primaDi = [...Array(7)].map((_, k) => C.add(da, k - 7));
-      const ctxPrima = primaDi.map(d => giorni[d] ? sedTxtFrom(d, giorni[d]) : (S.piano && S.piano.giorni[d] ? sedTxt(d) : "")).filter(Boolean).join("\n");
-      const date = []; for (let d = da; d <= a; d = C.add(d, 1)) date.push(d);
-      const res = await gemini(`Sei un allenatore di corsa esperto e preciso. Scrivi nel dettaglio le sedute di alcune settimane di un piano.
+      const M = (macro.settimane || []).filter(w => lunedi.includes(w.inizio));
+      if (S.piano) snapshot("Piano rigenerato");
+      const vecchio = S.piano;
+      const tenuti = keepUntil && vecchio ? Object.fromEntries(Object.entries(vecchio.giorni).filter(([d]) => d <= keepUntil)) : {};
+      const macroVecchia = keepUntil && vecchio ? (vecchio.macro || []).filter(w => w.inizio <= keepUntil) : [];
+      S.piano = { inizio: keepUntil && vecchio ? vecchio.inizio : inizio, fine, creato: Date.now(), strategia: macro.strategia || "", macro: macroVecchia.concat(M), giorni: tenuti, incompleto: true, daFare: lunedi.slice(), totSett: lunedi.length };
+      if (!S.obiettivo.inizio) S.obiettivo.inizio = S.piano.inizio;
+      save(true); render();
+    }
+    await scriviSettimane();
+    delete S.piano.incompleto; delete S.piano.daFare; delete S.piano.totSett;
+    save(true); vista = "oggi"; progress(null); render(); toast("Piano pronto: controlla gli avvisi delle settimane", 5000);
+  } catch (e) {
+    busy = null; render();
+    progress((e.message === "Interrotto" ? "Interrotto." : "Errore: " + (e.message || e) + ".") + (S.piano && S.piano.incompleto ? " " + progMsg() + ": premi Completa il piano per continuare." : ""), true);
+  } finally { clearInterval(tick); gStop = null; tieniAcceso(false); }
+}
+async function scriviSettimane() {
+  const P = S.piano, fine = P.fine, M = P.macro || [];
+  const blocchi = []; const da = P.daFare.slice().sort();
+  for (let i = 0; i < da.length; i += 2) blocchi.push(da.slice(i, i + 2));
+  progress("L'IA sta scrivendo le settimane... " + progMsg());
+  let errore = null, idx = 0;
+  const lavora = async () => {
+    while (idx < blocchi.length && !errore) {
+      const blocco = blocchi[idx++], inizio = blocco[0], ult = C.add(blocco[blocco.length - 1], 6), a = ult > fine ? fine : ult;
+      const date = []; for (let d = inizio; d <= a; d = C.add(d, 1)) date.push(d);
+      const prima = [...Array(7)].map((_, k) => C.add(inizio, k - 7)).filter(d => P.giorni[d]).map(sedTxt).join("\n");
+      try {
+        const res = await gemini(`Sei un allenatore di corsa esperto e preciso. Scrivi nel dettaglio le sedute di alcune settimane di un piano.
 ${atletaTxt()}
 ${obiettivoTxt()}
 ${regoleTxt()}
-STRATEGIA: ${macro.strategia || ""}
+STRATEGIA: ${P.strategia || ""}
 STRUTTURA DEL PIANO (tutte le settimane):
 ${M.map(w => `- ${w.inizio}: ${w.fase}${w.scarico ? " (scarico)" : ""}, ~${w.km} km. ${w.tema}`).join("\n")}
-${ctxPrima ? "SETTIMANA PRECEDENTE:\n" + ctxPrima : ""}
-ADESSO scrivi TUTTI i giorni dal ${C.dmy(da)} al ${C.dmy(a)} (${date.length} giorni: ${date.join(", ")}), rispettando i km previsti per ogni settimana (somma dei km delle sedute) e variando gli allenamenti rispetto alla settimana precedente.
+${prima ? "SETTIMANA PRECEDENTE:\n" + prima : ""}
+ADESSO scrivi TUTTI i giorni dal ${C.dmy(inizio)} al ${C.dmy(a)} (${date.length} giorni: ${date.join(", ")}), rispettando i km previsti per ogni settimana (somma dei km delle sedute), il tema di ogni settimana e variando gli allenamenti rispetto alle settimane vicine.
 ${SCHEMA}
 Rispondi SOLO con JSON: {"giorni":[...un oggetto per ognuna delle ${date.length} date, in ordine...]}`);
-      const arr = Array.isArray(res.giorni) ? res.giorni : [];
-      for (const d of date) { const x = arr.find(z => z && z.data === d); giorni[d] = pulisci(x || { tipo: "", parti: [] }, d); }
+        const arr = Array.isArray(res.giorni) ? res.giorni : [];
+        for (const d of date) { const x = arr.find(z => z && z.data === d); P.giorni[d] = pulisci(x || { tipo: "", parti: [] }, d); }
+        P.daFare = P.daFare.filter(w => !blocco.includes(w));
+        save(); progress("L'IA sta scrivendo le settimane... " + progMsg());
+        if (page === "piano" && $("#weeks")) renderWeeks();
+      } catch (e) { errore = e; }
     }
-    if (S.piano) snapshot("Piano rigenerato");
-    const vecchio = S.piano;
-    const nuovi = keepUntil && vecchio ? Object.fromEntries(Object.entries(vecchio.giorni).filter(([d]) => d <= keepUntil)) : {};
-    const macroVecchia = keepUntil && vecchio ? (vecchio.macro || []).filter(w => w.inizio <= keepUntil) : [];
-    S.piano = { inizio: keepUntil && vecchio ? vecchio.inizio : inizio, fine, creato: Date.now(), strategia: macro.strategia || "", macro: macroVecchia.concat(M), giorni: Object.assign(nuovi, giorni) };
-    if (!S.obiettivo.inizio) S.obiettivo.inizio = S.piano.inizio;
-    save(true); busy = null; vista = "oggi"; render(); toast("Piano pronto: controlla gli avvisi delle settimane", 5000);
-  } catch (e) { busy = null; render(); toast(e.message || String(e), 7000); }
+  };
+  await Promise.all([lavora(), lavora(), lavora()]);
+  if (errore) throw errore;
 }
 function sedTxtFrom(d, x) { const s = Object.assign({ data: d }, x), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)} | ${C.km(C.kmSeduta(s))} km`; }
 
@@ -603,6 +665,7 @@ let iaPrefill = null, proposta = null;
 function pIA(m) {
   if (!S.piano) { m.innerHTML = `<section class="card"><h2>Modifiche con l'IA</h2><p>Prima crea il piano nella pagina <a href="#" id="gop">Allenamenti</a>.</p></section>`; $("#gop").onclick = e => { e.preventDefault(); nav("piano"); }; return; }
   const f = iaPrefill || { tipo: "gara", dal: oggi(), al: oggi(), testo: "" }; iaPrefill = null;
+  if (f.auto) setTimeout(proponi, 0);
   const h = storia();
   m.innerHTML = `
   <section class="card"><h2>Cosa è successo?</h2>

@@ -52,6 +52,7 @@ textarea{resize:vertical}
 details summary{cursor:pointer;color:var(--sub);font-size:13px}pre{white-space:pre-wrap;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;margin:6px 0;background:var(--bg);padding:8px;border-radius:8px}
 .pill{font-size:12px;background:var(--g);color:var(--gb);border-radius:10px;padding:1px 8px}
 .diff{border-top:1px solid var(--line);padding:8px 0;font-size:13.5px}.old{color:var(--sub);text-decoration:line-through;text-decoration-color:rgba(127,127,127,.5)}.new{color:var(--ok)}
+.prog.errbox{background:var(--g);color:var(--gb)}.prog.errbox::before{display:none}
 .res{margin-top:8px;font-size:14px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .ov[hidden]{display:none}
@@ -70,9 +71,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <nav id="tabs"></nav>
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="calc.js?v=3"></script>
-<script src="app.js?v=3"></script>
-<script src="fb.js?v=3" defer></script>
+<script src="calc.js?v=4"></script>
+<script src="app.js?v=4"></script>
+<script src="fb.js?v=4" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
