@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612101425";
+window.APPV="202612101434";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612101425" defer></script>
+<script src="fb.js?v=202612101434" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -646,20 +646,42 @@ async function splitDish(nome,after){const box=$("#dil");box.innerHTML='<p class
  const ai=!!(list&&list.length);if(!ai)list=localSplit(nome);
  if(!document.body.contains(box))return;box.innerHTML=list.map(dRow).join("");
  $("#dmsg").textContent=!ai?"Ho diviso il nome del piatto negli ingredienti: scrivi le quantità.":"Ho scomposto il piatto con quantità tipiche per una porzione: controllale e correggile.";after&&after()}
+
+// ---------- Valori trovati con IA + ricerca web (Gemini con Google) ----------
+async function aiFoodVals(name,ean){const r=await aiSearch(ean?name+" (codice a barre "+ean+")":name);const p=r&&r[0];if(!p||p.v.kcal==null)throw new Error("valori non trovati");return p}
+const aiErr=e=>{const m=e&&e.message||"";return m==="CHIAVE_MANCANTE"?"Serve la chiave Gemini nelle impostazioni.":m==="QUOTA"?"Gemini ha finito le richieste per ora: riprova più tardi.":"Non ho trovato i valori ("+esc(m||"errore")+")."};
+// completa tutti gli ingredienti "non nella tabella" di un modulo (piatto, ricetta, pasto del diario)
+async function aiFillMissing(btn){const box=btn.closest("#sh,#dwrap,form,.card")||document,msg=btn.parentElement.querySelector(".aimsg")||btn.insertAdjacentElement("afterend",Object.assign(document.createElement("p"),{className:"sub aimsg"}));
+ const links=[...box.querySelectorAll("[data-web]")].filter(a=>a.closest(".ing,.ingb,[data-row]")||a.closest("[id]"));
+ const names=[...new Set(links.map(a=>a.dataset.web).filter(Boolean))];
+ if(!names.length){msg.textContent="Tutti gli ingredienti hanno già i valori.";return}
+ btn.disabled=true;let ok=0,ko=[];
+ for(const [i,n] of names.entries()){msg.textContent="Cerco i valori di «"+n+"» ("+(i+1)+" di "+names.length+")…";
+  try{if(!matchFood(n)){const p=await aiFoodVals(n);
+    ALIM.push({n,syn:[],gpz:p.gpz||"",gconf:p.gconf||"",gcuc:"",v:Object.fromEntries(KN.map(k=>[k,p.v[k]!=null&&isFinite(p.v[k])?Math.round(p.v[k]*100)/100:0])),src:p.src||"Ricerca web con Gemini"});FIDX=null}ok++}
+  catch(e){ko.push(n);if(/chiave|richieste/i.test(aiErr(e))){msg.textContent=aiErr(e);break}}}
+ if(ok){ensureList();save("Alimenti");links.forEach(a=>{const row=a.closest(".ing,.ingb,[data-row]");const inp=row&&row.querySelector('[data-k="n"],[data-k=n]');if(inp){inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
+ if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali toccando l'ingrediente in Piatti → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
+ btn.disabled=false}
+document.addEventListener("click",e=>{const b=e.target.closest(".aifill");if(b)aiFillMissing(b)});
+const AIFILL='<button type="button" class="btn aifill">✨ Completa i valori mancanti (IA + web)</button>';
 let FOODBOX=null;const foodBox=()=>FOODBOX&&!FOODBOX.parentElement.closest("[hidden]")?FOODBOX:$("#dfood");
 function openFoodForm(name,done){
  const box=foodBox();const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sale","Sale (g)"]];
  box.hidden=false;box.innerHTML='<h3 style="font-size:17px;margin-bottom:4px">Nuovo alimento</h3><p class="sub">Copia i valori per 100 g dall\'etichetta. Lo salvo nella tabella Alimenti e la prossima volta lo trovo da solo.</p>'+
  '<div class="fld"><label for="fn">Nome</label><input id="fn" value="'+esc(name)+'"></div><div class="two">'+F.map(([k,l])=>'<div class="fld"><label for="f_'+k+'">'+l+'</label><input id="f_'+k+'" inputmode="decimal"></div>').join("")+'<div class="fld"><label for="f_gpz">Peso di 1 pezzo (g, facoltativo)</label><input id="f_gpz" inputmode="decimal"></div></div><p class="sub" id="fmsg"></p>'+
- '<div class="bar"><button type="button" class="btn pri" id="fsave">Salva alimento</button>'+(GAS?"":'<button type="button" class="btn" id="fai">Stima con Claude</button>')+'<button type="button" class="btn" id="fcanc">Annulla</button></div>';
+ '<div class="bar"><button type="button" class="btn pri" id="fsave">Salva alimento</button>'+(GAS?'<button type="button" class="btn" id="fgai">✨ Trova i valori (IA + web)</button>':'<button type="button" class="btn" id="fai">Stima con Claude</button>')+'<button type="button" class="btn" id="fcanc">Annulla</button></div>';
  box.scrollIntoView({block:"nearest"});$("#f_kcal").focus();
  $("#fcanc").onclick=()=>{box.hidden=true;box.innerHTML=""};
  const fsug=()=>suggestBox($("#fn").parentElement,$("#fn"),f=>{box.hidden=true;box.innerHTML="";done&&done(f.n)});fsug();{let tm;const h=()=>{clearTimeout(tm);tm=setTimeout(fsug,350)};$("#fn").addEventListener("input",h);$("#fn").addEventListener("change",h)}
+ let fSrc="";if($("#fgai"))$("#fgai").onclick=async()=>{const b=$("#fgai"),n=$("#fn").value.trim();if(!n){$("#fmsg").textContent="Scrivi prima il nome.";return}b.disabled=true;$("#fmsg").textContent="Cerco i valori su internet con l'IA…";
+  try{const p=await aiFoodVals(n);["kcal","prot","carb","zuc","grassi","saturi","fibre"].forEach(k=>{if(p.v[k]!=null&&isFinite(p.v[k]))$("#f_"+k).value=String(Math.round(p.v[k]*100)/100).replace(".",",")});if(p.v.sodio!=null)$("#f_sale").value=String(Math.round(p.v.sodio/393*100)/100).replace(".",",");if(p.gpz&&!$("#f_gpz").value.trim())$("#f_gpz").value=p.gpz;fSrc=p.src||"";
+   $("#fmsg").textContent=(p.stima?"Valori stimati dall'IA: controllali":"Valori trovati sul web")+", poi tocca Salva alimento."}catch(e){$("#fmsg").innerHTML=aiErr(e)}b.disabled=false};
  if($("#fai"))$("#fai").onclick=async()=>{let sample=null;try{sample=await window.claude.use("sample")}catch(e){}if(!sample){$("#fmsg").textContent="Claude non è disponibile qui: copia i valori dall'etichetta.";return}
   $("#fmsg").textContent="Chiedo a Claude…";try{const r=await sample.json("Dammi i valori nutrizionali medi per 100 g dell'alimento \""+$("#fn").value+"\" (tabelle CREA o USDA, oppure etichette italiane tipiche). Rispondi SOLO con JSON {\"kcal\":n,\"prot\":n,\"carb\":n,\"zuc\":n,\"grassi\":n,\"saturi\":n,\"fibre\":n,\"sale\":n (grammi di sale),\"gpz\":n o \"\" (peso medio di un pezzo)}.");F.concat([["gpz"]]).forEach(([k])=>{if(r[k]!=null&&r[k]!=="")$("#f_"+k).value=String(r[k]).replace(".",",")});$("#fmsg").textContent="Valori stimati da Claude: controllali e salva."}catch(e){$("#fmsg").textContent="Stima non riuscita: copia i valori dall'etichetta."}};
  $("#fsave").onclick=()=>{const n=$("#fn").value.trim();const g=k=>num($("#f_"+k).value);if(!n||!$("#f_kcal").value.trim()){$("#fmsg").textContent="Servono almeno nome e kcal.";return}
   const v=zero();["kcal","prot","carb","zuc","grassi","saturi","fibre"].forEach(k=>v[k]=g(k));v.sodio=Math.round(g("sale")*393);
-  const f={n,syn:[],gpz:g("gpz")||"",gconf:"",gcuc:"",v,src:"aggiunto dall'app (etichetta), micronutrienti non inseriti"};
+  const f={n,syn:[],gpz:g("gpz")||"",gconf:"",gcuc:"",v,src:fSrc||"aggiunto dall'app (etichetta), micronutrienti non inseriti"};
   ALIM.push(f);FIDX=null;ensureList();save("Alimenti");box.hidden=true;box.innerHTML="";toast("Alimento salvato");done&&done(n)};
 }
 function offMap(p){const n=p.nutriments||{};const g=k=>{const v=n[k+"_100g"];return v===undefined||v===""||v===null?null:Number(v)};const m=(k,f)=>{const v=g(k);return v==null?null:v*f};
@@ -712,9 +734,14 @@ function openAlimList(onlyMine){let q="",mine=onlyMine!==false;
 function editAlim(f,mine,back){if(!f)return;const ret=back||(()=>openAlimList(mine));const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sodio","Sodio (mg)"]];
  const inp=(id,lbl,v,w)=>'<div class="fld"><label for="'+id+'">'+lbl+'</label><input id="'+id+'" value="'+esc(v==null?"":String(v).replace(".",","))+'"'+(w?' inputmode="decimal"':"")+'></div>';
  $("#sh").innerHTML='<h2>'+esc(f.n)+'</h2><p class="sub">Fonte: '+esc(f.src||"tabella")+'</p>'+inp("an","Nome",f.n)+inp("as","Altri nomi con cui lo scrivi (separati da virgola)",f.syn.join(", "))+'<div class="two">'+inp("apz","Grammi di un pezzo",f.gpz,1)+inp("acf","Grammi della confezione",f.gconf,1)+'</div>'+'<button type="button" class="btn" id="apzai" style="min-height:36px;margin:-4px 0 10px">Non lo so: stima il peso con l\'IA</button><p class="sub" id="apzmsg" role="status" style="margin:-4px 0 10px"></p>'+inp("ae","Codice a barre",f.ean||"")+
-  '<h3 style="font-size:16px;margin:12px 0 6px">Valori per 100 g</h3><div class="two">'+F.map(([k,l])=>inp("av_"+k,l,f.v[k],1)).join("")+'</div><p class="sub" id="amsg" role="status"></p>'+
+  '<h3 style="font-size:16px;margin:12px 0 6px">Valori per 100 g</h3><div class="two">'+F.map(([k,l])=>inp("av_"+k,l,f.v[k],1)).join("")+'</div><button type="button" class="btn" id="avai" style="min-height:36px">✨ Trova i valori (IA + web)</button><p class="sub" id="amsg" role="status"></p>'+
   '<div class="acts">'+(mineF(f)?'<button type="button" class="btn warn" id="adel">Elimina</button>':'<span></span>')+'<button type="button" class="btn" id="aback">Indietro</button><button type="button" class="btn pri" id="asave">Salva</button></div>';
- $("#aback").onclick=ret;
+ $("#aback").onclick=ret;let aiSrc="";
+ $("#avai").onclick=async()=>{const b=$("#avai"),m=$("#amsg"),n=$("#an").value.trim()||f.n;b.disabled=true;m.textContent="Cerco i valori su internet con l'IA…";
+  try{const p=await aiFoodVals(n,$("#ae").value.replace(/\D/g,""));F.forEach(([k])=>{if(p.v[k]!=null&&isFinite(p.v[k]))$("#av_"+k).value=String(Math.round(p.v[k]*100)/100).replace(".",",")});
+   if(p.gpz&&!$("#apz").value.trim())$("#apz").value=p.gpz;if(p.gconf&&!$("#acf").value.trim())$("#acf").value=p.gconf;aiSrc=p.src||"";
+   m.innerHTML=(p.stima?"Valori stimati dall'IA (non trovati sul web): controllali.":"Valori trovati"+(p.nome&&norm(p.nome)!==norm(n)?" per «"+esc(p.nome+(p.marca?" "+p.marca:""))+"»":"")+".")+(p.fonti&&p.fonti.length?" Fonte: "+p.fonti.slice(0,2).map(x=>'<a href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t.slice(0,40))+"</a>").join(" · "):"")+" Tocca Salva per tenerli."}
+  catch(e){m.innerHTML=aiErr(e)}b.disabled=false};
  $("#apzai").onclick=async()=>{const b=$("#apzai"),m=$("#apzmsg"),n=$("#an").value.trim()||f.n;b.disabled=true;m.textContent="Chiedo all'IA…";
   try{const o=await aiJson('Alimento: "'+n+'"'+(f.ean?" (codice a barre "+f.ean+")":"")+'. Stima in grammi il peso medio di UN pezzo così come si usa in cucina (es. una mela media, uno spicchio d\'aglio, una fetta di pane, un biscotto, un vasetto di yogurt) e, se esiste, il peso tipico della confezione venduta in Italia. Se l\'alimento non si conta a pezzi (es. farina, olio, legumi sfusi) metti gpz a 0. Rispondi solo JSON: {"gpz":numero,"pezzo":"cosa intendi per un pezzo, max 6 parole","gconf":numero o 0}');
    const pz=Math.round(+o.gpz||0),cf=Math.round(+o.gconf||0);
@@ -726,7 +753,7 @@ function editAlim(f,mine,back){if(!f)return;const ret=back||(()=>openAlimList(mi
   if(n.toLowerCase()!==f.n.toLowerCase()&&ALIM.some(x=>x!==f&&x.n.toLowerCase()===n.toLowerCase())){$("#amsg").textContent="Esiste già un alimento con questo nome.";return}
   const syn=$("#as").value.split(",").map(x=>x.trim()).filter(Boolean);if(n!==f.n&&!syn.some(x=>x.toLowerCase()===f.n.toLowerCase()))syn.push(f.n);
   f.n=n;f.syn=syn.filter(x=>x.toLowerCase()!==n.toLowerCase());f.gpz=num($("#apz").value)||"";f.gconf=num($("#acf").value)||"";f.ean=$("#ae").value.replace(/\D/g,"");
-  F.forEach(([k])=>{const v=$("#av_"+k).value.trim();if(v!=="")f.v[k]=num(v)});FIDX=null;ensureList();save("Alimenti");toast("Alimento salvato");ret()};
+  F.forEach(([k])=>{const v=$("#av_"+k).value.trim();if(v!=="")f.v[k]=num(v)});if(aiSrc)f.src=aiSrc;FIDX=null;ensureList();save("Alimenti");toast("Alimento salvato");ret()};
  if($("#adel"))$("#adel").onclick=()=>{const b=$("#adel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tocca di nuovo per eliminare";return}ALIM.splice(ALIM.indexOf(f),1);FIDX=null;ensureList();save("Alimenti");toast("Alimento eliminato");ret()}}
 function pickMine(row,after){const old=row.querySelector(".altb");if(old)old.remove();const inp=row.querySelector('[data-k=n],[data-k="n"]');
  const b=document.createElement("div");b.className="altb";b.style.cssText="grid-column:1/-1;flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;margin:4px 0 8px;font-size:14px";
@@ -832,7 +859,7 @@ function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&
  (ric?'<div class="fld"><label for="dn">Grammi di prodotto finito che hai mangiato</label><input id="dn" inputmode="decimal" value="'+Math.round(p.val.g)+'" style="max-width:8em"><small style="color:var(--mut)">Dal ricettario: '+Math.round(p.val.kcal/p.val.g*100)+' kcal e '+(Math.round(p.val.prot/p.val.g*1000)/10).toString().replace(".",",")+' g di proteine per 100 g; una porzione è circa '+Math.round(p.val.g)+' g. Non serve scrivere gli ingredienti.</small></div><div class="fld"><label>Contorno e aggiunte, con le quantità</label>':
   (free?'<div class="fld"><label for="dnm">Nome del pasto (facoltativo)</label><input id="dnm" placeholder="Es. Pizza da Mario" value="'+esc(m.nome||"")+'"></div>'+AIBOX(true):"")+(!free?AIBOX(false):"")+
   '<div class="fld"><label>'+(free?'Alimenti e quantità':'Ingredienti che hai usato, con le quantità della tua porzione')+'</label><small style="color:var(--mut)">'+(free?"Aggiungi gli alimenti uno per uno, cercali su internet o fai stimare tutto dalla descrizione qui sopra. Controlla sempre le quantità stimate.":(p&&(p.pasto==="Colazione"||p.pasto==="Spuntino"))?"Ho messo le dosi del piatto":"Ho messo metà delle dosi del piatto")+(free?"":': correggi con quello che hai usato davvero e aggiungi quello che manca (contorno, olio, pane). I valori si aggiornano mentre scrivi.')+'</small>')+
- '<div id="dil" style="margin-top:6px"></div><div class="bar" style="margin:0"><button type="button" class="btn" id="dadd">+ Ingrediente</button><button type="button" class="btn" id="dweb">Cerca su internet</button><button type="button" class="btn" id="dmine">Dai miei alimenti</button></div>'+codeUI("dscan")+'<p class="sub" id="dsmsg" role="status"></p></div><div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px"></div>'+
+ '<div id="dil" style="margin-top:6px"></div><div class="bar" style="margin:0"><button type="button" class="btn" id="dadd">+ Ingrediente</button><button type="button" class="btn" id="dweb">Cerca su internet</button>'+AIFILL+'<button type="button" class="btn" id="dmine">Dai miei alimenti</button></div>'+codeUI("dscan")+'<p class="sub" id="dsmsg" role="status"></p></div><div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px"></div>'+
  '<div id="dcbox" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:12px"><span style="font-weight:600">Caffè</span><span class="cst"><button type="button" class="btn" data-cs="e" data-d="-1" aria-label="Un espresso in meno">−</button> <b id="ce">0</b> espressi <button type="button" class="btn" data-cs="e" data-d="1" aria-label="Un espresso in più">+</button></span><span class="cst"><button type="button" class="btn" data-cs="d" data-d="-1" aria-label="Un decaffeinato in meno">−</button> <b id="cd">0</b> deca <button type="button" class="btn" data-cs="d" data-d="1" aria-label="Un decaffeinato in più">+</button></span><input type="checkbox" id="dc" hidden></div>'+
  '<div id="dres"></div><p class="sub" id="dmsg" role="status"></p>'+
  (restored&&!edit?'<p class="sub">Ho ripreso le modifiche che avevi lasciato. <button type="button" class="lnk" id="dreset">Ricomincia da capo</button></p>':"")+'<div class="acts"><button class="btn" id="pclose">Chiudi</button><button class="btn pri" id="dsend" disabled>Invia al diario</button></div></div>';
@@ -1374,7 +1401,7 @@ function openEdit(id){
  '<div class="fld"><label for="en">Nome</label><input id="en" required value="'+esc(p.nome)+'"></div>'+
  '<div class="two"><div class="fld"><label for="ep">Pasto</label><select id="ep">'+opts(["Pranzo","Cena","Entrambi","Colazione","Spuntino","Bimbi"],p.pasto)+'</select></div><div class="fld"><label for="et">Tipo</label><select id="et">'+opts(["Veloce","Weekend"],p.tipo)+"</select></div></div>"+
  '<div class="two"><div class="fld"><label for="epr">Fonte proteica</label><input id="epr" value="'+esc(p.prot)+'" placeholder="Es. ceci, tofu"></div><div class="fld"><label for="eno">Note</label><input id="eno" value="'+esc(p.note)+'"></div></div>'+
- '<div class="fld"><label>Ingredienti</label><div id="eil">'+p.ingr.map(ingRow).join("")+'</div><button type="button" class="btn" id="eadd">+ Ingrediente</button><button type="button" class="btn" id="eweb">Cerca su internet</button>'+codeUI("escan")+'<p class="sub" id="emsg" role="status"></p><div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px"></div></div>'+
+ '<div class="fld"><label>Ingredienti</label><div id="eil">'+p.ingr.map(ingRow).join("")+'</div><button type="button" class="btn" id="eadd">+ Ingrediente</button><button type="button" class="btn" id="eweb">Cerca su internet</button>'+AIFILL+''+codeUI("escan")+'<p class="sub" id="emsg" role="status"></p><div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px"></div></div>'+
  (id&&mcp?'<p style="margin:0 0 10px"><button type="button" class="lnk" id="ehist">Versioni precedenti di questo piatto</button></p><div id="ehl" hidden></div>':"")+'<div class="acts">'+(id?'<button type="button" class="btn warn" id="edel">Elimina piatto</button>':"<span></span>")+'<span style="display:flex;gap:8px"><button type="button" class="btn" id="pclose">Annulla</button><button class="btn pri">Salva</button></span></div></form>';
  openOv();
  $("#eweb").onclick=()=>{$("#eil").insertAdjacentHTML("beforeend",ingRow({n:"",q:"",u:"g",r:"Dispensa"}));const row=$("#eil").lastElementChild;webSearch("",row,()=>{row.querySelector('[data-k="n"]').dispatchEvent(new Event("change",{bubbles:true}));const qi=row.querySelector('[data-k="q"]');if(qi)qi.focus()})};
@@ -1597,7 +1624,7 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
  const rowH=(n,g)=>'<div class="ing ingb" style="grid-template-columns:minmax(0,1fr) 6em auto"><input data-k="n" placeholder="Ingrediente" value="'+esc(n)+'"><input data-k="q" inputmode="decimal" placeholder="g" value="'+esc(g)+'"><button type="button" class="x" aria-label="Togli">×</button><select data-k="u" hidden><option>g</option></select><div class="est" style="grid-column:1/-1;font-size:13px;color:var(--mut)"></div></div>';
  $("#sh").innerHTML='<div id="dwrap"><h2>Modifica: '+esc(t)+'</h2><p class="sub">Cambia gli ingredienti e i grammi della ricetta intera. I totali, i valori per 100 g e per porzione si ricalcolano nel foglio del ricettario, e l\'app aggiorna il piatto da sola.</p>'+
   '<div class="two"><div class="fld"><label for="rporz">Porzioni</label><input id="rporz" inputmode="decimal" value="'+esc(porz)+'"></div><div class="fld"><label for="rpeso">Peso finale cotto (g)</label><input id="rpeso" inputmode="decimal" value="'+esc(peso)+'"><small style="color:var(--mut)">Se l\'hai pesato scrivi il peso vero; se no lascialo com\'è.</small></div></div>'+
-  '<div class="fld"><label>Ingredienti (grammi per tutta la ricetta)</label><div id="ril2">'+orig.map(r=>rowH(r[0],r[1])).join("")+'</div><div class="bar" style="margin:0"><button type="button" class="btn" id="radd">+ Ingrediente</button><button type="button" class="btn" id="rweb">Cerca su internet</button></div></div>'+
+  '<div class="fld"><label>Ingredienti (grammi per tutta la ricetta)</label><div id="ril2">'+orig.map(r=>rowH(r[0],r[1])).join("")+'</div><div class="bar" style="margin:0"><button type="button" class="btn" id="radd">+ Ingrediente</button><button type="button" class="btn" id="rweb">Cerca su internet</button>'+AIFILL+'</div></div>'+
   '<div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px"></div><p class="sub" id="rmsg2" role="status"></p><div class="acts"><button type="button" class="btn" id="rback">Annulla</button><button type="button" class="btn pri" id="rsave">Salva nel ricettario</button></div></div>';
  const origBy=new Map(orig.map(r=>[String(r[0]).trim().toLowerCase(),r]));
  const est=row=>{const st=row.querySelector(".est"),n=row.querySelector("[data-k=n]").value.trim();if(!n){st.innerHTML="";return}
