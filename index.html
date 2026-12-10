@@ -261,14 +261,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612092133";
+window.APPV="202612100632";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612092133" defer></script>
+<script src="fb.js?v=202612100632" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -707,18 +707,25 @@ function openAlimList(onlyMine){let q="",mine=onlyMine!==false;
   $("#al").innerHTML=L.length?L.map(f=>'<button type="button" class="pc" data-an="'+esc(f.n)+'" style="width:100%;margin-bottom:8px"><b>'+esc(f.n)+'</b><small style="color:var(--mut)">'+Math.round(f.v.kcal)+' kcal · '+fnum(f.v.prot,1)+' g proteine per 100 g'+(f.gconf?' · confezione '+fnum(f.gconf)+' g':"")+(f.gpz?' · pezzo '+fnum(f.gpz)+' g':"")+(f.ean?' · codice '+esc(f.ean):"")+'</small></button>').join(""):'<p class="sub">'+(mine?"Non hai ancora aggiunto alimenti: quando ne scansioni o cerchi uno, compare qui.":"Nessun alimento trovato.")+'</p>'};
  draw();$("#aq").oninput=e=>{q=e.target.value;draw()};$("#amine").onclick=()=>{mine=true;openAlimList(true)};$("#aall").onclick=()=>{mine=false;openAlimList(false)};
  $("#al").onclick=e=>{const b=e.target.closest("[data-an]");if(b)editAlim(ALIM.find(f=>f.n===b.dataset.an),mine)}}
-function editAlim(f,mine){if(!f)return;const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sodio","Sodio (mg)"]];
+function editAlim(f,mine,back){if(!f)return;const ret=back||(()=>openAlimList(mine));const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sodio","Sodio (mg)"]];
  const inp=(id,lbl,v,w)=>'<div class="fld"><label for="'+id+'">'+lbl+'</label><input id="'+id+'" value="'+esc(v==null?"":String(v).replace(".",","))+'"'+(w?' inputmode="decimal"':"")+'></div>';
- $("#sh").innerHTML='<h2>'+esc(f.n)+'</h2><p class="sub">Fonte: '+esc(f.src||"tabella")+'</p>'+inp("an","Nome",f.n)+inp("as","Altri nomi con cui lo scrivi (separati da virgola)",f.syn.join(", "))+'<div class="two">'+inp("apz","Grammi di un pezzo",f.gpz,1)+inp("acf","Grammi della confezione",f.gconf,1)+'</div>'+inp("ae","Codice a barre",f.ean||"")+
+ $("#sh").innerHTML='<h2>'+esc(f.n)+'</h2><p class="sub">Fonte: '+esc(f.src||"tabella")+'</p>'+inp("an","Nome",f.n)+inp("as","Altri nomi con cui lo scrivi (separati da virgola)",f.syn.join(", "))+'<div class="two">'+inp("apz","Grammi di un pezzo",f.gpz,1)+inp("acf","Grammi della confezione",f.gconf,1)+'</div>'+'<button type="button" class="btn" id="apzai" style="min-height:36px;margin:-4px 0 10px">Non lo so: stima il peso con l\'IA</button><p class="sub" id="apzmsg" role="status" style="margin:-4px 0 10px"></p>'+inp("ae","Codice a barre",f.ean||"")+
   '<h3 style="font-size:16px;margin:12px 0 6px">Valori per 100 g</h3><div class="two">'+F.map(([k,l])=>inp("av_"+k,l,f.v[k],1)).join("")+'</div><p class="sub" id="amsg" role="status"></p>'+
   '<div class="acts">'+(mineF(f)?'<button type="button" class="btn warn" id="adel">Elimina</button>':'<span></span>')+'<button type="button" class="btn" id="aback">Indietro</button><button type="button" class="btn pri" id="asave">Salva</button></div>';
- $("#aback").onclick=()=>openAlimList(mine);
+ $("#aback").onclick=ret;
+ $("#apzai").onclick=async()=>{const b=$("#apzai"),m=$("#apzmsg"),n=$("#an").value.trim()||f.n;b.disabled=true;m.textContent="Chiedo all'IA…";
+  try{const o=await aiJson('Alimento: "'+n+'"'+(f.ean?" (codice a barre "+f.ean+")":"")+'. Stima in grammi il peso medio di UN pezzo così come si usa in cucina (es. una mela media, uno spicchio d\'aglio, una fetta di pane, un biscotto, un vasetto di yogurt) e, se esiste, il peso tipico della confezione venduta in Italia. Se l\'alimento non si conta a pezzi (es. farina, olio, legumi sfusi) metti gpz a 0. Rispondi solo JSON: {"gpz":numero,"pezzo":"cosa intendi per un pezzo, max 6 parole","gconf":numero o 0}');
+   const pz=Math.round(+o.gpz||0),cf=Math.round(+o.gconf||0);
+   if(pz>0)$("#apz").value=pz;if(cf>0&&!$("#acf").value.trim())$("#acf").value=cf;
+   m.textContent=pz>0?"Stima: "+(o.pezzo?o.pezzo+" ≈ ":"1 pezzo ≈ ")+pz+" g"+(cf>0?" · confezione ≈ "+cf+" g":"")+". Controlla e tocca Salva.":"Questo alimento di solito non si conta a pezzi: usa i grammi."}
+  catch(e){m.textContent=/CHIAVE_MANCANTE/.test(e&&e.message||"")?"Serve la chiave Gemini nelle impostazioni.":"Stima non riuscita, riprova."}
+  b.disabled=false};
  $("#asave").onclick=()=>{const n=$("#an").value.trim();if(!n){$("#amsg").textContent="Scrivi il nome.";return}
   if(n.toLowerCase()!==f.n.toLowerCase()&&ALIM.some(x=>x!==f&&x.n.toLowerCase()===n.toLowerCase())){$("#amsg").textContent="Esiste già un alimento con questo nome.";return}
   const syn=$("#as").value.split(",").map(x=>x.trim()).filter(Boolean);if(n!==f.n&&!syn.some(x=>x.toLowerCase()===f.n.toLowerCase()))syn.push(f.n);
   f.n=n;f.syn=syn.filter(x=>x.toLowerCase()!==n.toLowerCase());f.gpz=num($("#apz").value)||"";f.gconf=num($("#acf").value)||"";f.ean=$("#ae").value.replace(/\D/g,"");
-  F.forEach(([k])=>{const v=$("#av_"+k).value.trim();if(v!=="")f.v[k]=num(v)});FIDX=null;ensureList();save("Alimenti");toast("Alimento salvato");openAlimList(mine)};
- if($("#adel"))$("#adel").onclick=()=>{const b=$("#adel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tocca di nuovo per eliminare";return}ALIM.splice(ALIM.indexOf(f),1);FIDX=null;ensureList();save("Alimenti");toast("Alimento eliminato");openAlimList(mine)}}
+  F.forEach(([k])=>{const v=$("#av_"+k).value.trim();if(v!=="")f.v[k]=num(v)});FIDX=null;ensureList();save("Alimenti");toast("Alimento salvato");ret()};
+ if($("#adel"))$("#adel").onclick=()=>{const b=$("#adel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tocca di nuovo per eliminare";return}ALIM.splice(ALIM.indexOf(f),1);FIDX=null;ensureList();save("Alimenti");toast("Alimento eliminato");ret()}}
 function pickMine(row,after){const old=row.querySelector(".altb");if(old)old.remove();const inp=row.querySelector('[data-k=n],[data-k="n"]');
  const b=document.createElement("div");b.className="altb";b.style.cssText="grid-column:1/-1;flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;margin:4px 0 8px;font-size:14px";
  b.innerHTML='<input class="srch" placeholder="Cerca tra i tuoi alimenti" style="margin-bottom:8px"><div class="ml"></div><button type="button" class="lnk" data-ax="1">chiudi</button>';row.appendChild(b);
@@ -1254,6 +1261,7 @@ function renderAlimenti(){const F=[["tutti","Tutti"],["piatti","Nei piatti"],["r
    (r.ric.size?'<p class="sub" style="margin:0 0 6px">Nel ricettario: '+esc([...r.ric].join(", "))+'</p>':"")+
    (r.f?'<button type="button" class="btn" data-ae="'+esc(r.f.n)+'" style="min-height:36px">Modifica valori</button>':r.none?'<button type="button" class="btn" data-aw="'+esc(r.n)+'" style="min-height:36px">Aggiungi ai dati</button>':'<p class="sub" style="margin:0">I valori si cambiano nella ricetta (sezione Ricette).</p>')+
    '</div></details>').join(""):'<p class="sub">Nessun alimento.</p>'}
+const AVBACK=()=>{closeOv();renderAlimenti()};
 function showPView(v){$("#pview").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===v)));$("#alview").hidden=v!=="a";$("#pview-p").hidden=v==="a";
  if(v==="a"){renderAlimenti();if(!AV.rec)loadRecIngr().then(()=>{if(!$("#alview").hidden)renderAlimenti()}).catch(()=>{})}}
 function renderPiatti(){
@@ -1572,7 +1580,7 @@ $("#palim").onclick=()=>openAlimList(true);
 $("#pview").onclick=e=>{const b=e.target.closest("[data-v]");if(b)showPView(b.dataset.v)};
 $("#aaq").oninput=e=>{AV.q=e.target.value;renderAlimenti()};
 $("#aaf").onclick=e=>{const b=e.target.closest("[data-f]");if(b){AV.f=b.dataset.f;renderAlimenti()}};
-$("#aalist").onclick=e=>{const a=e.target.closest("[data-ae]"),w=e.target.closest("[data-aw]");if(a){editAlim(ALIM.find(f=>f.n===a.dataset.ae),true)}else if(w){const n=w.dataset.aw;const f={n,syn:[],gpz:"",gconf:"",gcuc:"",v:Object.fromEntries(KN.map(k=>[k,0])),src:"Inserito a mano",ean:""};saveProduct({nome:n,v:f.v,src:f.src});const g=ALIM.find(x=>x.n===n);if(g)editAlim(g,true);renderAlimenti()}};$("#pdeleted").onclick=async()=>{if(!mcp){toast("Serve il collegamento a Google");return}
+$("#aalist").onclick=e=>{const a=e.target.closest("[data-ae]"),w=e.target.closest("[data-aw]");if(a){editAlim(ALIM.find(f=>f.n===a.dataset.ae),true,AVBACK);openOv()}else if(w){const n=w.dataset.aw;const f={n,syn:[],gpz:"",gconf:"",gcuc:"",v:Object.fromEntries(KN.map(k=>[k,0])),src:"Inserito a mano",ean:""};saveProduct({nome:n,v:f.v,src:f.src});const g=ALIM.find(x=>x.n===n);renderAlimenti();if(g){editAlim(g,true,AVBACK);openOv()}}};$("#pdeleted").onclick=async()=>{if(!mcp){toast("Serve il collegamento a Google");return}
  $("#sh").innerHTML='<h2>Piatti eliminati</h2><p class="sub">Tocca «Ripristina» per rimetterlo tra i piatti.</p><div id="pdl"><p class="sub">Carico…</p></div><div class="acts"><span></span><button class="btn" id="pclose">Chiudi</button></div>';openOv();$("#pclose").onclick=closeOv;
  try{const L=(await readStorico()).filter(h=>h.cosa==="eliminato"&&!byId(h.id)).reverse();$("#pdl").innerHTML=histHtml(L,"Ripristina");
   $("#pdl").onclick=e=>{const b=e.target.closest("[data-hi]");if(!b)return;const h=L[+b.dataset.hi];S.piatti.push({id:h.id,...h.v});save("Piatti","Ingredienti");closeOv();render();toast("Piatto ripristinato: "+h.v.nome)}}
