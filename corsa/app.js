@@ -40,6 +40,8 @@ async function cloudSave() {
   statoCloud();
 }
 function statoCloud() {
+  const t = !user ? "Solo su questo telefono" : modo === "local" ? "Solo su questo telefono" : cloudOk === false ? "Cloud non raggiungibile" : "Salvato";
+  const sy = $("#sync"); if (sy) { sy.className = "sync " + (user && modo !== "local" && cloudOk !== false ? "ok" : cloudOk === false ? "err" : ""); sy.querySelector("span").textContent = t; }
   const el = $("#cloud"); if (!el) return;
   el.textContent = !user ? "Solo su questo dispositivo" : modo === "local" ? "Account senza spazio cloud per Corsa: dati solo su questo dispositivo" : cloudOk === false ? "Cloud non raggiungibile" : "Salvato nel cloud";
 }
@@ -74,11 +76,11 @@ function zoneFC() {
 }
 
 // ---------------- navigazione ----------------
-const PAGES = [["dati", "Dati"], ["ritmi", "Ritmi"], ["piano", "Allenamenti"], ["ia", "Modifiche IA"]];
+const PAGES = [["piano", "Allenamenti"], ["ia", "Modifiche IA"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
 let page = localStorage.getItem("corsa-pagina") || "piano";
 function nav(p) { page = p; localStorage.setItem("corsa-pagina", p); render(); window.scrollTo(0, 0); }
 function render() {
-  $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${n}</button>`).join("");
+  $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button role="tab" data-p="${k}" aria-selected="${k === page}">${n}</button>`).join("");
   $$("#tabs button").forEach(b => b.onclick = () => nav(b.dataset.p));
   const m = $("#main");
   ({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA })[page](m);
@@ -228,7 +230,7 @@ function pRitmi(m) {
 }
 
 // ---------------- pagina Allenamenti ----------------
-let vista = "oggi", busy = null;
+let busy = null;
 function settimane() { // lunedì di ogni settimana del piano
   const P = S.piano; if (!P) return [];
   const out = []; for (let d = C.monday(P.inizio); d <= P.fine; d = C.add(d, 7)) out.push(d); return out;
@@ -245,12 +247,25 @@ const titoloOb = o => o.tipo === "migliora" ? "Migliorare " + (distScelte(o).map
 const macroDi = lun => S.piano && (S.piano.macro || []).find(w => w.inizio === lun);
 const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) t += C.kmSeduta(sed(C.add(lun, i))); return C.rhu(t, 1); };
 
+let obAperto = null, wkSel = null;
+const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+const COL = ["#F4CCCC", "#FFFF00", "#FF9900", "#3D85C6", "#6AA84F", "#FF00FF", "#FF0000"];
+const COLTXT = ["#111", "#111", "#111", "#fff", "#fff", "#111", "#fff"];
+const dLung = d => { const x = C.date(d); return x.getDate() + " " + MESI[x.getMonth()]; };
 function pPiano(m) {
   const o = S.obiettivo, P = S.piano;
   const inizioDef = inizioDefault(), fineOb = fineObiettivo(o), mig = o.tipo === "migliora";
   const nSett = fineOb ? Math.ceil((C.days(C.monday(o.inizio || inizioDef), fineOb) + 1) / 7) : null;
+  const aperto = obAperto === null ? !P : obAperto;
+  const gare = [...S.gare].filter(g => !P || (g.data >= P.inizio && g.data <= P.fine)).length;
   m.innerHTML = `
-  <details class="card fold" ${P ? "" : "open"}><summary><h2>Obiettivo${titoloOb(o).trim() ? ": " + esc(titoloOb(o)) : ""}</h2></summary><div class="grid">
+  <div class="obsum">
+    <div><span class="lab">Obiettivo</span><b>${esc(titoloOb(o).trim() || "da impostare")}</b>
+      <small>${o.tipo !== "migliora" && o.tempo ? "Tempo obiettivo " + esc(o.tempo) + " · " : ""}${S.gare.length} ${S.gare.length === 1 ? "gara" : "gare"} in programma${P ? " · piano dal " + dLung(P.inizio) + " al " + dLung(P.fine) : ""}</small></div>
+    <button class="btn" id="obtog">${aperto ? "Chiudi" : "Obiettivo e gare"}</button>
+  </div>
+  <div id="obbox" ${aperto ? "" : "hidden"}>
+  <section class="card"><h2>Obiettivo</h2><div class="grid">
     ${field(o, "tipo", "Tipo di obiettivo", { select: [["gara", "Una gara precisa"], ["migliora", "Migliorare su una o più distanze"]], onchange: () => pPiano(m), wide: true })}
     ${mig ? `
     ${field(o, "settimane", "Numero di settimane", { im: "numeric", onchange: () => pPiano(m) })}
@@ -263,38 +278,35 @@ function pPiano(m) {
     ${field(o, "tempo", "Tempo obiettivo", { ph: "1:30:00" })}`}
     ${field(o, "inizio", "Inizio preparazione", { type: "date", hint: "Vuoto = lunedì prossimo (" + C.dmy(inizioDef) + ")", onchange: () => pPiano(m) })}
     ${field(o, "note", "Note per l'IA", { area: true, wide: true, ph: "Es. punto a correre la seconda metà più forte; settimana del 10/1 sono in viaggio..." })}
-  </div>${nSett ? `<p class="sub">${nSett} settimane di preparazione${mig ? ", fino a domenica " + C.dmy(fineOb) + ". L'ultima domenica è pensata per un test a tutta (o una gara, se la aggiungi)" : ""}.</p>` : ""}</details>
-
-  <details class="card fold" ${P ? "" : "open"}><summary><h2>Gare in programma (${S.gare.length})</h2></summary>
-    <p class="sub">Le gare in mezzo alla preparazione. Importanza A = gara importante (scarico prima), B = allenante ma da correre bene, C = solo allenamento.</p>
+  </div>${nSett ? `<p class="hint">${nSett} settimane di preparazione${mig ? ", fino a domenica " + C.dmy(fineOb) + ". L'ultima domenica è pensata per un test a tutta (o una gara, se la aggiungi)" : ""}.</p>` : ""}</section>
+  <section class="card"><h2>Gare in programma</h2>
+    <p class="hint">Importanza A = gara importante (scarico prima), B = allenante ma da correre bene, C = solo allenamento. "Ricalcola" rifà solo le settimane vicine alla gara.</p>
     <div id="gare">${garaLista()}</div>
-    <button class="btn" id="addg">+ Aggiungi gara</button>
-  </details>
-
-  <section class="card"><h2>Piano</h2>
-    ${P ? `<p class="sub">Dal ${C.dmy(P.inizio)} al ${C.dmy(P.fine)}${P.strategia ? ". " + esc(P.strategia) : ""}</p>` : `<p class="sub">Nessun piano ancora. Compila obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}
-    <div class="row">
-      ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
-      <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
-      ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
-    </div>
-    <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
-    ${P && P.incompleto && !busy ? `<p class="sub">Piano incompleto. ${progMsg()}.</p>` : ""}
+    <div class="bar"><button class="btn" id="addg">+ Aggiungi gara</button></div>
   </section>
-  ${P ? `<div class="seg"><button data-v="oggi" class="${vista === "oggi" ? "on" : ""}">Da questa settimana</button><button data-v="tutto" class="${vista === "tutto" ? "on" : ""}">Tutto</button></div><div id="weeks"></div>` : ""}`;
+  </div>
+  <div class="bar">
+    ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
+    <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
+    ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
+  </div>
+  <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
+  ${P && P.incompleto && !busy ? `<p class="hint">Piano incompleto. ${progMsg()}.</p>` : ""}
+  ${P ? `<div id="weeks"></div>` : `<p class="hint">Nessun piano ancora: imposta obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}`;
+  $("#obtog").onclick = () => { obAperto = !aperto; pPiano(m); };
   $("#addg").onclick = () => garaForm();
   bindGare();
   $("#gen").onclick = () => genera();
   if ($("#gcont")) $("#gcont").onclick = () => genera(true);
   if (busy) progress(busy);
   if ($("#csv")) $("#csv").onclick = csv;
-  $$(".seg button").forEach(b => b.onclick = () => { vista = b.dataset.v; pPiano(m); });
   if (P) renderWeeks();
 }
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
-  if (!g.length) return `<p class="sub">Nessuna gara.</p>`;
-  return `<ul class="gl">${g.map(x => `<li><b>${C.dmy(x.data)}</b> ${esc(x.nome)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · imp. ${esc(x.imp)}${x.obiettivo ? " · ob. " + esc(x.obiettivo) : ""} ${S.piano && x.data >= oggi() && x.data <= S.piano.fine ? `<button class="lnk" data-ric="${x.id}">ricalcola</button> ` : ""}<button class="lnk" data-edit="${x.id}">modifica</button> <button class="lnk" data-del="${x.id}">rimuovi</button></li>`).join("")}</ul>`;
+  if (!g.length) return `<p class="hint">Nessuna gara.</p>`;
+  return `<div class="glist">${g.map(x => `<div class="grow"><div><b>${esc(x.nome)}</b><small>${C.GIORNI[C.dow(x.data)]} ${C.dmy(x.data)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · importanza ${esc(x.imp)}${x.obiettivo ? " · obiettivo " + esc(x.obiettivo) : ""}</small></div>
+    <div class="gact">${S.piano && x.data >= oggi() && x.data <= S.piano.fine ? `<button class="lnk" data-ric="${x.id}">ricalcola</button>` : ""}<button class="lnk" data-edit="${x.id}">modifica</button><button class="lnk warn" data-del="${x.id}">rimuovi</button></div></div>`).join("")}</div>`;
 }
 function bindGare() {
   $$("[data-ric]").forEach(b => b.onclick = () => { const g = S.gare.find(x => x.id === b.dataset.ric); if (g) ricalcolaGara(g); });
@@ -341,34 +353,37 @@ function garaForm(old) {
   });
 }
 function renderWeeks() {
-  const box = $("#weeks"), c = ctx(), lunOggi = C.monday(oggi());
-  const ws = settimane().filter(w => vista === "tutto" || w >= lunOggi);
-  box.innerHTML = ws.map(w => weekHtml(w, c)).join("") || `<p class="sub">Il piano è finito.</p>`;
+  const box = $("#weeks"), c = ctx(), ws = settimane(); if (!box || !ws.length) return;
+  if (!wkSel || !ws.includes(wkSel)) { const l = C.monday(oggi()); wkSel = ws.includes(l) ? l : l < ws[0] ? ws[0] : ws[ws.length - 1]; }
+  const i = ws.indexOf(wkSel), lun = wkSel, mw = macroDi(lun), days = [...Array(7)].map((_, k) => sed(C.add(lun, k)));
+  const km = kmSett(lun), av = C.controlla(days, S.regole, S.gare), inPrep = S.piano.daFare && S.piano.daFare.includes(lun);
+  box.innerHTML = `
+  <div class="wk"><button id="wprev" aria-label="Settimana precedente" ${i ? "" : "disabled"}>‹</button>
+    <b>Settimana ${i + 1} di ${ws.length}<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b>
+    <button id="wnext" aria-label="Settimana successiva" ${i < ws.length - 1 ? "" : "disabled"}>›</button></div>
+  <div class="wsum"><div class="tile"><small>Km settimana</small><b>${C.km(km)}</b>${mw && mw.km ? `<small>previsti ${esc(mw.km)}</small>` : ""}</div>
+    <div class="tile wide"><small>${mw ? esc(mw.fase || "") + (mw.scarico ? " · scarico" : "") : "Settimana"}</small><span>${mw && mw.tema ? esc(mw.tema) : ""}</span></div></div>
+  ${inPrep ? `<div class="banner">L'IA sta ancora preparando questa settimana.</div>` : ""}
+  ${av.length ? `<div class="banner">${av.map(x => esc(x)).join("<br>")}</div>` : ""}
+  ${C.monday(oggi()) !== lun && ws.includes(C.monday(oggi())) ? `<div class="bar"><button class="lnk" id="woggi">Vai a questa settimana</button></div>` : ""}
+  <div class="days">${days.map(s => dayHtml(s, c)).join("")}</div>`;
+  const go = d => { wkSel = d; renderWeeks(); box.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  if ($("#wprev")) $("#wprev").onclick = () => go(ws[i - 1]);
+  if ($("#wnext")) $("#wnext").onclick = () => go(ws[i + 1]);
+  if ($("#woggi")) $("#woggi").onclick = () => go(C.monday(oggi()));
   bindDays(box);
-  const t = $(".day.today"); if (t && vista === "oggi" && !renderWeeks._done) { renderWeeks._done = true; }
-}
-function weekHtml(lun, c) {
-  const mw = macroDi(lun), days = [...Array(7)].map((_, i) => sed(C.add(lun, i)));
-  const km = kmSett(lun), av = C.controlla(days, S.regole, S.gare);
-  const n = settimane().indexOf(lun) + 1;
-  return `<section class="week"><header><div><b>Settimana ${n}</b> · ${C.dm(lun)}–${C.dm(C.add(lun, 6))}${mw ? " · " + esc(mw.fase || "") + (mw.scarico ? " (scarico)" : "") : ""}</div><div class="kmw">${C.km(km)} km${mw && mw.km ? `<small> / ${esc(mw.km)}</small>` : ""}</div></header>
-  ${mw && mw.tema ? `<p class="tema">${esc(mw.tema)}</p>` : ""}
-  ${av.length ? `<ul class="avv">${av.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-  ${days.map(s => dayHtml(s, c)).join("")}</section>`;
 }
 function dayHtml(s, c) {
-  const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data);
-  const ta = C.tapis(s, c), tg = C.target(s, c);
-  const run = s.parti && s.parti.length;
-  return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}${C.isQualita(s) ? " q" : ""}${C.isGara(s) ? " g" : ""}" data-d="${s.data}">
-    <div class="dh"><label class="ck"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}></label>
-      <div class="dt"><b>${C.GG[C.dow(s.data)]} ${C.dm(s.data)}</b> <span class="tp">${esc(tipo)}</span>${g && !C.isGara(s) ? ` <span class="pill">gara: ${esc(g.nome)}</span>` : ""}</div>
-      <div class="km">${run ? C.km(km) + " km" : ""}</div><button class="lnk menu" data-menu aria-label="Azioni">⋯</button></div>
-    <p class="ds">${esc(C.descr(s, c))}</p>
-    ${run ? `<p class="tg">${esc(tg)}</p>` : ""}
-    ${run && ta !== "-" ? `<details><summary>Tapis roulant</summary><pre>${esc(ta)}</pre></details>` : ""}
-    ${s.nota ? `<p class="nt">${esc(s.nota)}</p>` : ""}
-    ${s.mie ? `<p class="mie">📝 ${esc(s.mie)}</p>` : ""}
+  const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
+  const ta = C.tapis(s, c), tg = C.target(s, c), run = s.parti && s.parti.length;
+  return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}" data-d="${s.data}">
+    <h3 style="background:${COL[w]};color:${COLTXT[w]}">${C.GIORNI[w][0].toUpperCase() + C.GIORNI[w].slice(1)}<small>${dLung(s.data)}${run ? " · " + C.km(km) + " km" : ""}</small></h3>
+    <div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
+    ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}
+    ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
+    ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
+    ${s.mie ? `<div class="slot"><span class="lab">Le mie note</span><span>${esc(s.mie)}</span></div>` : ""}
+    <div class="slot foot">${run || s.forza ? "" : "<span></span>"}<label class="fatto" ${run || s.forza ? "" : "hidden"}><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-menu>Note e modifiche</button></div>
   </article>`;
 }
 function setDay(d, s) { const x = Object.assign({}, s); delete x.data; S.piano.giorni[d] = x; save(); }
@@ -618,7 +633,7 @@ Rispondi SOLO con JSON: {"strategia":"2-3 frasi su strategia e realismo dell'obi
     }
     await scriviSettimane();
     delete S.piano.incompleto; delete S.piano.daFare; delete S.piano.totSett;
-    save(true); vista = "oggi"; progress(null); render(); toast("Piano pronto: controlla gli avvisi delle settimane", 5000);
+    save(true); progress(null); render(); toast("Piano pronto: controlla gli avvisi delle settimane", 5000);
   } catch (e) {
     busy = null; render();
     progress((e.message === "Interrotto" ? "Interrotto." : "Errore: " + (e.message || e) + ".") + (S.piano && S.piano.incompleto ? " " + progMsg() + ": premi Completa il piano per continuare." : ""), true);
