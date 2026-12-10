@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612101442";
+window.APPV="202612101445";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612101442" defer></script>
+<script src="fb.js?v=202612101445" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -653,10 +653,10 @@ async function aiFoodVals(name,ean){let p=null,err=null;
  if(p&&p.v.kcal!=null)return p;
  // se il prodotto preciso non si trova, valori medi dell'alimento generico: una risposta c'è sempre
  const nn=v=>v===null||v===undefined||v===""||!isFinite(Number(String(v).replace(",",".")))?null:Number(String(v).replace(",","."));
- let o;try{o=await aiJson('Alimento: "'+name+'". Dai i valori nutrizionali MEDI per 100 g di questo alimento. Se è un prodotto di marca o un nome locale che non conosci con precisione, usa l\'alimento generico più simile (es. "scaldatelli" = taralli pugliesi, "Nesquik" = cacao zuccherato solubile) e scrivi quale hai usato. Usa tabelle CREA, BDA-IEO o USDA, oppure etichette tipiche italiane. Devi SEMPRE dare numeri, mai null. Indica anche il peso medio di un pezzo in grammi (0 se non si conta a pezzi). Rispondi solo JSON: {"come":"alimento generico usato","kcal":n,"prot":n,"carb":n,"zuc":n,"grassi":n,"saturi":n,"fibre":n,"sale":n,"gpz":n}')}
+ let o;try{o=await aiJson('Alimento: "'+name+'". Dai i valori nutrizionali per 100 g di questo alimento nel CASO PEGGIORE, per chi conta le calorie: tra le versioni comuni in commercio prendi la più calorica e grassa, con kcal, grassi, saturi, zuccheri e sale verso il valore alto e proteine e fibre verso il valore basso; i valori devono restare realistici e coerenti tra loro (kcal ≈ 4×proteine + 4×carboidrati + 9×grassi). Se è un prodotto di marca o un nome locale che non conosci con precisione, usa l\'alimento generico più simile (es. "scaldatelli" = taralli pugliesi, "Nesquik" = cacao zuccherato solubile) e scrivi quale hai usato. Usa tabelle CREA, BDA-IEO o USDA, oppure etichette tipiche italiane. Devi SEMPRE dare numeri, mai null. Indica anche il peso medio di un pezzo in grammi (0 se non si conta a pezzi). Rispondi solo JSON: {"come":"alimento generico usato","kcal":n,"prot":n,"carb":n,"zuc":n,"grassi":n,"saturi":n,"fibre":n,"sale":n,"gpz":n}')}
  catch(e){throw err||e}
  if(!o||nn(o.kcal)==null)throw err||new Error("nessuna risposta");const sale=nn(o.sale);
- return{nome:name,marca:"",gpz:nn(o.gpz)||null,gconf:null,stima:true,fonti:[],come:o.come||"",src:"Stima dell'IA (valori medi di "+(o.come||name)+"): da verificare",
+ return{nome:name,marca:"",gpz:nn(o.gpz)||null,gconf:null,stima:true,fonti:[],come:o.come||"",src:"Stima dell'IA (caso peggiore di "+(o.come||name)+"): da verificare",
   v:{kcal:nn(o.kcal),prot:nn(o.prot),carb:nn(o.carb),zuc:nn(o.zuc),grassi:nn(o.grassi),saturi:nn(o.saturi),fibre:nn(o.fibre),sodio:sale==null?null:Math.round(sale*393)}}}
 const aiErr=e=>{const m=e&&e.message||"";return m==="CHIAVE_MANCANTE"?"Serve la chiave Gemini nelle impostazioni.":m==="QUOTA"?"Gemini ha finito le richieste per ora: riprova più tardi.":"Non ho trovato i valori ("+esc(m||"errore")+")."};
 // completa tutti gli ingredienti "non nella tabella" di un modulo (piatto, ricetta, pasto del diario)
@@ -749,7 +749,7 @@ function editAlim(f,mine,back){if(!f)return;const ret=back||(()=>openAlimList(mi
  $("#avai").onclick=async()=>{const b=$("#avai"),m=$("#amsg"),n=$("#an").value.trim()||f.n;b.disabled=true;m.textContent="Cerco i valori su internet con l'IA…";
   try{const p=await aiFoodVals(n,$("#ae").value.replace(/\D/g,""));F.forEach(([k])=>{if(p.v[k]!=null&&isFinite(p.v[k]))$("#av_"+k).value=String(Math.round(p.v[k]*100)/100).replace(".",",")});
    if(p.gpz&&!$("#apz").value.trim())$("#apz").value=p.gpz;if(p.gconf&&!$("#acf").value.trim())$("#acf").value=p.gconf;aiSrc=p.src||"";
-   m.innerHTML=(p.stima?"Non l'ho trovato preciso sul web: valori medi stimati dall'IA"+(p.come?" per «"+esc(p.come)+"»":"")+". Controllali.":"Valori trovati"+(p.nome&&norm(p.nome)!==norm(n)?" per «"+esc(p.nome+(p.marca?" "+p.marca:""))+"»":"")+".")+(p.fonti&&p.fonti.length?" Fonte: "+p.fonti.slice(0,2).map(x=>'<a href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t.slice(0,40))+"</a>").join(" · "):"")+" Tocca Salva per tenerli."}
+   m.innerHTML=(p.stima?"Non l'ho trovato preciso sul web: valori stimati dall'IA nel caso peggiore (più calorico)"+(p.come?" per «"+esc(p.come)+"»":"")+". Controllali.":"Valori trovati"+(p.nome&&norm(p.nome)!==norm(n)?" per «"+esc(p.nome+(p.marca?" "+p.marca:""))+"»":"")+".")+(p.fonti&&p.fonti.length?" Fonte: "+p.fonti.slice(0,2).map(x=>'<a href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t.slice(0,40))+"</a>").join(" · "):"")+" Tocca Salva per tenerli."}
   catch(e){m.innerHTML=aiErr(e)}b.disabled=false};
  $("#apzai").onclick=async()=>{const b=$("#apzai"),m=$("#apzmsg"),n=$("#an").value.trim()||f.n;b.disabled=true;m.textContent="Chiedo all'IA…";
   try{const o=await aiJson('Alimento: "'+n+'"'+(f.ean?" (codice a barre "+f.ean+")":"")+'. Stima in grammi il peso medio di UN pezzo così come si usa in cucina (es. una mela media, uno spicchio d\'aglio, una fetta di pane, un biscotto, un vasetto di yogurt) e, se esiste, il peso tipico della confezione venduta in Italia. Se l\'alimento non si conta a pezzi (es. farina, olio, legumi sfusi) metti gpz a 0. Rispondi solo JSON: {"gpz":numero,"pezzo":"cosa intendi per un pezzo, max 6 parole","gconf":numero o 0}');
