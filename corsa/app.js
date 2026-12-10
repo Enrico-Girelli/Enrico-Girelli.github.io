@@ -288,6 +288,7 @@ function pPiano(m) {
   <div class="bar">
     ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
     <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
+    <button class="btn" id="impx">Importa dal foglio</button>
     ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
   </div>
   <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
@@ -300,6 +301,7 @@ function pPiano(m) {
   if ($("#gcont")) $("#gcont").onclick = () => genera(true);
   if (busy) progress(busy);
   if ($("#csv")) $("#csv").onclick = csv;
+  $("#impx").onclick = importaForm;
   if (P) renderWeeks();
 }
 function garaLista() {
@@ -361,7 +363,7 @@ function renderWeeks() {
   <div class="wk"><button id="wprev" aria-label="Settimana precedente" ${i ? "" : "disabled"}>‹</button>
     <b>Settimana ${i + 1} di ${ws.length}<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b>
     <button id="wnext" aria-label="Settimana successiva" ${i < ws.length - 1 ? "" : "disabled"}>›</button></div>
-  <div class="wsum"><div class="tile"><small>Km settimana</small><b>${C.km(km)}</b>${mw && mw.km ? `<small>previsti ${esc(mw.km)}</small>` : ""}</div>
+  <div class="wsum"><div class="tile"><small>Km settimana</small><b>${C.km(km)}</b>${mw && mw.km ? `<small>previsti ${C.km(C.parseNum(mw.km))}</small>` : ""}</div>
     <div class="tile wide"><small>${mw ? esc(mw.fase || "") + (mw.scarico ? " · scarico" : "") : "Settimana"}</small><span>${mw && mw.tema ? esc(mw.tema) : ""}</span></div></div>
   ${inPrep ? `<div class="banner">L'IA sta ancora preparando questa settimana.</div>` : ""}
   ${av.length ? `<div class="banner">${av.map(x => esc(x)).join("<br>")}</div>` : ""}
@@ -375,7 +377,7 @@ function renderWeeks() {
 }
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
-  const ta = C.tapis(s, c), tg = C.target(s, c), run = s.parti && s.parti.length;
+  const ta = C.tapis(s, c), tg = C.target(s, c), run = hasRun(s);
   return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}" data-d="${s.data}">
     <h3 style="background:${COL[w]};color:${COLTXT[w]}">${C.GIORNI[w][0].toUpperCase() + C.GIORNI[w].slice(1)}<small>${dLung(s.data)}${run ? " · " + C.km(km) + " km" : ""}</small></h3>
     <div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
@@ -420,10 +422,75 @@ function csv() {
   const c = ctx(), rows = [["Data", "Giorno", "Tipo Allenamento", "Dettaglio e Struttura", "Target Guidato", "Tapis roulant", "Km", "Check", "Note", "Km Sett."]];
   for (const w of settimane()) for (let i = 0; i < 7; i++) {
     const d = C.add(w, i), s = sed(d);
-    rows.push([C.dm(d), C.GG[i], C.tipo(s, S.regole), C.descr(s, c), C.target(s, c), C.tapis(s, c), s.parti && s.parti.length ? C.km(C.kmSeduta(s)) : "0", s.fatto ? "TRUE" : "FALSE", [s.nota, s.mie].filter(Boolean).join(" · "), i === 6 ? C.km(kmSett(w)) + " km" : ""]);
+    rows.push([C.dm(d), C.GG[i], C.tipo(s, S.regole), C.descr(s, c), C.target(s, c), C.tapis(s, c), hasRun(s) ? C.km(C.kmSeduta(s)) : "0", s.fatto ? "TRUE" : "FALSE", [s.nota, s.mie].filter(Boolean).join(" · "), i === 6 ? C.km(kmSett(w)) + " km" : ""]);
   }
   const txt = "﻿" + rows.map(r => r.map(x => "\"" + String(x).replace(/"/g, "\"\"") + "\"").join(";")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv" })); a.download = "piano-corsa.csv"; a.click();
+}
+
+// ---------------- importazione dal foglio Google (file Excel) ----------------
+const SHEET_XLSX = "https://docs.google.com/spreadsheets/d/1EFLoL1vPnirwlkkWV0gI59Ujxi1kY4Mc6do2yAkJLAE/export?format=xlsx";
+const hasRun = s => !!((s.parti && s.parti.length) || (s.imp && (Number(s.imp.km) > 0 || (s.imp.target && s.imp.target !== "-"))));
+function caricaXLSX() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "xlsx.min.js?v=1"; sc.onload = () => ok(window.XLSX); sc.onerror = () => ko(new Error("Non riesco a caricare il lettore Excel")); document.head.appendChild(sc); });
+}
+function leggiPiano(wb, X) {
+  const blocchi = wb.SheetNames.filter(n => /^blocco/i.test(n));
+  if (!blocchi.length) throw new Error("Nel file non trovo i fogli \"Blocco\"");
+  const giorni = {}, macro = {}, gare = [];
+  let anno = null, mesePrec = null;
+  for (const n of blocchi) {
+    const rows = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "" });
+    const titolo = String((rows[0] || [])[0] || "");
+    const fase = (titolo.split("\n")[0].replace(/^blocco\s*\d+\s*:\s*/i, "").replace(/\s*\(.*$/, "").trim()) || n;
+    if (anno == null) { const y = titolo.match(/\b(20\d\d)\b/); anno = y ? Number(y[1]) : new Date().getFullYear(); }
+    for (const r of rows) {
+      const m = String(r[0] || "").trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+      if (!m) continue;
+      const dd = Number(m[1]), mm = Number(m[2]);
+      if (m[3]) anno = Number(m[3].length === 2 ? "20" + m[3] : m[3]);
+      else if (mesePrec != null && mm < mesePrec - 6) anno++;
+      mesePrec = mm;
+      const d = anno + "-" + String(mm).padStart(2, "0") + "-" + String(dd).padStart(2, "0");
+      const tipo = String(r[2] || "").trim(), km = C.parseNum(r[6]) || 0;
+      giorni[d] = { tipo, parti: [], imp: { dett: String(r[3] || "").trim(), target: String(r[4] || "").trim() || "-", tapis: String(r[5] || "").trim() || "-", km }, nota: String(r[8] || "").trim(), fatto: /^(true|vero|1|x|si|sì)$/i.test(String(r[7] || "").trim()) };
+      const lun = C.monday(d), w = macro[lun] || (macro[lun] = { inizio: lun, fase, km: "", scarico: false, tema: "" });
+      const j = String(r[9] || "");
+      if (/scarico/i.test(j)) w.scarico = true;
+      const kj = j.match(/(\d+(?:[.,]\d+)?)\s*km/); if (kj) w.km = C.parseNum(kj[1]);
+      const g = tipo.match(/^gara\s*:?\s*(.*)$/i);
+      if (g) { const k = giorni[d].imp.dett.match(/(\d+(?:,\d+)?)\s*km gara/i); gare.push({ id: uid(), nome: g[1] || "Gara", data: d, km: k ? C.parseNum(k[1]) : 10, imp: "B", obiettivo: "" }); }
+    }
+  }
+  const date = Object.keys(giorni).sort();
+  if (!date.length) throw new Error("Nel file non trovo righe con una data");
+  return { giorni, macro: Object.values(macro).sort((a, b) => a.inizio < b.inizio ? -1 : 1), gare, inizio: date[0], fine: date[date.length - 1] };
+}
+function importaForm() {
+  modal(`<h2>Importa il piano dal foglio</h2>
+    <p class="sub">Porta nell'app il piano del tuo Google Sheet così com'è: sedute, ritmi, tapis roulant, km, check e note.</p>
+    <p><b>1.</b> <a href="${SHEET_XLSX}" target="_blank" rel="noopener">Scarica il foglio in formato Excel</a> (si apre Google e scarica il file).</p>
+    <p><b>2.</b> Scegli il file scaricato:</p>
+    <label class="fl wide"><input type="file" id="fx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+    <div id="fxres" class="res"></div>
+    <div class="row"><button class="btn" data-close>Chiudi</button></div>`, close => {
+    $("#fx").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const out = $("#fxres"); out.textContent = "Leggo il file...";
+      try {
+        const X = await caricaXLSX(), wb = X.read(await f.arrayBuffer(), { type: "array" }), r = leggiPiano(wb, X);
+        const n = Object.keys(r.giorni).length, fatti = Object.values(r.giorni).filter(x => x.fatto).length, nuoveGare = r.gare.filter(g => g.data >= oggi() && !S.gare.some(x => x.data === g.data));
+        out.innerHTML = `Trovati ${n} giorni in ${r.macro.length} settimane, dal ${C.dmy(r.inizio)} al ${C.dmy(r.fine)} (${fatti} già spuntati).${nuoveGare.length ? " Gare nuove: " + nuoveGare.map(g => esc(g.nome) + " " + C.dm(g.data)).join(", ") + "." : ""}<br>${S.piano ? "Il piano attuale verrà sostituito (puoi ripristinarlo da Modifiche IA)." : ""}<div class="row"><button class="btn pri" id="fxok">Importa</button></div>`;
+        $("#fxok").onclick = () => {
+          if (S.piano) snapshot("Importazione dal foglio");
+          S.piano = { inizio: r.inizio, fine: r.fine, creato: Date.now(), strategia: "Importato dal foglio Google il " + C.dmy(oggi()) + ".", macro: r.macro, giorni: r.giorni, importato: true };
+          S.gare = S.gare.concat(nuoveGare);
+          save(true); close(); obAperto = false; wkSel = null; render(); toast("Piano importato", 4000);
+        };
+      } catch (x) { out.innerHTML = `<span class="err">${esc(x.message || x)}</span>`; }
+    };
+  });
 }
 
 // ---------------- IA (Gemini, come nell'app Menu) ----------------
@@ -527,8 +594,8 @@ GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
   return `OBIETTIVO: ${o.nome || "gara obiettivo"} il ${o.data ? C.dmy(o.data) + " (" + C.GIORNI[C.dow(o.data)] + ")" : "?"}, ${o.km == 21.0975 ? "mezza maratona" : o.km == 42.195 ? "maratona" : o.km === "altro" ? "distanza nelle note" : o.km + " km"}${o.tempo ? ", tempo obiettivo " + o.tempo : ""}.${o.note ? "\nNote: " + o.note : ""}
 GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
 }
-const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${s.parti && s.parti.length ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.fatto ? " | fatto" : ""}`; };
-const sedJson = d => { const s = sed(d); return JSON.stringify({ data: d, tipo: s.tipo || C.tipo(s, S.regole), forza: s.forza || null, forzaFacolt: !!s.forzaFacolt, forzaLeggera: !!s.forzaLeggera, parti: s.parti || [], nota: s.nota || "" }); };
+const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${hasRun(s) ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.fatto ? " | fatto" : ""}`; };
+const sedJson = d => { const s = sed(d); return JSON.stringify({ data: d, tipo: s.tipo || C.tipo(s, S.regole), forza: s.forza || null, forzaFacolt: !!s.forzaFacolt, forzaLeggera: !!s.forzaLeggera, parti: s.parti || [], ...(s.imp ? { descrizione_attuale: C.descr(s, ctx()) + " (" + C.km(C.kmSeduta(s)) + " km)" } : {}), nota: s.nota || "" }); };
 
 // pulisce e rende coerente una seduta proposta dall'IA
 function pulisci(x, d) {
@@ -732,17 +799,17 @@ ${lunPrima.filter(d => d >= P.inizio).map(sedTxt).join("\n")}
 IMPREVISTO (${tipo}) dal ${C.dmy(dal)} al ${C.dmy(al)}: ${testo}
 PIANO ATTUALE DEI GIORNI DA RIVEDERE (JSON):
 ${date.map(sedJson).join("\n")}
-Riscrivi TUTTI i giorni dal ${C.dmy(da)} al ${C.dmy(a)} (${date.length} giorni) adattandoli all'imprevisto: cambia solo quello che serve, tieni il resto uguale, e alla fine dell'intervallo ricollegati al piano che segue. Dopo malattia o infortunio riprendi in modo graduale; non recuperare le sedute perse.
+Riscrivi TUTTI i giorni dal ${C.dmy(da)} al ${C.dmy(a)} (${date.length} giorni) adattandoli all'imprevisto: cambia solo quello che serve. Per un giorno che resta com'è scrivi solo {"data":"AAAA-MM-GG","uguale":true}; per i giorni che cambi scrivi la seduta completa con le parti. Alla fine dell'intervallo ricollegati al piano che segue. Dopo malattia o infortunio riprendi in modo graduale; non recuperare le sedute perse.
 ${SCHEMA}
 Rispondi SOLO con JSON: {"spiegazione":"2-4 frasi su cosa cambi e perché","giorni":[...un oggetto per ognuna delle ${date.length} date...]}`);
     const arr = Array.isArray(res.giorni) ? res.giorni : [];
     const nuovi = {};
-    for (const d of date) { const x = arr.find(z => z && z.data === d); if (x) nuovi[d] = pulisci(x, d); }
+    for (const d of date) { const x = arr.find(z => z && z.data === d); if (x && !x.uguale) nuovi[d] = pulisci(x, d); }
     proposta = { spiegazione: res.spiegazione || "", nuovi, motivo: ({ gara: "Gara", malattia: "Malattia/infortunio", impegno: "Impegno", stanchezza: "Stanchezza", altro: "Modifica" })[tipo] + " " + C.dm(dal) + ": " + testo.slice(0, 60) };
     step(null); showProposta();
   } catch (e) { step(null); toast(e.message || String(e), 7000); }
 }
-const firma = s => JSON.stringify({ t: s.tipo || "", f: s.forza || null, p: s.parti || [] });
+const firma = s => JSON.stringify({ t: s.tipo || "", f: s.forza || null, p: s.parti || [], i: s.imp || null });
 function showProposta() {
   const box = $("#iprop"); if (!box || !proposta) return;
   const c = ctx(), date = Object.keys(proposta.nuovi).sort();

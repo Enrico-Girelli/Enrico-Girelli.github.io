@@ -106,13 +106,14 @@ R.partKm = p => {
     default: return 0;
   }
 };
-R.kmSeduta = s => { if (!s || !s.parti || !s.parti.length) return 0; return rhu(s.parti.reduce((x, p) => x + R.partKm(p), 0), 1); };
-R.isQualita = s => !!(s && s.parti && s.parti.some(p => p.t === "rip" || p.t === "blocco" && R.ritmoBlocco(p.ritmo) !== "z2" && R.ritmoBlocco(p.ritmo) !== "z1"));
-R.isGara = s => !!(s && s.parti && s.parti.some(p => p.t === "gara"));
+R.kmSeduta = s => { if (s && s.imp) return R.rhu(Number(s.imp.km) || 0, 1); if (!s || !s.parti || !s.parti.length) return 0; return rhu(s.parti.reduce((x, p) => x + R.partKm(p), 0), 1); };
+R.isQualita = s => s && s.imp ? /qualit/i.test(s.tipo || "") : !!(s && s.parti && s.parti.some(p => p.t === "rip" || p.t === "blocco" && R.ritmoBlocco(p.ritmo) !== "z2" && R.ritmoBlocco(p.ritmo) !== "z1"));
+R.isGara = s => s && s.imp ? /^gara|^test/i.test(s.tipo || "") : !!(s && s.parti && s.parti.some(p => p.t === "gara"));
 
 const zonaLento = p => (p.zona === "z1" || p.zona === "Z1") ? "z1" : "z2";
 
 R.descr = function (s, ctx) {
+  if (s.imp) return s.imp.dett || s.tipo || "";
   const reg = ctx.reg, P = s.parti || [], out = [], primo = R.parseNum(reg.primoKm);
   let primoUsato = false;
   for (const p of P) {
@@ -148,12 +149,14 @@ R.forzaTxt = (s, reg) => {
   return nome + (s.forzaLeggera ? " (versione leggera)" : "") + (s.forzaFacolt ? " (facoltativa)" : "");
 };
 R.tipo = (s, reg) => {
+  if (s.imp) return s.tipo || "";
   let t = s.tipo || (R.isGara(s) ? "Gara" : R.isQualita(s) ? "Qualità" : s.parti && s.parti.length ? (R.dow(s.data) === 5 && R.kmSeduta(s) >= 15 ? "Lungo" : "Corsa Lenta") : s.forza ? "" : (R.dow(s.data) === 6 ? "Jolly" : "Riposo"));
   if (s.forza && !/forza/i.test(t)) { const f = "Forza " + s.forza + (s.forzaFacolt ? " (facoltativa)" : ""); t = t ? t + " + " + f : (s.forza === "A" ? reg.forzaA || f : f); }
   return t;
 };
 
 R.target = function (s, ctx) {
+  if (s.imp) return s.imp.target || "-";
   const rt = ctx.ritmi; if (!rt || !s.parti || !s.parti.length) return "-";
   const fc = ctx.fc, keys = [];
   for (const p of s.parti) {
@@ -168,6 +171,7 @@ R.target = function (s, ctx) {
 };
 
 R.tapis = function (s, ctx) {
+  if (s.imp) return s.imp.tapis || "-";
   const rt = ctx.ritmi, reg = ctx.reg;
   if (!s.parti || !s.parti.length) return "-";
   if (R.isGara(s)) return "Gara su strada: niente tapis roulant";
