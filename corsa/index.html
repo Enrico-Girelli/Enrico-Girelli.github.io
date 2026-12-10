@@ -78,6 +78,8 @@ button{cursor:pointer;border:0;background:none}
 details.slot{display:block}details.slot summary{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:10px;list-style:none;cursor:pointer;font-size:14px}details.slot summary::-webkit-details-marker{display:none}
 details.slot[open] summary .lnk{visibility:hidden}
 pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:8px 0 0;background:var(--card);padding:10px;border-radius:10px}
+.ph{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;border-top:1px solid var(--line);background:var(--card);font:600 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}.ph .lnk{text-transform:none;letter-spacing:0;font-size:13px}
+.slot.vuoto{padding-block:6px}
 .slot.foot{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding-block:6px;background:color-mix(in srgb,var(--card) 60%,var(--bg))}
 .fatto{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}.fatto[hidden]{display:none}.fatto input{width:22px;height:22px;accent-color:var(--acc)}
 .tag{font:600 12px Inter,sans-serif;padding:1px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap;vertical-align:1px}
@@ -115,9 +117,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <main class="wrap view" id="main"></main>
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="calc.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="fb.js?v=8" defer></script>
+<script src="calc.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script src="fb.js?v=10" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>

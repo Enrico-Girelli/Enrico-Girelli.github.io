@@ -251,7 +251,9 @@ function fineObiettivo(o) { // ultimo giorno del piano
 const distScelte = o => DIST.filter(([k]) => o[k]);
 const titoloOb = o => o.tipo === "migliora" ? "Migliorare " + (distScelte(o).map(x => x[2]).join(", ") || "?") + (C.parseNum(o.settimane) ? " in " + C.parseNum(o.settimane) + " settimane" : "") : (o.nome || "") + (o.data ? " · " + C.dmy(o.data) : "");
 const macroDi = lun => S.piano && (S.piano.macro || []).find(w => w.inizio === lun);
-const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) t += C.kmSeduta(sed(C.add(lun, i))); return C.rhu(t, 1); };
+const kmExtra = s => (s.extra || []).reduce((t, x) => t + (Number(x.km) || 0), 0);
+const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) { const s = sed(C.add(lun, i)); t += C.kmSeduta(s) + kmExtra(s); } return C.rhu(t, 1); };
+const extraTxt = x => [x.quando, x.tipo, x.km ? C.km(Number(x.km)) + " km" : "", x.durata, x.note].filter(Boolean).join(" · ");
 
 let obAperto = null, wkSel = null;
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
@@ -381,25 +383,52 @@ function renderWeeks() {
   if ($("#woggi")) $("#woggi").onclick = () => go(C.monday(oggi()));
   bindDays(box);
 }
+const QUANDO = ["Mattina", "Pomeriggio"];
+const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomeriggio" : "Mattina";
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
-  const ta = C.tapis(s, c), tg = C.target(s, c), run = hasRun(s);
-  return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}" data-d="${s.data}">
-    <h3 style="background:${COL[w]};color:${COLTXT[w]}">${C.GIORNI[w][0].toUpperCase() + C.GIORNI[w].slice(1)}<small>${dLung(s.data)}${run ? " · " + C.km(km) + " km" : ""}</small></h3>
-    <div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
+  const ta = C.tapis(s, c), tg = C.target(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
+  const piano = `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
     ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
+    ${run || s.forza ? `<div class="slot"><span class="lab"></span><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label></div>` : ""}`;
+  const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""} <button class="lnk warn" data-xdel="${k}">togli</button></span></div>`).join("");
+  const parte = q => { const dentro = (qPiano === q ? piano : "") + extra(q);
+    return `<div class="ph"><span>${q}</span><button class="lnk" data-xadd="${q}">+ aggiungi</button></div>${dentro || `<div class="slot vuoto"><span class="lab"></span><span class="mut">Niente</span></div>`}`; };
+  return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}" data-d="${s.data}">
+    <h3 style="background:${COL[w]};color:${COLTXT[w]}">${C.GIORNI[w][0].toUpperCase() + C.GIORNI[w].slice(1)}<small>${dLung(s.data)}${run || kx ? " · " + C.km(km + kx) + " km" : ""}</small></h3>
+    ${QUANDO.map(parte).join("")}
     ${s.mie ? `<div class="slot"><span class="lab">Le mie note</span><span>${esc(s.mie)}</span></div>` : ""}
-    <div class="slot foot">${run || s.forza ? "" : "<span></span>"}<label class="fatto" ${run || s.forza ? "" : "hidden"}><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-menu>Note e modifiche</button></div>
+    <div class="slot foot"><span></span><button class="lnk" data-menu>Note e modifiche</button></div>
   </article>`;
+}
+function extraForm(d, quando) {
+  modal(`<h2>${C.GIORNI[C.dow(d)][0].toUpperCase() + C.GIORNI[C.dow(d)].slice(1)} ${C.dmy(d)}: aggiungi</h2>
+    <p class="sub">Un allenamento in più: un doppio o una corsa in un giorno libero. I km si sommano alla settimana.</p>
+    <div class="grid">
+      <label class="fl"><span>Quando</span><select id="xq">${QUANDO.map(q => `<option ${q === quando ? "selected" : ""}>${q}</option>`).join("")}</select></label>
+      <label class="fl"><span>Tipo</span><select id="xt"><option>Corsa lenta</option><option>Corsa</option><option>Ripetute</option><option>Gara</option><option>Forza</option><option>Bici</option><option>Nuoto</option><option>Camminata</option><option>Altro</option></select></label>
+      <label class="fl"><span>Km</span><input id="xk" inputmode="decimal" placeholder="es. 6"></label>
+      <label class="fl"><span>Durata</span><input id="xd" placeholder="es. 35'"></label>
+      <label class="fl wide"><span>Note</span><input id="xn" placeholder="es. corsetta facile con amici"></label>
+    </div>
+    <div class="row"><button class="btn pri" id="xadd">Aggiungi</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    $("#xadd").onclick = () => {
+      const km = C.parseNum($("#xk").value), x = { quando: $("#xq").value, tipo: $("#xt").value, km: km || 0, durata: $("#xd").value.trim(), note: $("#xn").value.trim() };
+      if (!x.km && !x.durata && !x.note) return toast("Scrivi almeno km, durata o una nota");
+      const s2 = sed(d); s2.extra = (s2.extra || []).concat([x]); setDay(d, s2); close(); renderWeeks(); toast("Allenamento aggiunto");
+    };
+  });
 }
 function setDay(d, s) { const x = Object.assign({}, s); delete x.data; S.piano.giorni[d] = x; save(); }
 function bindDays(box) {
   $$(".day", box).forEach(el => {
     const d = el.dataset.d;
-    $("[data-fatto]", el).onchange = e => { const s = sed(d); s.fatto = e.target.checked; setDay(d, s); el.classList.toggle("done", s.fatto); };
+    $$("[data-xadd]", el).forEach(b => b.onclick = () => extraForm(d, b.dataset.xadd));
+    if ($("[data-fatto]", el)) $("[data-fatto]", el).onchange = e => { const s = sed(d); s.fatto = e.target.checked; setDay(d, s); el.classList.toggle("done", s.fatto); };
     $("[data-menu]", el).onclick = () => dayMenu(d);
+    $$("[data-xdel]", el).forEach(b => b.onclick = () => { const s = sed(d); s.extra = (s.extra || []).filter((_, k) => k !== Number(b.dataset.xdel)); setDay(d, s); renderWeeks(); });
   });
 }
 function dayMenu(d) {
@@ -412,15 +441,16 @@ function dayMenu(d) {
       <label class="fl"><span>Scambia con il giorno</span><input type="date" id="sw" value=""></label>
       <button class="btn" id="swb">Scambia</button>
     </div>
-    <div class="row wrap"><button class="btn" id="rip">Metti riposo</button><button class="btn" id="aia">Chiedi una modifica all'IA</button><button class="btn" data-close>Chiudi</button></div>`, close => {
+    <div class="row wrap"><button class="btn" id="mvq">Sposta l'allenamento ${s.quando === "Pomeriggio" ? "alla mattina" : "al pomeriggio"}</button><button class="btn" id="rip">Metti riposo</button><button class="btn" id="aia">Chiedi una modifica all'IA</button><button class="btn" data-close>Chiudi</button></div>`, close => {
+    $("#mvq").onclick = () => { const x = sed(d); x.quando = x.quando === "Pomeriggio" ? "Mattina" : "Pomeriggio"; setDay(d, x); close(); renderWeeks(); };
     $("#mns").onclick = () => { const x = sed(d); x.mie = $("#mn").value.trim(); setDay(d, x); close(); renderWeeks(); };
     $("#swb").onclick = () => {
       const d2 = $("#sw").value; if (!d2 || d2 === d) return toast("Scegli un altro giorno");
       snapshot("Scambio " + C.dm(d) + " ↔ " + C.dm(d2));
-      const a = sed(d), b = sed(d2); setDay(d, Object.assign(b, { fatto: false, mie: a.mie })); setDay(d2, Object.assign(a, { fatto: false, mie: b.mie }));
+      const a = sed(d), b = sed(d2); setDay(d, Object.assign(b, { fatto: false, mie: a.mie, extra: a.extra })); setDay(d2, Object.assign(a, { fatto: false, mie: b.mie, extra: b.extra }));
       close(); renderWeeks(); toast("Sedute scambiate");
     };
-    $("#rip").onclick = () => { snapshot("Riposo " + C.dm(d)); const x = sed(d); setDay(d, { parti: [], tipo: "Riposo", mie: x.mie, nota: "Riposo (modifica manuale)" }); close(); renderWeeks(); };
+    $("#rip").onclick = () => { snapshot("Riposo " + C.dm(d)); const x = sed(d); setDay(d, { parti: [], tipo: "Riposo", mie: x.mie, extra: x.extra, nota: "Riposo (modifica manuale)" }); close(); renderWeeks(); };
     $("#aia").onclick = () => { close(); iaPrefill = { tipo: "altro", dal: d, al: d, testo: "Seduta del " + C.dmy(d) + " (" + C.descr(sed(d), ctx()) + "): " }; nav("ia"); };
   });
 }
@@ -602,7 +632,7 @@ GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
   return `OBIETTIVO: ${o.nome || "gara obiettivo"} il ${o.data ? C.dmy(o.data) + " (" + C.GIORNI[C.dow(o.data)] + ")" : "?"}, ${o.km == 21.0975 ? "mezza maratona" : o.km == 42.195 ? "maratona" : o.km === "altro" ? "distanza nelle note" : o.km + " km"}${o.tempo ? ", tempo obiettivo " + o.tempo : ""}.${o.note ? "\nNote: " + o.note : ""}
 GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
 }
-const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${hasRun(s) ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.fatto ? " | fatto" : ""}`; };
+const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${hasRun(s) ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.extra && s.extra.length ? " | in più: " + s.extra.map(extraTxt).join("; ") : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.fatto ? " | fatto" : ""}`; };
 const sedJson = d => { const s = sed(d); return JSON.stringify({ data: d, tipo: s.tipo || C.tipo(s, S.regole), forza: s.forza || null, forzaFacolt: !!s.forzaFacolt, forzaLeggera: !!s.forzaLeggera, parti: s.parti || [], ...(s.imp ? { descrizione_attuale: C.descr(s, ctx()) + " (" + C.km(C.kmSeduta(s)) + " km)" } : {}), nota: s.nota || "" }); };
 
 // pulisce e rende coerente una seduta proposta dall'IA
@@ -836,7 +866,7 @@ function showProposta() {
     <div class="row"><button class="btn pri" id="pok">Applica</button><button class="btn" id="pno">Scarta</button></div></section>`;
   $("#pok").onclick = () => {
     snapshot(proposta.motivo);
-    for (const d of cambi) { const old = sed(d); S.piano.giorni[d] = Object.assign({}, proposta.nuovi[d], old.mie ? { mie: old.mie } : {}); }
+    for (const d of cambi) { const old = sed(d); S.piano.giorni[d] = Object.assign({}, proposta.nuovi[d], old.mie ? { mie: old.mie } : {}, old.extra ? { extra: old.extra } : {}, old.quando ? { quando: old.quando } : {}); }
     proposta = null; save(true); toast("Modifiche applicate"); nav("piano");
   };
   $("#pno").onclick = () => { proposta = null; box.innerHTML = ""; };
