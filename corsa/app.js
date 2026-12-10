@@ -290,9 +290,10 @@ function pPiano(m) {
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
   if (!g.length) return `<p class="sub">Nessuna gara.</p>`;
-  return `<ul class="gl">${g.map(x => `<li><b>${C.dmy(x.data)}</b> ${esc(x.nome)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · imp. ${esc(x.imp)}${x.obiettivo ? " · ob. " + esc(x.obiettivo) : ""} <button class="lnk" data-del="${x.id}">rimuovi</button></li>`).join("")}</ul>`;
+  return `<ul class="gl">${g.map(x => `<li><b>${C.dmy(x.data)}</b> ${esc(x.nome)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · imp. ${esc(x.imp)}${x.obiettivo ? " · ob. " + esc(x.obiettivo) : ""} <button class="lnk" data-edit="${x.id}">modifica</button> <button class="lnk" data-del="${x.id}">rimuovi</button></li>`).join("")}</ul>`;
 }
 function bindGare() {
+  $$("[data-edit]").forEach(b => b.onclick = () => { const g = S.gare.find(x => x.id === b.dataset.edit); if (g) garaForm(g); });
   $$("[data-del]").forEach(b => b.onclick = () => {
     const g = S.gare.find(x => x.id === b.dataset.del); if (!g) return;
     S.gare = S.gare.filter(x => x.id !== g.id); save();
@@ -300,23 +301,34 @@ function bindGare() {
     if (S.piano && g.data >= oggi()) toast("Gara rimossa. Se vuoi adattare il piano usa Modifiche IA", 5000);
   });
 }
-function garaForm() {
-  modal(`<h2>Nuova gara</h2><div class="grid">
-    <label class="fl"><span>Nome</span><input id="gn"></label>
-    <label class="fl"><span>Data</span><input id="gd" type="date"></label>
-    <label class="fl"><span>Distanza (km)</span><select id="gk"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="21.0975">Mezza maratona</option><option value="42.195">Maratona</option><option value="altro">Altra</option></select></label>
-    <label class="fl" id="gkxl" hidden><span>Km</span><input id="gkx" inputmode="decimal"></label>
-    <label class="fl"><span>Importanza</span><select id="gi"><option value="A">A: importante</option><option value="B" selected>B: allenante, da correre bene</option><option value="C">C: solo allenamento</option></select></label>
-    <label class="fl"><span>Obiettivo (facoltativo)</span><input id="go" placeholder="41:00"></label>
-  </div><div class="row"><button class="btn pri" id="gok">Aggiungi</button><button class="btn" data-close>Annulla</button></div>`, close => {
+const kmTxt = km => km == 21.0975 ? "mezza maratona" : km == 42.195 ? "maratona" : C.km(Number(km)) + " km";
+const garaTxt = g => g.nome + " (" + kmTxt(g.km) + ", importanza " + g.imp + (g.obiettivo ? ", obiettivo " + g.obiettivo : "") + ") il " + C.dmy(g.data);
+function garaForm(old) {
+  const g0 = old || { nome: "", data: "", km: 10, imp: "B", obiettivo: "" };
+  const std = ["5", "10", "21.0975", "42.195"].includes(String(g0.km));
+  const opt = (v, t, sel) => `<option value="${v}" ${sel ? "selected" : ""}>${t}</option>`;
+  modal(`<h2>${old ? "Modifica gara" : "Nuova gara"}</h2><div class="grid">
+    <label class="fl"><span>Nome</span><input id="gn" value="${esc(g0.nome)}"></label>
+    <label class="fl"><span>Data</span><input id="gd" type="date" value="${esc(g0.data)}"></label>
+    <label class="fl"><span>Distanza (km)</span><select id="gk">${[["5", "5 km"], ["10", "10 km"], ["21.0975", "Mezza maratona"], ["42.195", "Maratona"]].map(([v, t]) => opt(v, t, String(g0.km) === v)).join("")}${opt("altro", "Altra", !std)}</select></label>
+    <label class="fl" id="gkxl" ${std ? "hidden" : ""}><span>Km</span><input id="gkx" inputmode="decimal" value="${std ? "" : esc(C.km(Number(g0.km)))}"></label>
+    <label class="fl"><span>Importanza</span><select id="gi">${opt("A", "A: importante", g0.imp === "A")}${opt("B", "B: allenante, da correre bene", g0.imp === "B")}${opt("C", "C: solo allenamento", g0.imp === "C")}</select></label>
+    <label class="fl"><span>Obiettivo (facoltativo)</span><input id="go" placeholder="41:00" value="${esc(g0.obiettivo || "")}"></label>
+  </div><div class="row"><button class="btn pri" id="gok">${old ? "Salva" : "Aggiungi"}</button><button class="btn" data-close>Annulla</button></div>`, close => {
     $("#gk").onchange = () => $("#gkxl").hidden = $("#gk").value !== "altro";
     $("#gok").onclick = () => {
       const d = $("#gd").value, n = $("#gn").value.trim(); let km = $("#gk").value === "altro" ? C.parseNum($("#gkx").value) : Number($("#gk").value);
       if (!d || !n || !km) return toast("Servono nome, data e distanza");
-      const g = { id: uid(), nome: n, data: d, km, imp: $("#gi").value, obiettivo: $("#go").value.trim() };
-      S.gare.push(g); save(); close();
-      if (S.piano && d >= S.piano.inizio && d <= S.piano.fine) { iaPrefill = { tipo: "gara", dal: d, al: d, testo: "Ho aggiunto la gara " + n + " (" + (km == 21.0975 ? "mezza maratona" : km == 42.195 ? "maratona" : C.km(km) + " km") + ", importanza " + g.imp + (g.obiettivo ? ", obiettivo " + g.obiettivo : "") + ") il " + C.dmy(d) + ". Adatta le settimane intorno." }; nav("ia"); toast("Gara aggiunta: controlla la richiesta e premi Proponi modifiche", 6000); }
-      else render();
+      const g = { id: old ? old.id : uid(), nome: n, data: d, km, imp: $("#gi").value, obiettivo: $("#go").value.trim() };
+      if (old) S.gare = S.gare.map(x => x.id === old.id ? g : x); else S.gare.push(g);
+      save(); close();
+      const inPiano = x => S.piano && x.data >= S.piano.inizio && x.data <= S.piano.fine && x.data >= oggi();
+      const pesa = !old || old.data !== g.data || Number(old.km) !== Number(g.km) || old.imp !== g.imp;
+      if (pesa && (inPiano(g) || (old && inPiano(old)))) {
+        const dal = old && old.data < g.data ? old.data : g.data, al = old && old.data > g.data ? old.data : g.data;
+        iaPrefill = { tipo: "gara", dal, al, testo: old ? "Ho modificato la gara " + garaTxt(old) + ": ora è " + garaTxt(g) + ". Adatta le settimane intorno." : "Ho aggiunto la gara " + garaTxt(g) + ". Adatta le settimane intorno." };
+        nav("ia"); toast((old ? "Gara modificata" : "Gara aggiunta") + ": controlla la richiesta e premi Proponi modifiche", 6000);
+      } else { render(); toast(old ? "Gara modificata" : "Gara aggiunta"); }
     };
   });
 }
