@@ -1,0 +1,698 @@
+// App Corsa: pagine, salvataggio e IA. I calcoli sono in calc.js (CALC).
+(function () {
+"use strict";
+const C = window.CALC;
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+const oggi = () => C.iso(new Date());
+const uid = () => Math.random().toString(36).slice(2, 10);
+const LS = "corsa-stato", LSK = "corsa-gkey", LSH = "corsa-storia", LSM = "corsa-modo";
+
+// ---------------- stato ----------------
+const DEF = () => ({
+  v: 1, at: 0,
+  atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "",
+    rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
+    pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
+  regole: { giornoQ1: 1, giornoQ2: 3, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
+    forzaA: "Forza A: Forza Strutturale (Gambe e Parte Alta)", giornoA: 0,
+    forzaB: "Forza B: Power Core & Glutei", giornoB: "mercoledì o giovedì",
+    forzaC: "Forza C: core, parte alta e mobilità", giornoC: 4,
+    tapisMax: "16", trotto: "10,5", pendenza: "1", primoKm: "10,5",
+    noteIA: "Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe. Niente ripetute in salita salvo stretta necessità. Mai km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute. Lunghi variati (progressivi o con blocchi a soglia/ritmo mezza) alternati a lunghi facili. Ogni 4a settimana di scarico. In settimana le uscite lente stanno fra 8 e 12 km; 13-15 km solo quando servono per le qualità." },
+  obiettivo: { nome: "", data: "", km: "21.0975", tempo: "", inizio: "", note: "" },
+  gare: [],
+  piano: null
+});
+let S = DEF(), user = null, modo = "local", saveT = null, cloudOk = null;
+const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") merge(a[k], b[k]); else a[k] = b[k]; } return a; };
+
+function loadLocal() { try { const j = JSON.parse(localStorage.getItem(LS) || "null"); if (j) S = merge(DEF(), j); } catch (e) {} }
+function save(now) {
+  S.at = Date.now();
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+  clearTimeout(saveT);
+  saveT = setTimeout(cloudSave, now ? 0 : 1500);
+}
+async function cloudSave() {
+  if (!user || !window.FBC) return;
+  try { modo = await window.FBC.save(S); cloudOk = true; } catch (e) { cloudOk = false; toast("Non riesco a salvare sul cloud: riprovo alla prossima modifica"); }
+  statoCloud();
+}
+function statoCloud() {
+  const el = $("#cloud"); if (!el) return;
+  el.textContent = !user ? "Solo su questo dispositivo" : modo === "local" ? "Account senza spazio cloud per Corsa: dati solo su questo dispositivo" : cloudOk === false ? "Cloud non raggiungibile" : "Salvato nel cloud";
+}
+
+// storia per annullare (solo su questo dispositivo)
+function snapshot(motivo) {
+  let h = []; try { h = JSON.parse(localStorage.getItem(LSH) || "[]"); } catch (e) {}
+  h.unshift({ at: Date.now(), motivo, piano: S.piano, gare: S.gare });
+  h = h.slice(0, 8);
+  try { localStorage.setItem(LSH, JSON.stringify(h)); } catch (e) { try { localStorage.setItem(LSH, JSON.stringify(h.slice(0, 3))); } catch (e2) {} }
+}
+const storia = () => { try { return JSON.parse(localStorage.getItem(LSH) || "[]"); } catch (e) { return []; } };
+
+// ---------------- utilità UI ----------------
+function toast(t, ms = 3500) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => el.hidden = true, ms); }
+function modal(html, onopen) {
+  const ov = $("#ov"); $("#sheet").innerHTML = html; ov.hidden = false;
+  const close = () => { ov.hidden = true; $("#sheet").innerHTML = ""; };
+  ov.onclick = e => { if (e.target === ov) close(); };
+  $$("[data-close]", ov).forEach(b => b.onclick = close);
+  if (onopen) onopen(close);
+  return close;
+}
+const ctx = () => ({ reg: S.regole, ritmi: C.ritmi(S.atleta, S.regole), fc: zoneFC() });
+function zoneFC() {
+  const m = String(S.atleta.fcManuali || "").trim();
+  if (m) { // formato "120-137, 138-155, 156-171, 172-180, 181"
+    const p = m.split(/[;,\n]+/).map(x => x.trim()).filter(Boolean);
+    if (p.length >= 5) { const z = {}; ["z1", "z2", "z3", "z4", "z5"].forEach((k, i) => { const [a, b] = p[i].split("-").map(n => parseInt(n, 10)); z[k] = [a, isNaN(b) ? null : b]; }); return z; }
+  }
+  return C.zoneFC(S.atleta.lthr);
+}
+
+// ---------------- navigazione ----------------
+const PAGES = [["dati", "Dati"], ["ritmi", "Ritmi"], ["piano", "Allenamenti"], ["ia", "Modifiche IA"]];
+let page = localStorage.getItem("corsa-pagina") || "piano";
+function nav(p) { page = p; localStorage.setItem("corsa-pagina", p); render(); window.scrollTo(0, 0); }
+function render() {
+  $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button data-p="${k}" class="${k === page ? "on" : ""}">${n}</button>`).join("");
+  $$("#tabs button").forEach(b => b.onclick = () => nav(b.dataset.p));
+  const m = $("#main");
+  ({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA })[page](m);
+  statoCloud();
+}
+
+// ---------------- campi form ----------------
+function field(obj, key, label, opt = {}) {
+  const v = obj[key] == null ? "" : obj[key];
+  const id = "f_" + key + "_" + uid();
+  let inp;
+  if (opt.select) inp = `<select id="${id}">${opt.select.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>`;
+  else if (opt.area) inp = `<textarea id="${id}" rows="${opt.rows || 3}" placeholder="${esc(opt.ph || "")}">${esc(v)}</textarea>`;
+  else if (opt.check) inp = `<input id="${id}" type="checkbox" ${v ? "checked" : ""}>`;
+  else inp = `<input id="${id}" type="${opt.type || "text"}" inputmode="${opt.im || "text"}" value="${esc(v)}" placeholder="${esc(opt.ph || "")}">`;
+  setTimeout(() => {
+    const el = document.getElementById(id); if (!el) return;
+    el.addEventListener(opt.check || opt.select ? "change" : "input", () => {
+      obj[key] = opt.check ? el.checked : opt.select && opt.num ? Number(el.value) : el.value;
+      save(); if (opt.onchange) opt.onchange();
+    });
+  });
+  return `<label class="${opt.check ? "chk" : "fl"}${opt.wide ? " wide" : ""}"><span>${label}</span>${inp}${opt.hint ? `<small>${opt.hint}</small>` : ""}</label>`;
+}
+const GSEL = C.GIORNI.map((g, i) => [i, g]);
+
+// ---------------- pagina Dati ----------------
+function pDati(m) {
+  const a = S.atleta, r = S.regole;
+  m.innerHTML = `
+  <section class="card"><h2>Atleta</h2><div class="grid">
+    ${field(a, "nome", "Nome")}${field(a, "nascita", "Anno di nascita", { im: "numeric" })}
+    ${field(a, "sesso", "Sesso", { select: [["M", "Uomo"], ["F", "Donna"]] })}
+    ${field(a, "peso", "Peso (kg)", { im: "decimal" })}${field(a, "altezza", "Altezza (cm)", { im: "numeric" })}
+  </div></section>
+  <section class="card"><h2>Tempo di riferimento</h2>
+    <p class="sub">La gara o il test a tutta più recente e affidabile: da qui si calcolano tutti i ritmi. Se una gara è andata male per caldo, vento o percorso duro, tieni il risultato precedente.</p>
+    <div class="grid">
+    ${field(a, "rifKm", "Distanza (km)", { select: [["5", "5 km"], ["10", "10 km"], ["15", "15 km"], ["21.0975", "Mezza maratona"], ["42.195", "Maratona"]], onchange: rifInfo })}
+    ${field(a, "rifTempo", "Tempo (h:mm:ss o mm:ss)", { ph: "41:50", onchange: rifInfo })}
+    ${field(a, "rifGara", "Gara", { ph: "Es. 10 di Malo" })}${field(a, "rifData", "Data", { type: "date" })}
+    ${field(a, "obMaratona", "Obiettivo maratona (facoltativo)", { ph: "3:25:00", hint: "Serve solo per il ritmo medio dei lunghi progressivi" })}
+    ${field(a, "riegel", "Esponente di Riegel", { im: "decimal", hint: "1,06 standard; più alto = previsioni più prudenti", onchange: rifInfo })}
+    </div><p id="rifinfo" class="ok"></p></section>
+  <section class="card"><h2>Record personali</h2><div class="grid">
+    ${field(a, "pb5", "5 km")}${field(a, "pb10", "10 km")}${field(a, "pbHM", "Mezza")}${field(a, "pbM", "Maratona")}
+  </div></section>
+  <section class="card"><h2>Cuore</h2><div class="grid">
+    ${field(a, "fcMax", "FC massima", { im: "numeric" })}${field(a, "fcRiposo", "FC a riposo", { im: "numeric" })}
+    ${field(a, "lthr", "FC di soglia (LTHR)", { im: "numeric", onchange: fcInfo })}
+    ${field(a, "fcManuali", "Zone FC a mano (facoltativo)", { ph: "120-137, 138-155, 156-171, 172-180, 181", hint: "Se le scrivi, valgono queste invece di quelle calcolate dalla soglia", onchange: fcInfo, wide: true })}
+  </div><p id="fcinfo" class="sub"></p></section>
+  <section class="card"><h2>Volume</h2><div class="grid">
+    ${field(a, "kmMin", "Km settimanali da", { im: "decimal" })}${field(a, "kmMax", "Km settimanali a", { im: "decimal" })}
+    ${field(a, "kmPicco", "Picco occasionale (km)", { im: "decimal" })}
+    ${field(a, "note", "Note sull'atleta per l'IA", { area: true, wide: true, ph: "Infortuni passati, sensazioni, impegni fissi..." })}
+  </div></section>
+  <section class="card"><h2>Settimana tipo e regole</h2><div class="grid">
+    ${field(r, "giornoQ1", "Qualità 1 (ripetute)", { select: GSEL.slice(0, 6), num: 1 })}${field(r, "giornoQ2", "Qualità 2 (tempo / ripetute lunghe)", { select: GSEL.slice(0, 6), num: 1 })}
+    ${field(r, "giornoLungo", "Giorno del lungo", { select: GSEL, num: 1 })}
+    ${field(r, "domenicaLibera", "Domenica libera per le gare (jolly)", { check: 1 })}
+    ${field(r, "maxFeriale", "Massimo km in settimana", { im: "decimal" })}${field(r, "lungoMax", "Lungo normale fino a (km)", { im: "decimal" })}
+    ${field(r, "lungoExtra", "Lungo massimo, poche volte (km)", { im: "decimal" })}${field(r, "defMax", "Defaticamento massimo (km)", { im: "decimal" })}
+    ${field(r, "noteIA", "Altre regole per l'IA", { area: true, rows: 5, wide: true })}
+  </div></section>
+  <section class="card"><h2>Forza</h2><div class="grid">
+    ${field(r, "forzaA", "Forza A", { wide: true })}${field(r, "giornoA", "Giorno Forza A", { select: GSEL, num: 1 })}
+    ${field(r, "forzaB", "Forza B", { wide: true })}${field(r, "giornoB", "Giorno Forza B", { ph: "mercoledì o giovedì" })}
+    ${field(r, "forzaC", "Forza C", { wide: true })}${field(r, "giornoC", "Giorno Forza C", { select: GSEL, num: 1 })}
+  </div><p class="sub">Forza C è facoltativa e salta nelle settimane di gara; niente gambe pesanti il giorno prima del lungo.</p></section>
+  <section class="card"><h2>Tapis roulant</h2><div class="grid">
+    ${field(r, "tapisMax", "Velocità massima (km/h)", { im: "decimal" })}${field(r, "trotto", "Trotto nei recuperi (km/h)", { im: "decimal" })}
+    ${field(r, "pendenza", "Pendenza (%)", { im: "decimal" })}${field(r, "primoKm", "Primo km dei lenti a (km/h)", { im: "decimal", hint: "Vuoto per non usarlo" })}
+  </div></section>
+  <section class="card"><h2>Account e IA</h2>
+    <p id="cloud" class="sub"></p>
+    <div class="row">${user ? `<span class="sub">Connesso come ${esc(user.email)}</span><button class="btn" id="logout">Esci</button>` : `<button class="btn" id="login">Accedi (stesso account del Menu)</button>`}</div>
+    <p class="sub">Chiave Gemini: ${gkey ? "presente" : "mancante"}. È la stessa dell'app Menu; se manca la puoi creare gratis su <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.</p>
+    <div class="row"><button class="btn" id="setkey">${gkey ? "Cambia chiave" : "Inserisci chiave"}</button></div>
+  </section>`;
+  rifInfo(); fcInfo();
+  if ($("#logout")) $("#logout").onclick = async () => { await window.FBC.logout(); localStorage.removeItem(LSM); location.reload(); };
+  if ($("#login")) $("#login").onclick = () => loginScreen(true);
+  $("#setkey").onclick = askKey;
+}
+function rifInfo() {
+  const el = $("#rifinfo"); if (!el) return;
+  const rt = C.ritmi(S.atleta, S.regole);
+  el.textContent = rt ? "Ritmi aggiornati: soglia " + rt.zone.soglia.txt + ", ritmo mezza " + rt.zone.mezza.txt + ", lento " + rt.zone.z2.txt + "." : "Inserisci distanza e tempo per calcolare i ritmi.";
+}
+function fcInfo() {
+  const el = $("#fcinfo"); if (!el) return; const z = zoneFC();
+  el.textContent = z ? "Zone FC: " + ["z1", "z2", "z3", "z4", "z5"].map(k => k.toUpperCase() + " " + z[k][0] + (z[k][1] ? "-" + z[k][1] : "+")).join(" · ") : "Inserisci la FC di soglia per avere le zone.";
+}
+
+// ---------------- pagina Ritmi ----------------
+function pRitmi(m) {
+  const rt = C.ritmi(S.atleta, S.regole), z = zoneFC();
+  m.innerHTML = `
+  <section class="card"><h2>Ritmi di riferimento</h2>
+  ${rt ? `<p class="sub">Da ${esc(S.atleta.rifGara || "gara di riferimento")}: ${C.km(C.parseNum(S.atleta.rifKm))} km in ${C.durH(C.parseTime(S.atleta.rifTempo))}. Cambia il tempo nella pagina Dati e tutto si ricalcola, piano compreso.</p>
+  <div class="tw"><table class="t"><thead><tr><th>Zona</th><th>Da</th><th>A</th><th>Tapis</th><th>Come è calcolata</th></tr></thead><tbody>
+  ${C.ZONE.map(([k, n, how]) => `<tr><td>${esc(n)}</td><td>${C.pace(rt.zone[k].lo)}</td><td>${C.pace(rt.zone[k].hi)}</td><td>${C.num1(rt.zone[k].kmh)}${rt.zone[k].cap ? "*" : ""}</td><td class="sub">${esc(how)}</td></tr>`).join("")}
+  <tr><td>Trotto nei recuperi</td><td></td><td></td><td>${C.num1(C.parseNum(S.regole.trotto) || 10.5)}</td><td class="sub">Velocità fissa dei recuperi sul tapis</td></tr>
+  </tbody></table></div>
+  <p class="sub">* limitata alla velocità massima del tapis (${C.num1(rt.tmax)} km/h): all'aperto un po' più veloce. Più lunga la ripetuta, più lento il ritmo; le sedute a ritmo gara (10 km, mezza) restano al ritmo della gara qualunque sia la lunghezza.</p>
+  <h3>Tempi equivalenti</h3>
+  <div class="tw"><table class="t"><thead><tr><th>Distanza</th><th>Tempo previsto</th><th>Passo</th></tr></thead><tbody>
+  ${rt.equiv.map(([n, d, t]) => `<tr><td>${n}</td><td>${C.durH(t)}</td><td>${C.pace(t / d)}</td></tr>`).join("")}
+  </tbody></table></div>` : `<p>Inserisci il tempo di riferimento nella pagina <a href="#" id="godati">Dati</a>.</p>`}
+  </section>
+  ${z ? `<section class="card"><h2>Zone di frequenza cardiaca</h2><div class="tw"><table class="t"><tbody>
+    ${[["z1", "Z1 rigenerante"], ["z2", "Z2 lento e lunghi facili"], ["z3", "Z3 ritmo maratona"], ["z4", "Z4 ritmo mezza / soglia"], ["z5", "Z5 sopra soglia"]].map(([k, n]) => `<tr><td>${n}</td><td>${z[k][0]}${z[k][1] ? "-" + z[k][1] : "+"}</td></tr>`).join("")}
+  </tbody></table></div></section>` : ""}
+  <section class="card"><h2>Calcolatore</h2>
+    <div class="grid">
+      <label class="fl"><span>Distanza (km)</span><input id="cd" inputmode="decimal" placeholder="21,0975"></label>
+      <label class="fl"><span>Tempo</span><input id="ct" placeholder="1:30:00"></label>
+      <label class="fl"><span>Passo (min/km)</span><input id="cp" placeholder="4:16"></label>
+      <label class="fl"><span>Velocità (km/h)</span><input id="cv" inputmode="decimal" placeholder="14,1"></label>
+    </div>
+    <p class="sub">Scrivi due valori fra distanza, tempo e passo; oppure solo passo o velocità per convertirli.</p>
+    <div id="cres" class="res"></div>
+  </section>`;
+  if ($("#godati")) $("#godati").onclick = e => { e.preventDefault(); nav("dati"); };
+  const calc = (src) => {
+    const d = C.parseNum($("#cd").value), t = C.parseTime($("#ct").value);
+    let p = C.parseTime($("#cp").value), v = C.parseNum($("#cv").value); const out = [];
+    if (src === "cv" && v) { p = 3600 / v; $("#cp").value = C.pace(p); }
+    else if (src === "cp" && p) { v = 3600 / p; $("#cv").value = C.num1(v); }
+    if (d && t && src !== "cp" && src !== "cv") { p = t / d; $("#cp").value = C.pace(p); $("#cv").value = C.num1(3600 / p); }
+    else if (d && p && !t) out.push("Tempo: " + C.durH(d * p));
+    else if (d && p && (src === "cp" || src === "cv")) { $("#ct").value = C.durH(d * p); }
+    if (d && (t || p)) {
+      const T = t || d * p, ex = C.parseNum(S.atleta.riegel) || 1.06;
+      out.push("Equivalenze (Riegel " + C.num(ex, 2) + "): " + [[5, "5 km"], [10, "10 km"], [21.0975, "mezza"], [42.195, "maratona"]].map(([k, n]) => n + " " + C.durH(C.equiv(d, T, k, k > 30 ? ex + 0.02 : ex))).join(" · "));
+      out.push('<button class="btn sm" id="usarif">Usa come tempo di riferimento</button>');
+    }
+    $("#cres").innerHTML = out.join("<br>");
+    if ($("#usarif")) $("#usarif").onclick = () => {
+      const T = t || d * p; const ok = [5, 10, 15, 21.0975, 42.195].find(x => Math.abs(x - d) < 0.05);
+      if (!ok) return toast("Come riferimento usa 5, 10, 15 km, mezza o maratona");
+      S.atleta.rifKm = String(ok); S.atleta.rifTempo = C.durH(T); save(); toast("Tempo di riferimento aggiornato"); render();
+    };
+  };
+  ["cd", "ct", "cp", "cv"].forEach(k => $("#" + k).addEventListener("input", () => calc(k)));
+}
+
+// ---------------- pagina Allenamenti ----------------
+let vista = "oggi", busy = null;
+function settimane() { // lunedì di ogni settimana del piano
+  const P = S.piano; if (!P) return [];
+  const out = []; for (let d = C.monday(P.inizio); d <= P.fine; d = C.add(d, 7)) out.push(d); return out;
+}
+const sed = d => { const s = S.piano && S.piano.giorni[d]; return s ? Object.assign({ data: d }, s) : { data: d, parti: [] }; };
+const macroDi = lun => S.piano && (S.piano.macro || []).find(w => w.inizio === lun);
+const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) t += C.kmSeduta(sed(C.add(lun, i))); return C.rhu(t, 1); };
+
+function pPiano(m) {
+  const o = S.obiettivo, P = S.piano;
+  const inizioDef = C.monday(C.add(oggi(), 7 - (C.dow(oggi()) === 0 ? 7 : 0)));
+  const nSett = o.data ? Math.ceil((C.days(C.monday(o.inizio || inizioDef), o.data) + 1) / 7) : null;
+  m.innerHTML = `
+  <details class="card fold" ${P ? "" : "open"}><summary><h2>Obiettivo${o.nome ? ": " + esc(o.nome) : ""}${o.data ? " · " + C.dmy(o.data) : ""}</h2></summary><div class="grid">
+    ${field(o, "nome", "Gara obiettivo", { ph: "Es. Mezza di Verona" })}
+    ${field(o, "km", "Distanza", { select: [["5", "5 km"], ["10", "10 km"], ["21.0975", "Mezza maratona"], ["42.195", "Maratona"], ["altro", "Altro (scrivi nelle note)"]] })}
+    ${field(o, "data", "Data della gara", { type: "date", onchange: () => pPiano(m) })}
+    ${field(o, "tempo", "Tempo obiettivo", { ph: "1:30:00" })}
+    ${field(o, "inizio", "Inizio preparazione", { type: "date", hint: "Vuoto = lunedì prossimo (" + C.dmy(inizioDef) + ")", onchange: () => pPiano(m) })}
+    ${field(o, "note", "Note per l'IA", { area: true, wide: true, ph: "Es. punto a correre la seconda metà più forte; settimana del 10/1 sono in viaggio..." })}
+  </div>${nSett ? `<p class="sub">${nSett} settimane di preparazione.</p>` : ""}</details>
+
+  <details class="card fold" ${P ? "" : "open"}><summary><h2>Gare in programma (${S.gare.length})</h2></summary>
+    <p class="sub">Le gare in mezzo alla preparazione. Importanza A = gara importante (scarico prima), B = allenante ma da correre bene, C = solo allenamento.</p>
+    <div id="gare">${garaLista()}</div>
+    <button class="btn" id="addg">+ Aggiungi gara</button>
+  </details>
+
+  <section class="card"><h2>Piano</h2>
+    ${P ? `<p class="sub">Dal ${C.dmy(P.inizio)} al ${C.dmy(P.fine)}${P.strategia ? ". " + esc(P.strategia) : ""}</p>` : `<p class="sub">Nessun piano ancora. Compila obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}
+    <div class="row">
+      <button class="btn pri" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
+      ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
+    </div>
+    <div id="prog" class="prog" ${busy ? "" : "hidden"}>${esc(busy || "")}</div>
+  </section>
+  ${P ? `<div class="seg"><button data-v="oggi" class="${vista === "oggi" ? "on" : ""}">Da questa settimana</button><button data-v="tutto" class="${vista === "tutto" ? "on" : ""}">Tutto</button></div><div id="weeks"></div>` : ""}`;
+  $("#addg").onclick = () => garaForm();
+  bindGare();
+  $("#gen").onclick = () => genera();
+  if ($("#csv")) $("#csv").onclick = csv;
+  $$(".seg button").forEach(b => b.onclick = () => { vista = b.dataset.v; pPiano(m); });
+  if (P) renderWeeks();
+}
+function garaLista() {
+  const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
+  if (!g.length) return `<p class="sub">Nessuna gara.</p>`;
+  return `<ul class="gl">${g.map(x => `<li><b>${C.dmy(x.data)}</b> ${esc(x.nome)} · ${x.km == 21.0975 ? "mezza" : x.km == 42.195 ? "maratona" : C.km(Number(x.km)) + " km"} · imp. ${esc(x.imp)}${x.obiettivo ? " · ob. " + esc(x.obiettivo) : ""} <button class="lnk" data-del="${x.id}">rimuovi</button></li>`).join("")}</ul>`;
+}
+function bindGare() {
+  $$("[data-del]").forEach(b => b.onclick = () => {
+    const g = S.gare.find(x => x.id === b.dataset.del); if (!g) return;
+    S.gare = S.gare.filter(x => x.id !== g.id); save();
+    $("#gare").innerHTML = garaLista(); bindGare();
+    if (S.piano && g.data >= oggi()) toast("Gara rimossa. Se vuoi adattare il piano usa Modifiche IA", 5000);
+  });
+}
+function garaForm() {
+  modal(`<h2>Nuova gara</h2><div class="grid">
+    <label class="fl"><span>Nome</span><input id="gn"></label>
+    <label class="fl"><span>Data</span><input id="gd" type="date"></label>
+    <label class="fl"><span>Distanza (km)</span><select id="gk"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="21.0975">Mezza maratona</option><option value="42.195">Maratona</option><option value="altro">Altra</option></select></label>
+    <label class="fl" id="gkxl" hidden><span>Km</span><input id="gkx" inputmode="decimal"></label>
+    <label class="fl"><span>Importanza</span><select id="gi"><option value="A">A: importante</option><option value="B" selected>B: allenante, da correre bene</option><option value="C">C: solo allenamento</option></select></label>
+    <label class="fl"><span>Obiettivo (facoltativo)</span><input id="go" placeholder="41:00"></label>
+  </div><div class="row"><button class="btn pri" id="gok">Aggiungi</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    $("#gk").onchange = () => $("#gkxl").hidden = $("#gk").value !== "altro";
+    $("#gok").onclick = () => {
+      const d = $("#gd").value, n = $("#gn").value.trim(); let km = $("#gk").value === "altro" ? C.parseNum($("#gkx").value) : Number($("#gk").value);
+      if (!d || !n || !km) return toast("Servono nome, data e distanza");
+      const g = { id: uid(), nome: n, data: d, km, imp: $("#gi").value, obiettivo: $("#go").value.trim() };
+      S.gare.push(g); save(); close();
+      if (S.piano && d >= S.piano.inizio && d <= S.piano.fine) { iaPrefill = { tipo: "gara", dal: d, al: d, testo: "Ho aggiunto la gara " + n + " (" + (km == 21.0975 ? "mezza maratona" : km == 42.195 ? "maratona" : C.km(km) + " km") + ", importanza " + g.imp + (g.obiettivo ? ", obiettivo " + g.obiettivo : "") + ") il " + C.dmy(d) + ". Adatta le settimane intorno." }; nav("ia"); toast("Gara aggiunta: controlla la richiesta e premi Proponi modifiche", 6000); }
+      else render();
+    };
+  });
+}
+function renderWeeks() {
+  const box = $("#weeks"), c = ctx(), lunOggi = C.monday(oggi());
+  const ws = settimane().filter(w => vista === "tutto" || w >= lunOggi);
+  box.innerHTML = ws.map(w => weekHtml(w, c)).join("") || `<p class="sub">Il piano è finito.</p>`;
+  bindDays(box);
+  const t = $(".day.today"); if (t && vista === "oggi" && !renderWeeks._done) { renderWeeks._done = true; }
+}
+function weekHtml(lun, c) {
+  const mw = macroDi(lun), days = [...Array(7)].map((_, i) => sed(C.add(lun, i)));
+  const km = kmSett(lun), av = C.controlla(days, S.regole, S.gare);
+  const n = settimane().indexOf(lun) + 1;
+  return `<section class="week"><header><div><b>Settimana ${n}</b> · ${C.dm(lun)}–${C.dm(C.add(lun, 6))}${mw ? " · " + esc(mw.fase || "") + (mw.scarico ? " (scarico)" : "") : ""}</div><div class="kmw">${C.km(km)} km${mw && mw.km ? `<small> / ${esc(mw.km)}</small>` : ""}</div></header>
+  ${mw && mw.tema ? `<p class="tema">${esc(mw.tema)}</p>` : ""}
+  ${av.length ? `<ul class="avv">${av.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+  ${days.map(s => dayHtml(s, c)).join("")}</section>`;
+}
+function dayHtml(s, c) {
+  const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data);
+  const ta = C.tapis(s, c), tg = C.target(s, c);
+  const run = s.parti && s.parti.length;
+  return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}${C.isQualita(s) ? " q" : ""}${C.isGara(s) ? " g" : ""}" data-d="${s.data}">
+    <div class="dh"><label class="ck"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}></label>
+      <div class="dt"><b>${C.GG[C.dow(s.data)]} ${C.dm(s.data)}</b> <span class="tp">${esc(tipo)}</span>${g && !C.isGara(s) ? ` <span class="pill">gara: ${esc(g.nome)}</span>` : ""}</div>
+      <div class="km">${run ? C.km(km) + " km" : ""}</div><button class="lnk menu" data-menu aria-label="Azioni">⋯</button></div>
+    <p class="ds">${esc(C.descr(s, c))}</p>
+    ${run ? `<p class="tg">${esc(tg)}</p>` : ""}
+    ${run && ta !== "-" ? `<details><summary>Tapis roulant</summary><pre>${esc(ta)}</pre></details>` : ""}
+    ${s.nota ? `<p class="nt">${esc(s.nota)}</p>` : ""}
+    ${s.mie ? `<p class="mie">📝 ${esc(s.mie)}</p>` : ""}
+  </article>`;
+}
+function setDay(d, s) { const x = Object.assign({}, s); delete x.data; S.piano.giorni[d] = x; save(); }
+function bindDays(box) {
+  $$(".day", box).forEach(el => {
+    const d = el.dataset.d;
+    $("[data-fatto]", el).onchange = e => { const s = sed(d); s.fatto = e.target.checked; setDay(d, s); el.classList.toggle("done", s.fatto); };
+    $("[data-menu]", el).onclick = () => dayMenu(d);
+  });
+}
+function dayMenu(d) {
+  const s = sed(d);
+  modal(`<h2>${C.GIORNI[C.dow(d)]} ${C.dmy(d)}</h2>
+    <label class="fl wide"><span>Le mie note (sensazioni, tempi, FC media...)</span><textarea id="mn" rows="3">${esc(s.mie || "")}</textarea></label>
+    <div class="row"><button class="btn pri" id="mns">Salva nota</button></div>
+    <h3>Cambia</h3>
+    <div class="row wrap">
+      <label class="fl"><span>Scambia con il giorno</span><input type="date" id="sw" value=""></label>
+      <button class="btn" id="swb">Scambia</button>
+    </div>
+    <div class="row wrap"><button class="btn" id="rip">Metti riposo</button><button class="btn" id="aia">Chiedi una modifica all'IA</button><button class="btn" data-close>Chiudi</button></div>`, close => {
+    $("#mns").onclick = () => { const x = sed(d); x.mie = $("#mn").value.trim(); setDay(d, x); close(); renderWeeks(); };
+    $("#swb").onclick = () => {
+      const d2 = $("#sw").value; if (!d2 || d2 === d) return toast("Scegli un altro giorno");
+      snapshot("Scambio " + C.dm(d) + " ↔ " + C.dm(d2));
+      const a = sed(d), b = sed(d2); setDay(d, Object.assign(b, { fatto: false, mie: a.mie })); setDay(d2, Object.assign(a, { fatto: false, mie: b.mie }));
+      close(); renderWeeks(); toast("Sedute scambiate");
+    };
+    $("#rip").onclick = () => { snapshot("Riposo " + C.dm(d)); const x = sed(d); setDay(d, { parti: [], tipo: "Riposo", mie: x.mie, nota: "Riposo (modifica manuale)" }); close(); renderWeeks(); };
+    $("#aia").onclick = () => { close(); iaPrefill = { tipo: "altro", dal: d, al: d, testo: "Seduta del " + C.dmy(d) + " (" + C.descr(sed(d), ctx()) + "): " }; nav("ia"); };
+  });
+}
+function csv() {
+  const c = ctx(), rows = [["Data", "Giorno", "Tipo Allenamento", "Dettaglio e Struttura", "Target Guidato", "Tapis roulant", "Km", "Check", "Note", "Km Sett."]];
+  for (const w of settimane()) for (let i = 0; i < 7; i++) {
+    const d = C.add(w, i), s = sed(d);
+    rows.push([C.dm(d), C.GG[i], C.tipo(s, S.regole), C.descr(s, c), C.target(s, c), C.tapis(s, c), s.parti && s.parti.length ? C.km(C.kmSeduta(s)) : "0", s.fatto ? "TRUE" : "FALSE", [s.nota, s.mie].filter(Boolean).join(" · "), i === 6 ? C.km(kmSett(w)) + " km" : ""]);
+  }
+  const txt = "﻿" + rows.map(r => r.map(x => "\"" + String(x).replace(/"/g, "\"\"") + "\"").join(";")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv" })); a.download = "piano-corsa.csv"; a.click();
+}
+
+// ---------------- IA (Gemini, come nell'app Menu) ----------------
+let gkey = null;
+const GMODELS = ["gemini-flash-latest", "gemini-3.7-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+async function gemini(prompt, label) {
+  if (!gkey) { askKey(); throw new Error("Serve la chiave Gemini"); }
+  let last = "", quota = false;
+  for (const m of GMODELS) {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 180000);
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": gkey }, signal: ac.signal,
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 32768 } }) });
+      const t = await r.text();
+      if (r.status === 429) { quota = true; continue; }
+      if (r.status === 400 && /API key/i.test(t)) throw new Error("La chiave Gemini non è valida");
+      if (r.status !== 200) { last = "Gemini " + r.status; continue; }
+      const j = JSON.parse(t), txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || "").join("");
+      const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+      try { return JSON.parse(txt.slice(a, b + 1)); } catch (e) { last = "risposta non leggibile (" + (j.candidates && j.candidates[0] && j.candidates[0].finishReason || "?") + ")"; }
+    } catch (e) { if (/chiave/i.test(e.message)) throw e; last = e.name === "AbortError" ? "Gemini ci ha messo troppo" : (e.message || "errore"); }
+    finally { clearTimeout(to); }
+  }
+  throw new Error(quota ? "Quota Gemini esaurita per ora: riprova fra qualche minuto" : "L'IA non ha risposto (" + last + ")");
+}
+function askKey() {
+  modal(`<h2>Chiave Gemini</h2><p class="sub">La trovi o la crei su <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. ${user ? "Viene salvata nel tuo account, come per l'app Menu." : "Resta su questo dispositivo."}</p>
+    <label class="fl wide"><span>Chiave</span><input id="kk" type="password" autocomplete="off" placeholder="AIza..."></label>
+    <div class="row"><button class="btn pri" id="kok">Salva</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    $("#kok").onclick = async () => {
+      const k = $("#kk").value.trim(); if (!/^AIza[\w-]{20,}$/.test(k)) return toast("La chiave inizia con AIza");
+      gkey = k; localStorage.setItem(LSK, k);
+      if (user) try { await window.FBC.saveKey(k); } catch (e) {}
+      close(); toast("Chiave salvata"); render();
+    };
+  });
+}
+
+const SCHEMA = `FORMATO DI OGNI GIORNO (JSON):
+{"data":"AAAA-MM-GG","tipo":"etichetta breve, es. 'Qualità: Ripetute Brevi', 'Qualità: Tempo Run', 'Corsa Lenta', 'Corsa Lenta + Allunghi', 'Lungo Facile', 'Lungo Progressivo', 'Lungo con Blocchi', 'Rigenerante', 'Riposo', 'Jolly', 'GARA: nome'","forza":null oppure "A","B","C","forzaFacolt":false,"forzaLeggera":false,"parti":[...],"nota":"breve motivazione o consiglio, facoltativa"}
+PARTI, in ordine di esecuzione:
+- {"t":"risc"} = 2 km di riscaldamento (1 km lento + 5 allunghi). Sempre all'inizio di ogni seduta di qualità e di ogni gara.
+- {"t":"lento","km":10,"zona":"z2"} corsa lenta ("z1" per il rigenerante). Km interi o mezzi.
+- {"t":"allunghi","n":6} allunghi da 20" (ognuno vale 0,2 km).
+- {"t":"rip","n":10,"m":400,"ritmo":"veloce","rec":{"m":200}} ripetute. rec: metri di trotto {"m":200} oppure secondi {"sec":90}.
+  ritmo: "veloce" = VO2max (l'app sceglie il ritmo dalla lunghezza: 400 < 600-800 < 1000-1200 < 1600), "soglia" (sotto 3000 m soglia corta, da 3000 m in su soglia), "10k", "mezza", "maratona" (ritmo gara: resta quello qualunque sia la lunghezza).
+  ripetute miste: {"t":"rip","n":3,"fasi":[{"m":2000,"ritmo":"mezza"},{"m":1000,"ritmo":"10k"}],"rec":{"sec":120}}
+- {"t":"blocco","km":6,"ritmo":"soglia"} tratto continuo: tempo run o blocchi nel lungo. ritmo: "soglia","mezza","maratona","10k".
+- {"t":"def","km":2} defaticamento lento.
+- {"t":"gara","km":21.0975,"obiettivo":"1:30:00"} solo nel giorno di una gara in calendario.
+Giorno di riposo o di sola forza: "parti":[].
+NON scrivere km totali, ritmi, tempi o descrizioni: l'app li calcola dalle parti. I km di una seduta sono: ripetute + recuperi (n-1) + riscaldamento + defaticamento; ogni allungo 0,2 km.`;
+
+function regoleTxt() {
+  const r = S.regole, a = S.atleta, G = C.GIORNI;
+  return `REGOLE DEL COACH (da rispettare sempre):
+- Settimana tipo: ${G[r.giornoA]} ${r.forzaA} (niente corsa, oppure al massimo una corsa facile nelle settimane di picco); ${G[r.giornoQ1]} qualità 1 (ripetute); ${G[r.giornoQ2]} qualità 2 (tempo run, ripetute lunghe a soglia, ripetute miste, ritmo gara); ${r.forzaB} il ${r.giornoB}; ${r.forzaC} il ${G[r.giornoC]}, facoltativa ("forzaFacolt":true), saltata nelle settimane di gara e senza gambe pesanti prima del lungo; lungo il ${G[r.giornoLungo]}${r.domenicaLibera ? "; la domenica è sempre libera (jolly per le gare): nessun allenamento, solo le gare in calendario" : ""}. Gli altri giorni corsa lenta in Z2.
+- Esattamente 2 sedute di qualità a settimana (1 nelle settimane di scarico o di gara).
+- Qualità = {"t":"risc"} + blocco di lavoro + defaticamento massimo ${r.defMax} km. MAI km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute.
+- In settimana (lun-ven) nessuna seduta oltre ${r.maxFeriale} km, e oltre 12 km solo quando servono per le qualità.
+- Lungo fra 16 e ${r.lungoMax} km; fino a ${r.lungoExtra} km solo poche volte in tutta la preparazione. Alterna lunghi di qualità (progressivi, con blocchi a soglia o a ritmo gara) a lunghi facili.
+- Volume settimanale indicativo ${a.kmMin}-${a.kmMax} km (si può stare sotto), picchi occasionali fino a ${a.kmPicco} km, non spesso. Ogni 4a settimana circa di scarico.
+- Gare: importanza A = settimana prima alleggerita (scarico, una sola qualità breve a ritmo gara a metà settimana, giorno prima riposo o 5-6 km con allunghi), settimana dopo una mezza o maratona con solo corsa facile i primi 3-4 giorni e niente Forza A il lunedì dopo; importanza B = solo i 2 giorni prima più leggeri; importanza C = come un allenamento, al posto della qualità o del lungo.
+- Il ritmo delle ripetute cresce al diminuire della lunghezza (400 più veloci ... soglia da 3 km più lenta); le sedute a ritmo gara restano a ritmo gara.
+${r.noteIA ? "- " + r.noteIA.replace(/\n+/g, "\n- ") : ""}`;
+}
+function atletaTxt() {
+  const a = S.atleta, rt = C.ritmi(a, S.regole), z = zoneFC();
+  const eta = a.nascita ? (new Date().getFullYear() - Number(a.nascita)) + " anni" : "";
+  return `ATLETA: ${[a.nome, eta, a.sesso === "F" ? "donna" : "uomo", a.peso && a.peso + " kg"].filter(Boolean).join(", ")}.
+Record: 5 km ${a.pb5 || "-"}, 10 km ${a.pb10 || "-"}, mezza ${a.pbHM || "-"}, maratona ${a.pbM || "-"}.
+Riferimento attuale: ${a.rifGara || "gara"} ${C.km(C.parseNum(a.rifKm))} km in ${a.rifTempo || "?"}${a.rifData ? " (" + C.dmy(a.rifData) + ")" : ""}.
+${rt ? "Ritmi (min/km): " + C.ZONE.map(([k]) => C.BREVI[k] + " " + rt.zone[k].txt).join(", ") + ". Previsioni: " + rt.equiv.map(([n, , t]) => n + " " + C.durH(t)).join(", ") + "." : ""}
+${z ? "Zone FC: " + ["z1", "z2", "z3", "z4", "z5"].map(k => k.toUpperCase() + " " + z[k][0] + (z[k][1] ? "-" + z[k][1] : "+")).join(", ") + "." : ""}
+${a.note ? "Note: " + a.note : ""}`;
+}
+function obiettivoTxt() {
+  const o = S.obiettivo;
+  const gare = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1).map(g => `- ${C.dmy(g.data)} (${C.GIORNI[C.dow(g.data)]}): ${g.nome}, ${g.km == 21.0975 ? "mezza maratona" : g.km == 42.195 ? "maratona" : C.km(Number(g.km)) + " km"}, importanza ${g.imp}${g.obiettivo ? ", obiettivo " + g.obiettivo : ""}`).join("\n");
+  return `OBIETTIVO: ${o.nome || "gara obiettivo"} il ${o.data ? C.dmy(o.data) + " (" + C.GIORNI[C.dow(o.data)] + ")" : "?"}, ${o.km == 21.0975 ? "mezza maratona" : o.km == 42.195 ? "maratona" : o.km === "altro" ? "distanza nelle note" : o.km + " km"}${o.tempo ? ", tempo obiettivo " + o.tempo : ""}.${o.note ? "\nNote: " + o.note : ""}
+GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
+}
+const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${s.parti && s.parti.length ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.fatto ? " | fatto" : ""}`; };
+const sedJson = d => { const s = sed(d); return JSON.stringify({ data: d, tipo: s.tipo || C.tipo(s, S.regole), forza: s.forza || null, forzaFacolt: !!s.forzaFacolt, forzaLeggera: !!s.forzaLeggera, parti: s.parti || [], nota: s.nota || "" }); };
+
+// pulisce e rende coerente una seduta proposta dall'IA
+function pulisci(x, d) {
+  const r = S.regole, out = { tipo: String(x.tipo || "").slice(0, 80), parti: [], nota: String(x.nota || "").slice(0, 300) };
+  if (["A", "B", "C"].includes(x.forza)) { out.forza = x.forza; if (x.forzaFacolt || x.forza === "C") out.forzaFacolt = true; if (x.forzaLeggera) out.forzaLeggera = true; }
+  const n = v => { const k = Number(v); return isFinite(k) && k > 0 ? k : 0; };
+  for (const p of Array.isArray(x.parti) ? x.parti : []) {
+    if (!p || !p.t) continue;
+    if (p.t === "risc") out.parti.push({ t: "risc", allunghi: C.parseNum(r.allunghi) != null ? C.parseNum(r.allunghi) : 5 });
+    else if (p.t === "lento" && n(p.km)) out.parti.push({ t: "lento", km: C.rhu(n(p.km), 1), zona: p.zona === "z1" ? "z1" : "z2" });
+    else if (p.t === "allunghi" && n(p.n)) out.parti.push({ t: "allunghi", n: Math.min(10, Math.round(n(p.n))) });
+    else if (p.t === "rip" && n(p.n)) {
+      const q = { t: "rip", n: Math.round(n(p.n)) };
+      if (Array.isArray(p.fasi) && p.fasi.length) q.fasi = p.fasi.filter(f => n(f.m)).map(f => ({ m: Math.round(n(f.m)), ritmo: String(f.ritmo || "soglia") }));
+      else if (n(p.m)) { q.m = Math.round(n(p.m)); q.ritmo = String(p.ritmo || "veloce"); } else continue;
+      if (p.rec && n(p.rec.m)) q.rec = { m: Math.round(n(p.rec.m)) }; else if (p.rec && n(p.rec.sec)) q.rec = { sec: Math.round(n(p.rec.sec)) };
+      out.parti.push(q);
+    }
+    else if (p.t === "blocco" && n(p.km)) out.parti.push({ t: "blocco", km: C.rhu(n(p.km), 1), ritmo: String(p.ritmo || "soglia") });
+    else if (p.t === "def" && n(p.km)) out.parti.push({ t: "def", km: Math.min(C.rhu(n(p.km), 1), C.parseNum(r.defMax) || 2) });
+    else if (p.t === "gara" && n(p.km)) out.parti.push({ t: "gara", km: n(p.km), obiettivo: p.obiettivo ? String(p.obiettivo) : "" });
+  }
+  const P = out.parti, dow = C.dow(d), g = S.gare.find(z => z.data === d);
+  // gara in calendario: deve esserci
+  if (g && !P.some(p => p.t === "gara")) { out.parti = [{ t: "risc", allunghi: 5 }, { t: "gara", km: Number(g.km), obiettivo: g.obiettivo || "" }, { t: "def", km: 2 }]; out.tipo = "GARA: " + g.nome; }
+  else if (!g && P.some(p => p.t === "gara")) out.parti = P.filter(p => p.t !== "gara");
+  // domenica libera
+  if (r.domenicaLibera && dow === 6 && !g) { out.parti = []; out.forza = undefined; out.tipo = "Jolly"; }
+  // qualità: riscaldamento all'inizio e defaticamento alla fine, niente lento dopo le ripetute
+  const Q = out.parti;
+  const lavoro = Q.some(p => p.t === "rip") || (Q.some(p => p.t === "blocco") && !Q.some(p => p.t === "lento"));
+  if (lavoro) {
+    if (Q[0].t !== "risc") { const i = Q.findIndex(p => p.t === "risc"); if (i > 0) Q.splice(i, 1); Q.unshift({ t: "risc", allunghi: 5 }); }
+    let k = Q.length - 1; while (k > 0 && (Q[k].t === "lento" || Q[k].t === "allunghi")) { Q.splice(k, 1); k--; }
+    if (Q[Q.length - 1].t !== "def") Q.push({ t: "def", km: C.parseNum(r.defMax) || 2 });
+  }
+  if (out.forza === undefined) delete out.forza;
+  return out;
+}
+
+async function genera() {
+  const o = S.obiettivo;
+  if (!o.data) return toast("Inserisci la data della gara obiettivo");
+  if (!C.ritmi(S.atleta, S.regole)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
+  if (!gkey) return askKey();
+  const inizioDef = C.monday(C.add(oggi(), 7 - (C.dow(oggi()) === 0 ? 7 : 0)));
+  let inizio = C.monday(o.inizio || inizioDef), keepUntil = null;
+  if (S.piano) {
+    const scelta = await new Promise(res => modal(`<h2>Rigenerare il piano?</h2><p>Le settimane già passate restano come sono. Da quando vuoi rifare le tabelle?</p>
+      <div class="row wrap"><button class="btn pri" id="r1">Da lunedì prossimo (${C.dm(C.monday(C.add(oggi(), 7)))})</button><button class="btn" id="r2">Da questa settimana</button><button class="btn" id="r3">Tutto dall'inizio</button><button class="btn" data-close id="r0">Annulla</button></div>`, close => {
+      $("#r1").onclick = () => { close(); res(C.monday(C.add(oggi(), 7))); }; $("#r2").onclick = () => { close(); res(C.monday(oggi())); };
+      $("#r3").onclick = () => { close(); res("tutto"); }; $("#r0").onclick = () => { close(); res(null); };
+    }));
+    if (!scelta) return;
+    if (scelta !== "tutto") { keepUntil = C.add(scelta, -1); inizio = scelta; }
+  }
+  const fine = o.data;
+  if (fine < inizio) return toast("La gara obiettivo è prima dell'inizio");
+  const lunedi = []; for (let d = inizio; d <= fine; d = C.add(d, 7)) lunedi.push(d);
+  const step = t => { busy = t; const p = $("#prog"); if (p) { p.hidden = false; p.textContent = t; } const b = $("#gen"); if (b) b.disabled = true; };
+  try {
+    step("L'IA sta impostando la struttura delle " + lunedi.length + " settimane...");
+    const prec = keepUntil ? [...Array(14)].map((_, i) => C.add(keepUntil, i - 13)).filter(d => S.piano.giorni[d]).map(sedTxt).join("\n") : "";
+    const macro = await gemini(`Sei un allenatore di corsa esperto e preciso. Prepara la struttura di un piano di allenamento in italiano.
+${atletaTxt()}
+${obiettivoTxt()}
+${regoleTxt()}
+Oggi è ${C.dmy(oggi())}. Il piano va dal ${C.dmy(inizio)} (lunedì) al giorno della gara obiettivo ${C.dmy(fine)}: ${lunedi.length} settimane, che iniziano nei lunedì ${lunedi.join(", ")}.
+${prec ? "ULTIME DUE SETTIMANE GIÀ FATTE/IN CORSO:\n" + prec : ""}
+Valuta se l'obiettivo è realistico rispetto al riferimento attuale e imposta la progressione (base, sviluppo, specifico, scarico, rifinitura) tenendo conto delle gare in calendario.
+Rispondi SOLO con JSON: {"strategia":"2-3 frasi su strategia e realismo dell'obiettivo","settimane":[{"inizio":"AAAA-MM-GG (il lunedì)","fase":"nome breve della fase","km":numero km previsti,"scarico":true/false,"tema":"qualità 1, qualità 2 e lungo previsti, in una frase"}]} con una voce per ognuno dei ${lunedi.length} lunedì.`);
+    const M = (macro.settimane || []).filter(w => lunedi.includes(w.inizio));
+    const giorni = {};
+    const CH = 3;
+    for (let i = 0; i < lunedi.length; i += CH) {
+      const blocco = lunedi.slice(i, i + CH), da = blocco[0], a = C.add(blocco[blocco.length - 1], 6) > fine ? fine : C.add(blocco[blocco.length - 1], 6);
+      step("L'IA sta scrivendo le settimane " + (i + 1) + "-" + Math.min(i + CH, lunedi.length) + " di " + lunedi.length + "...");
+      const primaDi = [...Array(7)].map((_, k) => C.add(da, k - 7));
+      const ctxPrima = primaDi.map(d => giorni[d] ? sedTxtFrom(d, giorni[d]) : (S.piano && S.piano.giorni[d] ? sedTxt(d) : "")).filter(Boolean).join("\n");
+      const date = []; for (let d = da; d <= a; d = C.add(d, 1)) date.push(d);
+      const res = await gemini(`Sei un allenatore di corsa esperto e preciso. Scrivi nel dettaglio le sedute di alcune settimane di un piano.
+${atletaTxt()}
+${obiettivoTxt()}
+${regoleTxt()}
+STRATEGIA: ${macro.strategia || ""}
+STRUTTURA DEL PIANO (tutte le settimane):
+${M.map(w => `- ${w.inizio}: ${w.fase}${w.scarico ? " (scarico)" : ""}, ~${w.km} km. ${w.tema}`).join("\n")}
+${ctxPrima ? "SETTIMANA PRECEDENTE:\n" + ctxPrima : ""}
+ADESSO scrivi TUTTI i giorni dal ${C.dmy(da)} al ${C.dmy(a)} (${date.length} giorni: ${date.join(", ")}), rispettando i km previsti per ogni settimana (somma dei km delle sedute) e variando gli allenamenti rispetto alla settimana precedente.
+${SCHEMA}
+Rispondi SOLO con JSON: {"giorni":[...un oggetto per ognuna delle ${date.length} date, in ordine...]}`);
+      const arr = Array.isArray(res.giorni) ? res.giorni : [];
+      for (const d of date) { const x = arr.find(z => z && z.data === d); giorni[d] = pulisci(x || { tipo: "", parti: [] }, d); }
+    }
+    if (S.piano) snapshot("Piano rigenerato");
+    const vecchio = S.piano;
+    const nuovi = keepUntil && vecchio ? Object.fromEntries(Object.entries(vecchio.giorni).filter(([d]) => d <= keepUntil)) : {};
+    const macroVecchia = keepUntil && vecchio ? (vecchio.macro || []).filter(w => w.inizio <= keepUntil) : [];
+    S.piano = { inizio: keepUntil && vecchio ? vecchio.inizio : inizio, fine, creato: Date.now(), strategia: macro.strategia || "", macro: macroVecchia.concat(M), giorni: Object.assign(nuovi, giorni) };
+    if (!S.obiettivo.inizio) S.obiettivo.inizio = S.piano.inizio;
+    save(true); busy = null; vista = "oggi"; render(); toast("Piano pronto: controlla gli avvisi delle settimane", 5000);
+  } catch (e) { busy = null; render(); toast(e.message || String(e), 7000); }
+}
+function sedTxtFrom(d, x) { const s = Object.assign({ data: d }, x), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)} | ${C.km(C.kmSeduta(s))} km`; }
+
+// ---------------- pagina Modifiche IA ----------------
+let iaPrefill = null, proposta = null;
+function pIA(m) {
+  if (!S.piano) { m.innerHTML = `<section class="card"><h2>Modifiche con l'IA</h2><p>Prima crea il piano nella pagina <a href="#" id="gop">Allenamenti</a>.</p></section>`; $("#gop").onclick = e => { e.preventDefault(); nav("piano"); }; return; }
+  const f = iaPrefill || { tipo: "gara", dal: oggi(), al: oggi(), testo: "" }; iaPrefill = null;
+  const h = storia();
+  m.innerHTML = `
+  <section class="card"><h2>Cosa è successo?</h2>
+    <p class="sub">Gara non prevista, malattia, dolore, viaggio, stanchezza... L'IA propone come cambiare le settimane coinvolte; tu vedi le differenze e decidi se applicarle.</p>
+    <div class="grid">
+      <label class="fl"><span>Tipo</span><select id="it">${[["gara", "Gara non prevista"], ["malattia", "Malattia o infortunio"], ["impegno", "Impegno, viaggio, poco tempo"], ["stanchezza", "Stanchezza, seduta saltata o andata male"], ["altro", "Altro"]].map(([k, n]) => `<option value="${k}" ${f.tipo === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="fl"><span>Dal</span><input id="idal" type="date" value="${f.dal}"></label>
+      <label class="fl"><span>Al</span><input id="ial" type="date" value="${f.al}"></label>
+      <label class="fl"><span>Settimane da ricalcolare dopo</span><select id="idopo">${[1, 2, 3, 4].map(k => `<option ${k === 2 ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label class="fl wide"><span>Descrivi</span><textarea id="itx" rows="4" placeholder="Es. ho la febbre da ieri, penso di stare fermo 3 giorni">${esc(f.testo)}</textarea></label>
+    </div>
+    <div class="row"><button class="btn pri" id="ipr" ${busy ? "disabled" : ""}>Proponi modifiche</button></div>
+    <div id="iprog" class="prog" ${busy ? "" : "hidden"}>${esc(busy || "")}</div>
+  </section>
+  <div id="iprop"></div>
+  <section class="card"><h2>Ultime modifiche</h2>
+    ${h.length ? `<ul class="gl">${h.map((x, i) => `<li>${new Date(x.at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${esc(x.motivo)} <button class="lnk" data-undo="${i}">ripristina com'era prima</button></li>`).join("")}</ul>` : `<p class="sub">Nessuna.</p>`}
+  </section>`;
+  $("#ipr").onclick = proponi;
+  $$("[data-undo]").forEach(b => b.onclick = () => {
+    const x = storia()[Number(b.dataset.undo)]; if (!x) return;
+    snapshot("Ripristino"); S.piano = x.piano; S.gare = x.gare || S.gare; save(true); toast("Piano ripristinato"); render();
+  });
+  if (proposta) showProposta();
+}
+async function proponi() {
+  const tipo = $("#it").value, dal = $("#idal").value, al = $("#ial").value || dal, testo = $("#itx").value.trim(), dopo = Number($("#idopo").value);
+  if (!dal || !testo) return toast("Scrivi le date e cosa è successo");
+  if (!gkey) return askKey();
+  const P = S.piano, imp = (S.gare.find(g => g.data >= dal && g.data <= al) || {}).imp;
+  const prima = tipo === "gara" ? (imp === "A" ? 14 : 7) : 0;
+  let da = C.monday(C.add(dal, -prima)); if (da < C.monday(oggi())) da = C.monday(oggi());
+  if (da < oggi()) da = oggi(); // i giorni passati non si toccano
+  let a = C.add(C.monday(al), 6 + 7 * dopo); if (a > P.fine) a = P.fine;
+  if (a < da) return toast("Le date sono fuori dal piano");
+  const date = []; for (let d = da; d <= a; d = C.add(d, 1)) date.push(d);
+  const lunPrima = [...Array(7)].map((_, k) => C.add(da, k - 7));
+  const step = t => { busy = t; const p = $("#iprog"); if (p) { p.hidden = !t; p.textContent = t || ""; } const b = $("#ipr"); if (b) b.disabled = !!t; };
+  step("L'IA sta valutando le modifiche dal " + C.dm(da) + " al " + C.dm(a) + "...");
+  try {
+    const res = await gemini(`Sei un allenatore di corsa esperto e preciso. Il piano dell'atleta va adattato a un imprevisto.
+${atletaTxt()}
+${obiettivoTxt()}
+${regoleTxt()}
+STRATEGIA DEL PIANO: ${P.strategia || ""}
+STRUTTURA: ${(P.macro || []).filter(w => w.inizio >= C.add(da, -7) && w.inizio <= a).map(w => `${w.inizio}: ${w.fase}${w.scarico ? " (scarico)" : ""}, ~${w.km} km. ${w.tema}`).join(" | ")}
+GIORNI PRECEDENTI (non modificabili):
+${lunPrima.filter(d => d >= P.inizio).map(sedTxt).join("\n")}
+IMPREVISTO (${tipo}) dal ${C.dmy(dal)} al ${C.dmy(al)}: ${testo}
+PIANO ATTUALE DEI GIORNI DA RIVEDERE (JSON):
+${date.map(sedJson).join("\n")}
+Riscrivi TUTTI i giorni dal ${C.dmy(da)} al ${C.dmy(a)} (${date.length} giorni) adattandoli all'imprevisto: cambia solo quello che serve, tieni il resto uguale, e alla fine dell'intervallo ricollegati al piano che segue. Dopo malattia o infortunio riprendi in modo graduale; non recuperare le sedute perse.
+${SCHEMA}
+Rispondi SOLO con JSON: {"spiegazione":"2-4 frasi su cosa cambi e perché","giorni":[...un oggetto per ognuna delle ${date.length} date...]}`);
+    const arr = Array.isArray(res.giorni) ? res.giorni : [];
+    const nuovi = {};
+    for (const d of date) { const x = arr.find(z => z && z.data === d); if (x) nuovi[d] = pulisci(x, d); }
+    proposta = { spiegazione: res.spiegazione || "", nuovi, motivo: ({ gara: "Gara", malattia: "Malattia/infortunio", impegno: "Impegno", stanchezza: "Stanchezza", altro: "Modifica" })[tipo] + " " + C.dm(dal) + ": " + testo.slice(0, 60) };
+    step(null); showProposta();
+  } catch (e) { step(null); toast(e.message || String(e), 7000); }
+}
+const firma = s => JSON.stringify({ t: s.tipo || "", f: s.forza || null, p: s.parti || [] });
+function showProposta() {
+  const box = $("#iprop"); if (!box || !proposta) return;
+  const c = ctx(), date = Object.keys(proposta.nuovi).sort();
+  const cambi = date.filter(d => firma(sed(d)) !== firma(proposta.nuovi[d]));
+  const sett = [...new Set(date.map(C.monday))];
+  const kmNuovo = lun => { let t = 0; for (let i = 0; i < 7; i++) { const d = C.add(lun, i); t += C.kmSeduta(proposta.nuovi[d] ? Object.assign({ data: d }, proposta.nuovi[d]) : sed(d)); } return C.rhu(t, 1); };
+  box.innerHTML = `<section class="card prop"><h2>Proposta dell'IA</h2><p>${esc(proposta.spiegazione)}</p>
+    <p class="sub">${cambi.length} giorni cambiati. Km settimanali: ${sett.map(w => C.dm(w) + " " + C.km(kmSett(w)) + " → " + C.km(kmNuovo(w))).join(" · ")}</p>
+    ${cambi.map(d => { const o = sed(d), n = Object.assign({ data: d }, proposta.nuovi[d]); return `<div class="diff"><b>${C.GG[C.dow(d)]} ${C.dm(d)}</b>
+      <div class="old">Prima: ${esc(C.tipo(o, S.regole))} · ${esc(C.descr(o, c))}${o.parti && o.parti.length ? " · " + C.km(C.kmSeduta(o)) + " km" : ""}</div>
+      <div class="new">Dopo: ${esc(C.tipo(n, S.regole))} · ${esc(C.descr(n, c))}${n.parti && n.parti.length ? " · " + C.km(C.kmSeduta(n)) + " km" : ""}${n.nota ? `<br><i>${esc(n.nota)}</i>` : ""}</div></div>`; }).join("") || "<p>Nessun cambiamento.</p>"}
+    <div class="row"><button class="btn pri" id="pok">Applica</button><button class="btn" id="pno">Scarta</button></div></section>`;
+  $("#pok").onclick = () => {
+    snapshot(proposta.motivo);
+    for (const d of cambi) { const old = sed(d); S.piano.giorni[d] = Object.assign({}, proposta.nuovi[d], old.mie ? { mie: old.mie } : {}); }
+    proposta = null; save(true); toast("Modifiche applicate"); nav("piano");
+  };
+  $("#pno").onclick = () => { proposta = null; box.innerHTML = ""; };
+}
+
+// ---------------- accesso ----------------
+function loginScreen(force) {
+  $("#main").innerHTML = `<section class="card login"><h2>Accedi</h2>
+    <p class="sub">Usa lo stesso account dell'app Menu di casa: piano e dati restano salvati e la chiave Gemini è già pronta.</p>
+    <label class="fl wide"><span>Email</span><input id="le" type="email" autocomplete="username"></label>
+    <label class="fl wide"><span>Password</span><input id="lp" type="password" autocomplete="current-password"></label>
+    <p id="lerr" class="err"></p>
+    <div class="row wrap"><button class="btn pri" id="lok">Entra</button><button class="lnk" id="lres">Password dimenticata</button></div>
+    <hr><button class="btn" id="lloc">Usa senza account (solo su questo dispositivo)</button></section>`;
+  $("#tabs").innerHTML = "";
+  $("#lok").onclick = async () => {
+    $("#lerr").textContent = "";
+    try { await window.FBC.login($("#le").value.trim(), $("#lp").value); }
+    catch (e) { $("#lerr").textContent = /invalid|wrong|not-found|credential/i.test(e.code || "") ? "Email o password sbagliate" : "Accesso non riuscito (" + (e.code || e.message) + ")"; }
+  };
+  $("#lres").onclick = async () => { const e = $("#le").value.trim(); if (!e) return toast("Scrivi prima l'email"); try { await window.FBC.reset(e); toast("Ti ho mandato l'email per cambiare password"); } catch (x) { toast("Non riesco: " + (x.code || x.message)); } };
+  $("#lloc").onclick = () => { localStorage.setItem(LSM, "locale"); render(); };
+}
+
+async function onUser(u) {
+  user = u;
+  if (!u) { if (localStorage.getItem(LSM) === "locale") render(); else loginScreen(); return; }
+  localStorage.removeItem(LSM);
+  $("#main").innerHTML = `<p class="sub center">Carico i tuoi dati...</p>`;
+  try {
+    const cloud = await window.FBC.load(); modo = window.FBC.mode();
+    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+    else if (S.at && modo !== "local") cloudSave();
+    cloudOk = true;
+  } catch (e) { cloudOk = false; toast("Cloud non raggiungibile: uso i dati di questo dispositivo"); }
+  const k = await window.FBC.key(); if (k) { gkey = k; localStorage.setItem(LSK, k); }
+  render();
+}
+
+function start() {
+  loadLocal();
+  gkey = localStorage.getItem(LSK) || null;
+  if (localStorage.getItem(LSM) === "locale") render(); else $("#main").innerHTML = `<p class="sub center">Apro l'app...</p>`;
+  const go = () => window.FBC.onUser(onUser);
+  if (window.FBC) go(); else window.addEventListener("fbc-ready", go, { once: true });
+  setTimeout(() => { if (!window.FBC && !localStorage.getItem(LSM)) toast("Non riesco a caricare l'accesso: controlla la connessione"); }, 15000);
+}
+window.addEventListener("error", e => toast("Errore: " + (e.message || e)));
+start();
+})();
