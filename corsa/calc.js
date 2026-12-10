@@ -50,7 +50,9 @@ R.ZONE = [
   ["r800", "Ripetute 600-800 m (VO2max)", "5 km equivalente - 5-10\""],
   ["r400", "200-400 m", "5 km equivalente - 15-20\""]
 ];
-R.NOMI = { z1: "Z1", z2: "Z2", maratona: "ritmo maratona", mezza: "ritmo mezza", soglia: "soglia", sogliaCorta: "soglia corta", r10k: "ritmo 10 km", r1600: "VO2max", r1000: "VO2max", r800: "VO2max", r400: "veloci" };
+R.lun = m => m >= 2000 && m % 1000 === 0 ? (m / 1000) + " km" : m >= 1000 && m % 1000 !== 0 && m > 2000 ? R.km(m / 1000) + " km" : m + " m";
+R.nomeR = (q, k) => q.nome || R.NOMI[k];
+R.NOMI = { z1: "Z1", z2: "Z2", maratona: "ritmo medio", mezza: "ritmo mezza", soglia: "soglia", sogliaCorta: "soglia corta", r10k: "ritmo 10 km", r1600: "VO2max", r1000: "VO2max", r800: "VO2max", r400: "veloci" };
 R.BREVI = { z1: "Z1", z2: "Lento", maratona: "Medio", mezza: "Mezza", soglia: "Soglia 3+ km", sogliaCorta: "Soglia corta", r10k: "10 km", r1600: "1600 m", r1000: "1000 m", r800: "600-800 m", r400: "400 m" };
 
 R.equiv = (refKm, refSec, km, ex) => refSec * Math.pow(km / refKm, ex);
@@ -120,18 +122,18 @@ R.descr = function (s, ctx) {
     if (p.t === "risc") out.push(R.km(R.partKm(p)) + " km risc. (1 km lento + " + (p.allunghi != null ? p.allunghi : 5) + " allunghi)");
     else if (p.t === "lento") {
       let t = R.km(p.km) + " km " + zonaLento(p).toUpperCase();
-      if (primo && !primoUsato && !P.some(q => q.t === "risc") && p.km >= 2) { t += " (primo km a " + R.num(primo, 1) + " km/h)"; primoUsato = true; }
+      if (primo && p.primo !== false && !primoUsato && !P.some(q => q.t === "risc") && p.km >= 2) { t += " (primo km a " + R.num(primo, 1) + " km/h)"; primoUsato = true; }
       out.push(t);
     }
     else if (p.t === "allunghi") out.push(p.n + " allunghi (20\" veloci + 40\" lenti ≈ " + R.km(0.2 * p.n) + " km)");
     else if (p.t === "rip") {
       const rec = p.rec ? (p.rec.m != null ? "rec. " + p.rec.m + " m trotto" : "rec. " + R.recTxt(p.rec.sec) + " trotto ≈ " + R.recM(p.rec) + " m") : "";
       let corpo;
-      if (p.fasi && p.fasi.length) corpo = p.n + "x (" + p.fasi.map(f => (f.m >= 1000 ? R.km(f.m / 1000) + " km" : f.m + " m") + " " + R.NOMI[R.ritmoRip(f.ritmo, f.m)]).join(" + ") + ")";
-      else { const z = R.ritmoRip(p.ritmo, p.m); corpo = p.n + "x " + (p.m >= 3000 && p.m % 1000 === 0 ? (p.m / 1000) + " km" : p.m + " m") + " " + R.NOMI[z]; }
+      if (p.fasi && p.fasi.length) corpo = p.n + "x (" + p.fasi.map(f => (f.m >= 1000 ? R.km(f.m / 1000) + " km" : f.m + " m") + " " + R.nomeR(f, R.ritmoRip(f.ritmo, f.m))).join(" + ") + (p.senzaPausa ? " senza pausa" : "") + ")";
+      else { const z = R.ritmoRip(p.ritmo, p.m); corpo = p.n + "x " + R.lun(p.m) + " " + R.nomeR(p, z); }
       out.push(corpo + (rec ? " (" + rec + ")" : ""));
     }
-    else if (p.t === "blocco") out.push(R.km(p.km) + " km " + R.NOMI[R.ritmoBlocco(p.ritmo)]);
+    else if (p.t === "blocco") out.push(R.km(p.km) + " km " + R.nomeR(p, R.ritmoBlocco(p.ritmo)));
     else if (p.t === "def") out.push(R.km(p.km) + " km def.");
     else if (p.t === "gara") out.push(R.km(p.km) + (p.test ? " km test a tutta" : " km gara"));
   }
@@ -187,7 +189,7 @@ R.tapis = function (s, ctx) {
       if (a) righe.push(a + "x allunghi: 0:20 a " + kmh(tmax) + " + 0:40 a " + kmh(z2));
     } else if (p.t === "lento") {
       const z = rt.zone[zonaLento(p)].kmh, nome = zonaLento(p).toUpperCase();
-      if (primo && !primoUsato && !s.parti.some(q => q.t === "risc") && p.km >= 2) {
+      if (primo && p.primo !== false && !primoUsato && !s.parti.some(q => q.t === "risc") && p.km >= 2) {
         primoUsato = true; const a = t(1000, primo), b = t((p.km - 1) * 1000, z); tot += a + b;
         righe.push("1 km a " + R.num1(primo) + " km/h (" + R.dur(a) + "), poi " + R.km(p.km - 1) + " km " + nome + ": " + R.dur(b) + " a " + kmh(z));
       } else { const b = t(p.km * 1000, z); tot += b; righe.push(R.km(p.km) + " km " + nome + ": " + R.dur(b) + " a " + kmh(z)); }
@@ -196,15 +198,15 @@ R.tapis = function (s, ctx) {
       const n = Number(p.n) || 0, recS = p.rec ? (p.rec.sec != null ? Number(p.rec.sec) : t(Number(p.rec.m) || 0, tro)) : 0;
       let corpo, durRep = 0;
       if (p.fasi && p.fasi.length) {
-        corpo = p.fasi.map(f => { const z = rt.zone[R.ritmoRip(f.ritmo, f.m)]; const d = t(f.m, z.kmh); durRep += d; return (f.m >= 1000 ? R.km(f.m / 1000) + " km" : f.m + " m") + " " + R.NOMI[R.ritmoRip(f.ritmo, f.m)] + ": " + R.dur(d) + " a " + kmh(z.kmh); }).join(", poi ");
+        corpo = p.fasi.map(f => { const z = rt.zone[R.ritmoRip(f.ritmo, f.m)]; const d = t(f.m, z.kmh); durRep += d; return (f.m >= 1000 ? R.km(f.m / 1000) + " km" : f.m + " m") + " " + R.nomeR(f, R.ritmoRip(f.ritmo, f.m)) + ": " + R.dur(d) + " a " + kmh(z.kmh); }).join(", poi ");
         corpo = n + "x [" + corpo + "]";
       } else {
         const k = R.ritmoRip(p.ritmo, p.m), z = rt.zone[k]; durRep = t(p.m, z.kmh);
-        corpo = n + "x " + (p.m >= 3000 && p.m % 1000 === 0 ? (p.m / 1000) + " km" : p.m + " m") + " " + R.NOMI[k] + ": " + R.dur(durRep) + " a " + kmh(z.kmh);
+        corpo = n + "x " + R.lun(p.m) + " " + R.nomeR(p, k) + ": " + R.dur(durRep) + " a " + kmh(z.kmh);
       }
       tot += n * durRep + Math.max(0, n - 1) * recS;
       righe.push(corpo + (p.rec ? " + rec. " + R.dur(recS) + " a " + R.num1(tro) + " km/h" : ""));
-    } else if (p.t === "blocco") { const k = R.ritmoBlocco(p.ritmo), z = rt.zone[k], d = t(p.km * 1000, z.kmh); tot += d; righe.push(R.km(p.km) + " km " + R.NOMI[k] + ": " + R.dur(d) + " a " + kmh(z.kmh)); }
+    } else if (p.t === "blocco") { const k = R.ritmoBlocco(p.ritmo), z = rt.zone[k], d = t(p.km * 1000, z.kmh); tot += d; righe.push(R.km(p.km) + " km " + R.nomeR(p, k) + ": " + R.dur(d) + " a " + kmh(z.kmh)); }
     else if (p.t === "def") { const d = t(p.km * 1000, z2); tot += d; righe.push("Def. " + R.km(p.km) + " km: " + R.dur(d) + " a " + kmh(z2)); }
   }
   return (pend != null ? "Pendenza " + R.num(pend, 1) + "% · " : "") + "Totale " + R.durH(tot) + "\n" + righe.map((r, i) => (i + 1) + ") " + r).join("\n");
@@ -229,6 +231,50 @@ R.controlla = function (giorni, reg, gare) {
   }
   if (q > 2) av.push(q + " sedute di qualità (regola: 2)");
   return av;
+};
+
+
+// ---------- lettura dei testi del foglio (per rendere "vive" le sedute importate) ----------
+// Restituisce { parti, forza, forzaLeggera } oppure null se il testo non segue lo schema solito.
+R.leggiDescr = function (txt) {
+  let t = String(txt || "").trim(); if (!t) return null;
+  t = t.replace(/^\d+(?:,\d+)?\s*km:\s*/, "");
+  const pezzi = []; let lv = 0, cur = "";
+  for (let i = 0; i < t.length; i++) { const ch = t[i]; if (ch === "(") lv++; if (ch === ")") lv--; if (lv === 0 && t.slice(i, i + 3) === " + ") { pezzi.push(cur); cur = ""; i += 2; continue; } cur += ch; }
+  pezzi.push(cur);
+  const num = x => Number(String(x).replace(",", "."));
+  const ritmo = w => { w = w.trim().toLowerCase();
+    if (/^veloci|^vo2/.test(w)) return "veloce"; if (/^soglia corta/.test(w)) return "sogliaCorta"; if (/^soglia/.test(w)) return "sogliaLunga";
+    if (/ritmo mezza/.test(w)) return "mezza"; if (/ritmo 10 km|ritmo 10k/.test(w)) return "10k"; if (/ritmo medio|ritmo maratona/.test(w)) return "maratona";
+    const m = w.match(/ritmo (\d{3,4})\b/); if (m) { const k = Number(m[1]); return k <= 400 ? "r400" : k <= 800 ? "r800" : k <= 1200 ? "r1000" : "r1600"; }
+    return null; };
+  const rec = w => { if (!w) return null; let m;
+    if ((m = w.match(/rec\.\s*(\d+)\s*m\b/))) return { m: Number(m[1]) };
+    if ((m = w.match(/rec\.\s*(\d+)'(\d+)/))) return { sec: Number(m[1]) * 60 + Number(m[2]) };
+    if ((m = w.match(/rec\.\s*(\d+)\s*(''|")/))) return { sec: Number(m[1]) };
+    if ((m = w.match(/rec\.\s*(\d+)'/))) return { sec: Number(m[1]) * 60 };
+    return null; };
+  const len = (n, u) => u === "km" ? Math.round(num(n) * 1000) : Math.round(num(n));
+  const out = { parti: [], forza: null, forzaLeggera: false };
+  for (let p of pezzi) {
+    p = p.trim(); let m;
+    if ((m = p.match(/^Forza ([ABC])\b(.*)$/i))) { out.forza = m[1].toUpperCase(); if (/leggera/i.test(m[2])) out.forzaLeggera = true; continue; }
+    if ((m = p.match(/^(\d+(?:,\d+)?) km risc\. \(1 km lento \+ (\d+) allunghi\)$/))) { out.parti.push({ t: "risc", allunghi: Number(m[2]) }); continue; }
+    if ((m = p.match(/^(\d+(?:,\d+)?) km (Z[12])(?: \(primo km a [\d,]+ km\/h\))?$/))) { const o = { t: "lento", km: num(m[1]), zona: m[2].toLowerCase() }; if (!/primo km/.test(p)) o.primo = false; out.parti.push(o); continue; }
+    if ((m = p.match(/^(\d+) allunghi(?: \(.*\))?$/))) { out.parti.push({ t: "allunghi", n: Number(m[1]) }); continue; }
+    if ((m = p.match(/^(\d+(?:,\d+)?) km def\.$/))) { out.parti.push({ t: "def", km: num(m[1]) }); continue; }
+    if ((m = p.match(/^(\d+(?:,\d+)?) km gara$/))) { out.parti.push({ t: "gara", km: num(m[1]) }); continue; }
+    if ((m = p.match(/^(\d+)x \((.+?)( senza pausa)?\)(?: \((rec\..*)\))?$/))) {
+      const fasi = m[2].split(" + ").map(f => { const q = f.trim().match(/^(\d+(?:,\d+)?) (m|km) (.+)$/); return q && ritmo(q[3]) ? { m: len(q[1], q[2]), ritmo: ritmo(q[3]), nome: q[3].trim() } : null; });
+      if (fasi.some(f => !f)) return null;
+      const o = { t: "rip", n: Number(m[1]), fasi }; if (m[3]) o.senzaPausa = true; const r = rec(m[4]); if (r) o.rec = r; else if (m[4]) return null; out.parti.push(o); continue; }
+    if ((m = p.match(/^(\d+)x (\d+(?:,\d+)?) (m|km) (.+?)(?: \((rec\..*)\))?$/))) {
+      const rt = ritmo(m[4]); if (!rt) return null;
+      const o = { t: "rip", n: Number(m[1]), m: len(m[2], m[3]), ritmo: rt, nome: m[4].trim() }; const r = rec(m[5]); if (r) o.rec = r; else if (m[5]) return null; out.parti.push(o); continue; }
+    if ((m = p.match(/^(\d+(?:,\d+)?) km (soglia corta|soglia|ritmo mezza|ritmo 10 km|ritmo medio|ritmo maratona)$/))) { out.parti.push({ t: "blocco", km: num(m[1]), ritmo: ritmo(m[2]) === "sogliaLunga" ? "soglia" : ritmo(m[2]), nome: m[2] }); continue; }
+    return null;
+  }
+  return out;
 };
 
 if (typeof module !== "undefined") module.exports = R; else root.CALC = R;

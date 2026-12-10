@@ -467,6 +467,23 @@ function csv() {
 // ---------------- importazione dal foglio Google (file Excel) ----------------
 const SHEET_XLSX = "https://docs.google.com/spreadsheets/d/1EFLoL1vPnirwlkkWV0gI59Ujxi1kY4Mc6do2yAkJLAE/export?format=xlsx";
 const hasRun = s => !!((s.parti && s.parti.length) || (s.imp && (Number(s.imp.km) > 0 || (s.imp.target && s.imp.target !== "-"))));
+// Sedute importate: se il testo segue lo schema solito diventano sedute "vive",
+// così seguono ritmi, tapis e impostazioni (es. primo km dei lenti). Solo se i km tornano uguali al foglio.
+function vivifica(x, d) {
+  if (!x || !x.imp) return x;
+  const r = C.leggiDescr(x.imp.dett); if (!r) return x;
+  const n = { tipo: x.tipo, parti: r.parti };
+  if (r.forza) { n.forza = r.forza; if (r.forzaLeggera) n.forzaLeggera = true; if (r.forza === "C") n.forzaFacolt = true; }
+  if (Math.abs(C.kmSeduta(Object.assign({ data: d }, n)) - (Number(x.imp.km) || 0)) > 0.05) return x;
+  if (!n.parti.length && !n.forza) return x;
+  ["nota", "fatto", "mie", "extra", "quando"].forEach(k => { if (x[k] != null && x[k] !== "") n[k] = x[k]; });
+  return n;
+}
+function migraImportate() {
+  if (!S.piano || !S.piano.giorni) return false;
+  let c = false; for (const d in S.piano.giorni) { const x = S.piano.giorni[d]; if (x && x.imp) { const n = vivifica(x, d); if (n !== x) { S.piano.giorni[d] = n; c = true; } } }
+  return c;
+}
 function caricaXLSX() {
   if (window.XLSX) return Promise.resolve(window.XLSX);
   return new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "xlsx.min.js?v=1"; sc.onload = () => ok(window.XLSX); sc.onerror = () => ko(new Error("Non riesco a caricare il lettore Excel")); document.head.appendChild(sc); });
@@ -501,6 +518,7 @@ function leggiPiano(wb, X) {
   }
   const date = Object.keys(giorni).sort();
   if (!date.length) throw new Error("Nel file non trovo righe con una data");
+  for (const d of date) giorni[d] = vivifica(giorni[d], d);
   return { giorni, macro: Object.values(macro).sort((a, b) => a.inizio < b.inizio ? -1 : 1), gare, inizio: date[0], fine: date[date.length - 1] };
 }
 function importaForm() {
@@ -898,7 +916,7 @@ async function onUser(u) {
   $("#main").innerHTML = `<p class="sub center">Carico i tuoi dati...</p>`;
   try {
     const cloud = await window.FBC.load(); modo = window.FBC.mode();
-    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} if (migraImportate()) save(); }
     else if (S.at && modo !== "local") cloudSave();
     cloudOk = true;
   } catch (e) { cloudOk = false; toast("Cloud non raggiungibile: uso i dati di questo dispositivo"); }
@@ -908,6 +926,7 @@ async function onUser(u) {
 
 function start() {
   loadLocal();
+  if (migraImportate()) save();
   gkey = localStorage.getItem(LSK) || null;
   if (localStorage.getItem(LSM) === "locale") render(); else $("#main").innerHTML = `<p class="sub center">Apro l'app...</p>`;
   const go = () => window.FBC.onUser(onUser);
