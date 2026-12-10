@@ -14,7 +14,7 @@ const DEF = () => ({
   atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "",
     rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
-  regole: { giornoQ1: 1, giornoQ2: 3, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
+  regole: { corsa: [false, true, true, true, true, true, false], giornoQ1: 1, giornoQ2: 3, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
     forzaA: "Forza A: Forza Strutturale (Gambe e Parte Alta)", giornoA: 0,
     forzaB: "Forza B: Power Core & Glutei", giornoB: "mercoledì o giovedì",
     forzaC: "Forza C: core, parte alta e mobilità", giornoC: 4,
@@ -106,6 +106,7 @@ function field(obj, key, label, opt = {}) {
   return `<label class="${opt.check ? "chk" : "fl"}${opt.wide ? " wide" : ""}"><span>${label}</span>${inp}${opt.hint ? `<small>${opt.hint}</small>` : ""}</label>`;
 }
 const GSEL = C.GIORNI.map((g, i) => [i, g]);
+const giorniCorsa = () => { const a = Array.isArray(S.regole.corsa) && S.regole.corsa.length === 7 ? S.regole.corsa : [false, true, true, true, true, true, false]; return [0, 1, 2, 3, 4, 5, 6].filter(i => a[i]); };
 
 // ---------------- pagina Dati ----------------
 function pDati(m) {
@@ -138,7 +139,11 @@ function pDati(m) {
     ${field(a, "kmPicco", "Picco occasionale (km)", { im: "decimal" })}
     ${field(a, "note", "Note sull'atleta per l'IA", { area: true, wide: true, ph: "Infortuni passati, sensazioni, impegni fissi..." })}
   </div></section>
-  <section class="card"><h2>Settimana tipo e regole</h2><div class="grid">
+  <section class="card"><h2>Settimana tipo e regole</h2>
+    <div class="fl wide"><span>Giorni di corsa (<b id="ncorsa">${giorniCorsa().length}</b> a settimana)</span>
+      <div class="dsel">${C.GG.map((g, i) => `<label><input type="checkbox" data-gc="${i}" ${giorniCorsa().includes(i) ? "checked" : ""}><span>${g}</span></label>`).join("")}</div>
+      <small>Negli altri giorni niente corsa: solo forza o riposo. Le gare in calendario valgono sempre.</small></div>
+    <div class="grid">
     ${field(r, "giornoQ1", "Qualità 1 (ripetute)", { select: GSEL.slice(0, 6), num: 1 })}${field(r, "giornoQ2", "Qualità 2 (tempo / ripetute lunghe)", { select: GSEL.slice(0, 6), num: 1 })}
     ${field(r, "giornoLungo", "Giorno del lungo", { select: GSEL, num: 1 })}
     ${field(r, "domenicaLibera", "Domenica libera per le gare (jolly)", { check: 1 })}
@@ -162,6 +167,7 @@ function pDati(m) {
     <div class="row"><button class="btn" id="setkey">${gkey ? "Cambia chiave" : "Inserisci chiave"}</button></div>
   </section>`;
   rifInfo(); fcInfo();
+  $$("[data-gc]").forEach(el => el.onchange = () => { const a = [0, 1, 2, 3, 4, 5, 6].map(i => !!(document.querySelector('[data-gc="' + i + '"]') || {}).checked); if (!a.some(Boolean)) { el.checked = true; return toast("Serve almeno un giorno di corsa"); } S.regole.corsa = a; save(); $("#ncorsa").textContent = giorniCorsa().length; });
   if ($("#logout")) $("#logout").onclick = async () => { await window.FBC.logout(); localStorage.removeItem(LSM); location.reload(); };
   if ($("#login")) $("#login").onclick = () => loginScreen(true);
   $("#setkey").onclick = askKey;
@@ -563,7 +569,9 @@ NON scrivere km totali, ritmi, tempi o descrizioni: l'app li calcola dalle parti
 function regoleTxt() {
   const r = S.regole, a = S.atleta, G = C.GIORNI;
   return `REGOLE DEL COACH (da rispettare sempre):
-- Settimana tipo: ${G[r.giornoA]} ${r.forzaA} (niente corsa, oppure al massimo una corsa facile nelle settimane di picco); ${G[r.giornoQ1]} qualità 1 (ripetute); ${G[r.giornoQ2]} qualità 2 (tempo run, ripetute lunghe a soglia, ripetute miste, ritmo gara); ${r.forzaB} il ${r.giornoB}; ${r.forzaC} il ${G[r.giornoC]}, facoltativa ("forzaFacolt":true), saltata nelle settimane di gara e senza gambe pesanti prima del lungo; lungo il ${G[r.giornoLungo]}${r.domenicaLibera ? "; la domenica è sempre libera (jolly per le gare): nessun allenamento, solo le gare in calendario" : ""}. Gli altri giorni corsa lenta in Z2.
+- Settimana tipo: ${G[r.giornoA]} ${r.forzaA} (niente corsa, oppure al massimo una corsa facile nelle settimane di picco); ${G[r.giornoQ1]} qualità 1 (ripetute); ${G[r.giornoQ2]} qualità 2 (tempo run, ripetute lunghe a soglia, ripetute miste, ritmo gara); ${r.forzaB} il ${r.giornoB}; ${r.forzaC} il ${G[r.giornoC]}, facoltativa ("forzaFacolt":true), saltata nelle settimane di gara e senza gambe pesanti prima del lungo; lungo il ${G[r.giornoLungo]}${r.domenicaLibera ? "; la domenica è sempre libera (jolly per le gare): nessun allenamento, solo le gare in calendario" : ""}. 
+- GIORNI DI CORSA: si corre SOLO ${giorniCorsa().length} giorni a settimana, cioè ${giorniCorsa().map(i => G[i]).join(", ")}. Negli altri giorni nessuna corsa ("parti":[]): solo forza o riposo (le gare in calendario valgono comunque). Se un giorno previsto per qualità o lungo non è fra quelli di corsa, sposta la seduta su un giorno di corsa vicino; con pochi giorni di corsa tieni comunque le 2 qualità e il lungo e distribuisci il volume settimanale su quei giorni.
+- Nei giorni di corsa che non sono qualità né lungo: corsa lenta in Z2.
 - Esattamente 2 sedute di qualità a settimana (1 nelle settimane di scarico o di gara).
 - Qualità = {"t":"risc"} + blocco di lavoro + defaticamento massimo ${r.defMax} km. MAI km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute.
 - In settimana (lun-ven) nessuna seduta oltre ${r.maxFeriale} km, e oltre 12 km solo quando servono per le qualità.
@@ -622,6 +630,8 @@ function pulisci(x, d) {
   // gara in calendario: deve esserci
   if (g && !P.some(p => p.t === "gara")) { out.parti = [{ t: "risc", allunghi: 5 }, { t: "gara", km: Number(g.km), obiettivo: g.obiettivo || "" }, { t: "def", km: 2 }]; out.tipo = "GARA: " + g.nome; }
   else if (!g && P.some(p => p.t === "gara") && !(S.obiettivo.tipo === "migliora" && d === fineObiettivo(S.obiettivo))) out.parti = P.filter(p => p.t !== "gara");
+  // giorni senza corsa
+  if (!g && !giorniCorsa().includes(dow) && out.parti.length) { out.parti = []; if (!out.forza) out.tipo = "Riposo"; else out.tipo = ""; }
   // domenica libera
   const test = S.obiettivo.tipo === "migliora" && d === fineObiettivo(S.obiettivo) && out.parti.some(p => p.t === "gara");
   if (test) { out.tipo = "TEST a tutta"; out.parti.forEach(p => { if (p.t === "gara") p.test = true; }); }
