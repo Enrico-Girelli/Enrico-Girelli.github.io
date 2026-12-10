@@ -1,6 +1,6 @@
 // Tiene in memoria l'app Corsa per aprirla anche senza rete; i dati li gestisce Firebase.
-const C="corsa-1";
-const FILES=["./","index.html","calc.js?v=1","app.js?v=1","fb.js?v=1","manifest.webmanifest","icon-192.png"];
+const C="corsa-2";
+const FILES=["./","index.html","calc.js?v=2","app.js?v=2","fb.js?v=2","manifest.webmanifest","icon-192.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("corsa-")&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin||!u.pathname.startsWith("/corsa/"))return;

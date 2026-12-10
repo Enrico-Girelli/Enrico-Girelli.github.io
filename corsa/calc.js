@@ -132,7 +132,7 @@ R.descr = function (s, ctx) {
     }
     else if (p.t === "blocco") out.push(R.km(p.km) + " km " + R.NOMI[R.ritmoBlocco(p.ritmo)]);
     else if (p.t === "def") out.push(R.km(p.km) + " km def.");
-    else if (p.t === "gara") out.push(R.km(p.km) + " km gara");
+    else if (p.t === "gara") out.push(R.km(p.km) + (p.test ? " km test a tutta" : " km gara"));
   }
   let txt = out.join(" + ");
   const km = R.kmSeduta(s);
@@ -160,7 +160,7 @@ R.target = function (s, ctx) {
     if (p.t === "rip") { if (p.fasi && p.fasi.length) p.fasi.forEach(f => keys.push(R.ritmoRip(f.ritmo, f.m))); else keys.push(R.ritmoRip(p.ritmo, p.m)); }
     else if (p.t === "blocco") keys.push(R.ritmoBlocco(p.ritmo));
   }
-  if (R.isGara(s)) { const g = s.parti.find(p => p.t === "gara"); return "Gara " + R.km(g.km) + " km" + (g.obiettivo ? ": obiettivo " + g.obiettivo : ""); }
+  if (R.isGara(s)) { const g = s.parti.find(p => p.t === "gara"); return (g.test ? "Test a tutta " : "Gara ") + R.km(g.km) + " km" + (g.obiettivo ? ": obiettivo " + g.obiettivo : ""); }
   const fcTxt = k => { const z = fc && R.FC_PER[k] && fc[R.FC_PER[k]]; return z ? " / FC " + z[0] + "-" + (z[1] || "") : ""; };
   if (!keys.length) { const k = s.parti.some(p => p.t === "lento" && zonaLento(p) === "z1") && !s.parti.some(p => p.t === "lento" && zonaLento(p) === "z2") ? "z1" : "z2"; return rt.zone[k].txt + " / FC " + k.toUpperCase() + (fc ? " (" + fc[k][0] + "-" + fc[k][1] + ")" : ""); }
   const uniq = [...new Set(keys)];

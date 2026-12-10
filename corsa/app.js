@@ -20,7 +20,7 @@ const DEF = () => ({
     forzaC: "Forza C: core, parte alta e mobilità", giornoC: 4,
     tapisMax: "16", trotto: "10,5", pendenza: "1", primoKm: "10,5",
     noteIA: "Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe. Niente ripetute in salita salvo stretta necessità. Mai km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute. Lunghi variati (progressivi o con blocchi a soglia/ritmo mezza) alternati a lunghi facili. Ogni 4a settimana di scarico. In settimana le uscite lente stanno fra 8 e 12 km; 13-15 km solo quando servono per le qualità." },
-  obiettivo: { nome: "", data: "", km: "21.0975", tempo: "", inizio: "", note: "" },
+  obiettivo: { tipo: "gara", nome: "", data: "", km: "21.0975", tempo: "", inizio: "", note: "", settimane: "12", m5: false, m10: true, mHM: true, mM: false, t5: "", t10: "", tHM: "", tM: "" },
   gare: [],
   piano: null
 });
@@ -234,22 +234,36 @@ function settimane() { // lunedì di ogni settimana del piano
   const out = []; for (let d = C.monday(P.inizio); d <= P.fine; d = C.add(d, 7)) out.push(d); return out;
 }
 const sed = d => { const s = S.piano && S.piano.giorni[d]; return s ? Object.assign({ data: d }, s) : { data: d, parti: [] }; };
+const DIST = [["m5", "t5", "5 km", 5], ["m10", "t10", "10 km", 10], ["mHM", "tHM", "mezza maratona", 21.0975], ["mM", "tM", "maratona", 42.195]];
+const inizioDefault = () => C.monday(C.add(oggi(), 7 - (C.dow(oggi()) === 0 ? 7 : 0)));
+function fineObiettivo(o) { // ultimo giorno del piano
+  if (o.tipo === "migliora") { const n = Math.round(C.parseNum(o.settimane) || 0); return n > 0 ? C.add(C.monday(o.inizio || inizioDefault()), n * 7 - 1) : ""; }
+  return o.data || "";
+}
+const distScelte = o => DIST.filter(([k]) => o[k]);
+const titoloOb = o => o.tipo === "migliora" ? "Migliorare " + (distScelte(o).map(x => x[2]).join(", ") || "?") + (C.parseNum(o.settimane) ? " in " + C.parseNum(o.settimane) + " settimane" : "") : (o.nome || "") + (o.data ? " · " + C.dmy(o.data) : "");
 const macroDi = lun => S.piano && (S.piano.macro || []).find(w => w.inizio === lun);
 const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) t += C.kmSeduta(sed(C.add(lun, i))); return C.rhu(t, 1); };
 
 function pPiano(m) {
   const o = S.obiettivo, P = S.piano;
-  const inizioDef = C.monday(C.add(oggi(), 7 - (C.dow(oggi()) === 0 ? 7 : 0)));
-  const nSett = o.data ? Math.ceil((C.days(C.monday(o.inizio || inizioDef), o.data) + 1) / 7) : null;
+  const inizioDef = inizioDefault(), fineOb = fineObiettivo(o), mig = o.tipo === "migliora";
+  const nSett = fineOb ? Math.ceil((C.days(C.monday(o.inizio || inizioDef), fineOb) + 1) / 7) : null;
   m.innerHTML = `
-  <details class="card fold" ${P ? "" : "open"}><summary><h2>Obiettivo${o.nome ? ": " + esc(o.nome) : ""}${o.data ? " · " + C.dmy(o.data) : ""}</h2></summary><div class="grid">
+  <details class="card fold" ${P ? "" : "open"}><summary><h2>Obiettivo${titoloOb(o).trim() ? ": " + esc(titoloOb(o)) : ""}</h2></summary><div class="grid">
+    ${field(o, "tipo", "Tipo di obiettivo", { select: [["gara", "Una gara precisa"], ["migliora", "Migliorare su una o più distanze"]], onchange: () => pPiano(m), wide: true })}
+    ${mig ? `
+    ${field(o, "settimane", "Numero di settimane", { im: "numeric", onchange: () => pPiano(m) })}
+    <div class="fl wide"><span>Distanze da migliorare (tempo obiettivo facoltativo)</span><div class="grid">
+      ${DIST.map(([k, t, n]) => field(o, k, n, { check: 1, onchange: () => pPiano(m) }) + (o[k] ? field(o, t, "Obiettivo " + n, { ph: k === "m5" ? "19:30" : k === "m10" ? "40:30" : k === "mHM" ? "1:30:00" : "3:15:00" }) : "")).join("")}
+    </div></div>` : `
     ${field(o, "nome", "Gara obiettivo", { ph: "Es. Mezza di Verona" })}
     ${field(o, "km", "Distanza", { select: [["5", "5 km"], ["10", "10 km"], ["21.0975", "Mezza maratona"], ["42.195", "Maratona"], ["altro", "Altro (scrivi nelle note)"]] })}
     ${field(o, "data", "Data della gara", { type: "date", onchange: () => pPiano(m) })}
-    ${field(o, "tempo", "Tempo obiettivo", { ph: "1:30:00" })}
+    ${field(o, "tempo", "Tempo obiettivo", { ph: "1:30:00" })}`}
     ${field(o, "inizio", "Inizio preparazione", { type: "date", hint: "Vuoto = lunedì prossimo (" + C.dmy(inizioDef) + ")", onchange: () => pPiano(m) })}
     ${field(o, "note", "Note per l'IA", { area: true, wide: true, ph: "Es. punto a correre la seconda metà più forte; settimana del 10/1 sono in viaggio..." })}
-  </div>${nSett ? `<p class="sub">${nSett} settimane di preparazione.</p>` : ""}</details>
+  </div>${nSett ? `<p class="sub">${nSett} settimane di preparazione${mig ? ", fino a domenica " + C.dmy(fineOb) + ". L'ultima domenica è pensata per un test a tutta (o una gara, se la aggiungi)" : ""}.</p>` : ""}</details>
 
   <details class="card fold" ${P ? "" : "open"}><summary><h2>Gare in programma (${S.gare.length})</h2></summary>
     <p class="sub">Le gare in mezzo alla preparazione. Importanza A = gara importante (scarico prima), B = allenante ma da correre bene, C = solo allenamento.</p>
@@ -454,6 +468,11 @@ ${a.note ? "Note: " + a.note : ""}`;
 function obiettivoTxt() {
   const o = S.obiettivo;
   const gare = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1).map(g => `- ${C.dmy(g.data)} (${C.GIORNI[C.dow(g.data)]}): ${g.nome}, ${g.km == 21.0975 ? "mezza maratona" : g.km == 42.195 ? "maratona" : C.km(Number(g.km)) + " km"}, importanza ${g.imp}${g.obiettivo ? ", obiettivo " + g.obiettivo : ""}`).join("\n");
+  if (o.tipo === "migliora") {
+    const ds = distScelte(o), fine = fineObiettivo(o);
+    return `OBIETTIVO: nessuna gara precisa. Migliorare i tempi su ${ds.map(([k, t, n]) => n + (o[t] ? " (obiettivo " + o[t] + ")" : "")).join(", ") || "10 km e mezza maratona"} in ${C.parseNum(o.settimane)} settimane, entro domenica ${fine ? C.dmy(fine) : "?"}. Costruisci il piano per sviluppare insieme le capacità che servono a tutte queste distanze, con il focus che si sposta verso la distanza principale (la prima della lista se non indicato nelle note) nelle ultime settimane. Se nell'ultima domenica non c'è una gara, prevedi un test a tutta sulla distanza principale ({"t":"risc"}, {"t":"gara","km":...}, {"t":"def","km":2}) con la settimana prima alleggerita.${o.note ? "\nNote: " + o.note : ""}
+GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
+  }
   return `OBIETTIVO: ${o.nome || "gara obiettivo"} il ${o.data ? C.dmy(o.data) + " (" + C.GIORNI[C.dow(o.data)] + ")" : "?"}, ${o.km == 21.0975 ? "mezza maratona" : o.km == 42.195 ? "maratona" : o.km === "altro" ? "distanza nelle note" : o.km + " km"}${o.tempo ? ", tempo obiettivo " + o.tempo : ""}.${o.note ? "\nNote: " + o.note : ""}
 GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
 }
@@ -484,9 +503,11 @@ function pulisci(x, d) {
   const P = out.parti, dow = C.dow(d), g = S.gare.find(z => z.data === d);
   // gara in calendario: deve esserci
   if (g && !P.some(p => p.t === "gara")) { out.parti = [{ t: "risc", allunghi: 5 }, { t: "gara", km: Number(g.km), obiettivo: g.obiettivo || "" }, { t: "def", km: 2 }]; out.tipo = "GARA: " + g.nome; }
-  else if (!g && P.some(p => p.t === "gara")) out.parti = P.filter(p => p.t !== "gara");
+  else if (!g && P.some(p => p.t === "gara") && !(S.obiettivo.tipo === "migliora" && d === fineObiettivo(S.obiettivo))) out.parti = P.filter(p => p.t !== "gara");
   // domenica libera
-  if (r.domenicaLibera && dow === 6 && !g) { out.parti = []; out.forza = undefined; out.tipo = "Jolly"; }
+  const test = S.obiettivo.tipo === "migliora" && d === fineObiettivo(S.obiettivo) && out.parti.some(p => p.t === "gara");
+  if (test) { out.tipo = "TEST a tutta"; out.parti.forEach(p => { if (p.t === "gara") p.test = true; }); }
+  if (r.domenicaLibera && dow === 6 && !g && !test) { out.parti = []; out.forza = undefined; out.tipo = "Jolly"; }
   // qualità: riscaldamento all'inizio e defaticamento alla fine, niente lento dopo le ripetute
   const Q = out.parti;
   const lavoro = Q.some(p => p.t === "rip") || (Q.some(p => p.t === "blocco") && !Q.some(p => p.t === "lento"));
@@ -501,7 +522,8 @@ function pulisci(x, d) {
 
 async function genera() {
   const o = S.obiettivo;
-  if (!o.data) return toast("Inserisci la data della gara obiettivo");
+  if (o.tipo === "migliora" && !distScelte(o).length) return toast("Scegli almeno una distanza da migliorare");
+  if (!fineObiettivo(o)) return toast(o.tipo === "migliora" ? "Inserisci il numero di settimane" : "Inserisci la data della gara obiettivo");
   if (!C.ritmi(S.atleta, S.regole)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
   if (!gkey) return askKey();
   const inizioDef = C.monday(C.add(oggi(), 7 - (C.dow(oggi()) === 0 ? 7 : 0)));
@@ -515,7 +537,7 @@ async function genera() {
     if (!scelta) return;
     if (scelta !== "tutto") { keepUntil = C.add(scelta, -1); inizio = scelta; }
   }
-  const fine = o.data;
+  const fine = fineObiettivo(o);
   if (fine < inizio) return toast("La gara obiettivo è prima dell'inizio");
   const lunedi = []; for (let d = inizio; d <= fine; d = C.add(d, 7)) lunedi.push(d);
   const step = t => { busy = t; const p = $("#prog"); if (p) { p.hidden = false; p.textContent = t; } const b = $("#gen"); if (b) b.disabled = true; };
@@ -526,9 +548,9 @@ async function genera() {
 ${atletaTxt()}
 ${obiettivoTxt()}
 ${regoleTxt()}
-Oggi è ${C.dmy(oggi())}. Il piano va dal ${C.dmy(inizio)} (lunedì) al giorno della gara obiettivo ${C.dmy(fine)}: ${lunedi.length} settimane, che iniziano nei lunedì ${lunedi.join(", ")}.
+Oggi è ${C.dmy(oggi())}. Il piano va dal ${C.dmy(inizio)} (lunedì) ${o.tipo === "migliora" ? "a domenica" : "al giorno della gara obiettivo"} ${C.dmy(fine)}: ${lunedi.length} settimane, che iniziano nei lunedì ${lunedi.join(", ")}.
 ${prec ? "ULTIME DUE SETTIMANE GIÀ FATTE/IN CORSO:\n" + prec : ""}
-Valuta se l'obiettivo è realistico rispetto al riferimento attuale e imposta la progressione (base, sviluppo, specifico, scarico, rifinitura) tenendo conto delle gare in calendario.
+Valuta se l'obiettivo (o i tempi obiettivo) è realistico rispetto al riferimento attuale e imposta la progressione (base, sviluppo, specifico, scarico, rifinitura) tenendo conto delle gare in calendario.
 Rispondi SOLO con JSON: {"strategia":"2-3 frasi su strategia e realismo dell'obiettivo","settimane":[{"inizio":"AAAA-MM-GG (il lunedì)","fase":"nome breve della fase","km":numero km previsti,"scarico":true/false,"tema":"qualità 1, qualità 2 e lungo previsti, in una frase"}]} con una voce per ognuno dei ${lunedi.length} lunedì.`);
     const M = (macro.settimane || []).filter(w => lunedi.includes(w.inizio));
     const giorni = {};
