@@ -209,7 +209,7 @@ button{cursor:pointer;border:0;background:none}
 <section class="view" id="v-piatti" hidden>
  <div class="filt" id="pview" style="margin-bottom:12px"><button type="button" data-v="p" aria-pressed="true">Piatti</button><button type="button" data-v="a" aria-pressed="false">Alimenti</button><button type="button" data-v="c" aria-pressed="false">Dalla comunità</button></div>
  <div id="comview" hidden><p class="sub" style="margin:0 0 8px">Piatti e ricette aggiunti dagli altri utenti dell'app. Scegli quali diete vedere:</p><div class="filt" id="comd" style="margin-bottom:8px"></div><div class="filt" id="comk" style="margin-bottom:8px"></div><input class="srch" id="comq" placeholder="Cerca piatto o ingrediente" autocomplete="off"><p class="sub" id="cominfo" style="margin:0 0 10px"></p><div id="comlist"></div></div>
- <div id="alview" hidden><input class="srch" id="aaq" placeholder="Cerca alimento" autocomplete="off"><div class="filt" id="aaf" style="margin-bottom:10px"></div><p class="sub" id="aainfo" style="margin:0 0 10px"></p><div id="aalist"></div></div>
+ <div id="alview" hidden><div class="bar" style="margin:0 0 10px"><button type="button" class="btn pri" id="aanew">+ Aggiungi alimento</button></div><div class="card" id="aafood" hidden style="margin-bottom:12px"></div><input class="srch" id="aaq" placeholder="Cerca alimento" autocomplete="off"><div class="filt" id="aaf" style="margin-bottom:10px"></div><p class="sub" id="aainfo" style="margin:0 0 10px"></p><div id="aalist"></div></div>
  <div id="pview-p">
  <div class="banner" id="ricban" hidden></div>
  <div class="bar"><button class="btn pri" id="newp">Nuovo piatto</button><button class="btn" id="ricall">Importa dal ricettario</button><button class="btn" id="pdeleted">Piatti eliminati</button><button class="btn" id="palim">Alimenti salvati</button><button class="btn" id="pcheck">Controlla i dati</button></div>
@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612100743";
+window.APPV="202612101425";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612100743" defer></script>
+<script src="fb.js?v=202612101425" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -646,8 +646,9 @@ async function splitDish(nome,after){const box=$("#dil");box.innerHTML='<p class
  const ai=!!(list&&list.length);if(!ai)list=localSplit(nome);
  if(!document.body.contains(box))return;box.innerHTML=list.map(dRow).join("");
  $("#dmsg").textContent=!ai?"Ho diviso il nome del piatto negli ingredienti: scrivi le quantità.":"Ho scomposto il piatto con quantità tipiche per una porzione: controllale e correggile.";after&&after()}
+let FOODBOX=null;const foodBox=()=>FOODBOX&&!FOODBOX.parentElement.closest("[hidden]")?FOODBOX:$("#dfood");
 function openFoodForm(name,done){
- const box=$("#dfood");const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sale","Sale (g)"]];
+ const box=foodBox();const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sale","Sale (g)"]];
  box.hidden=false;box.innerHTML='<h3 style="font-size:17px;margin-bottom:4px">Nuovo alimento</h3><p class="sub">Copia i valori per 100 g dall\'etichetta. Lo salvo nella tabella Alimenti e la prossima volta lo trovo da solo.</p>'+
  '<div class="fld"><label for="fn">Nome</label><input id="fn" value="'+esc(name)+'"></div><div class="two">'+F.map(([k,l])=>'<div class="fld"><label for="f_'+k+'">'+l+'</label><input id="f_'+k+'" inputmode="decimal"></div>').join("")+'<div class="fld"><label for="f_gpz">Peso di 1 pezzo (g, facoltativo)</label><input id="f_gpz" inputmode="decimal"></div></div><p class="sub" id="fmsg"></p>'+
  '<div class="bar"><button type="button" class="btn pri" id="fsave">Salva alimento</button>'+(GAS?"":'<button type="button" class="btn" id="fai">Stima con Claude</button>')+'<button type="button" class="btn" id="fcanc">Annulla</button></div>';
@@ -758,7 +759,7 @@ function altBox(row,after){const old=row.querySelector(".altb");if(old){old.remo
  b.innerHTML='<div style="margin-bottom:6px">'+(L.length?"Scegli quello giusto:":"Nella tabella non ho alternative simili.")+'</div>'+L.map((f,i)=>'<button type="button" class="btn" data-ai="'+i+'" style="display:block;width:100%;text-align:left;margin-bottom:6px;min-height:0;padding:8px 12px">'+esc(f.n)+' <small style="color:var(--mut)">· '+Math.round(f.v.kcal)+' kcal/100 g</small></button>').join("")+
   '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px"><button type="button" class="lnk" data-web="'+esc(n)+'">non c\'è: scansiona o cerca su internet</button><button type="button" class="lnk" data-add="'+esc(n)+'">inserisci i valori</button><button type="button" class="lnk" data-ax="1">chiudi</button></div>';
  row.appendChild(b);b.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;if(t.dataset.ax){b.remove();return}if(t.dataset.ai!=null){inp.value=L[+t.dataset.ai].n;b.remove();inp.dispatchEvent(new Event("change",{bubbles:true}));after&&after()}})}
-function webSearch(q,row,done){const box=$("#dfood");box.hidden=false;
+function webSearch(q,row,done){const box=foodBox();box.hidden=false;
  if(!GAS){box.innerHTML='<p class="sub">La ricerca su internet funziona nella web app Google. Qui scrivi la quantità in grammi oppure inserisci i valori dell\'etichetta.</p><div class="bar"><button type="button" class="btn" id="wclose">Ok</button></div>';$("#wclose").onclick=()=>{box.hidden=true;box.innerHTML=""};return}
  box.innerHTML='<h3 style="font-size:17px;margin-bottom:4px">Cerca su internet</h3><p class="sub">Cerco il prodotto su Open Food Facts, il database libero delle etichette. Aggiungi la marca per trovarlo meglio.</p><div class="bar"><label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Scansiona il codice a barre<input type="file" id="wscan" accept="image/*" capture="environment" hidden></label></div><div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input id="wcode" inputmode="numeric" placeholder="oppure scrivi il codice (8 o 13 cifre)"><button type="button" class="btn" id="wcodego">Cerca codice</button></div><div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input id="wq" value="'+esc(q)+'"><button type="button" class="btn" id="wgo">Cerca per nome</button></div><div id="wres"></div><div class="bar" style="margin-top:8px"><button type="button" class="btn pri" id="wai">Cerca su tutto il web (Google)</button><button type="button" class="btn" id="wman">Inserisco io i valori dell\'etichetta</button><button type="button" class="btn" id="wclose">Chiudi</button></div>';
  box.scrollIntoView({block:"nearest"});$("#wclose").onclick=()=>{box.hidden=true;box.innerHTML=""};
@@ -1253,6 +1254,7 @@ function mergeAlim(rows){const groups=new Map();rows.forEach(r=>{const h=aHead(r
 function renderAlimenti(){const F=[["tutti","Tutti"],["piatti","Nei piatti"],["ric","Nel ricettario"],["mine","Aggiunti da voi"],["none","Senza valori"]];
  $("#aaf").innerHTML=F.map(([k,l])=>'<button type="button" data-f="'+k+'" aria-pressed="'+(AV.f===k)+'">'+l+'</button>').join("");
  const nq=norm(AV.q),L=alimRows().filter(r=>(AV.f==="tutti"||(AV.f==="piatti"&&r.piatti.size)||(AV.f==="ric"&&r.ric.size)||(AV.f==="mine"&&r.mine)||(AV.f==="none"&&r.none))&&(!nq||norm(r.n).includes(nq)||(r.alt||[]).some(x=>norm(x).includes(nq))||(r.f&&r.f.syn.some(x=>norm(x).includes(nq))))).sort((a,b)=>a.n.localeCompare(b.n,"it"));
+ if(!L.length&&AV.q.trim()){$("#aainfo").textContent="";$("#aalist").innerHTML='<p class="sub">«'+esc(AV.q.trim())+'» non c\'è ancora tra gli alimenti.</p><button type="button" class="btn pri" data-anew="1">Aggiungi «'+esc(AV.q.trim())+'»: cerca su internet, codice a barre o a mano</button>';return}
  $("#aainfo").textContent=AV.busy?"Leggo gli ingredienti del ricettario…":L.length+" alimenti · valori per 100 g"+(AV.rec?"":" (ingredienti del ricettario in arrivo)");
  const val=(v,k,d,u)=>v&&v[k]!=null&&v[k]!==""?fnum(v[k],d)+(u||""):"–";
  $("#aalist").innerHTML=L.length?L.map((r,i)=>'<details class="pc" style="display:block;margin-bottom:8px;padding:12px 14px"><summary style="cursor:pointer;list-style:none"><b>'+esc(r.n)+'</b>'+(r.com?' <small style="color:var(--acc,#2e7d32);font-weight:600">· dalla comunità</small>':"")+(r.mine?' <small style="color:var(--acc,#2e7d32);font-weight:600">· '+(r.f&&r.f.ean?"codice a barre":/gemini|web|open food|fatsecret/i.test(r.src)?"da internet":"aggiunto")+'</small>':"")+
@@ -1652,6 +1654,8 @@ $("#uncheck").onclick=()=>{const sk=SK();S.spesa=S.spesa.filter(s=>!(s.wk===sk&&
 $("#palim").onclick=()=>openAlimList(true);
 $("#pview").onclick=e=>{const b=e.target.closest("[data-v]");if(b)showPView(b.dataset.v)};
 $("#aaq").oninput=e=>{AV.q=e.target.value;renderAlimenti()};
+$("#alview").addEventListener("click",e=>{if(!e.target.closest("#aanew,[data-anew]"))return;FOODBOX=$("#aafood");const fr=document.createElement("div");fr.innerHTML='<input data-k="n"><input data-k="u" value="g">';fr.querySelector("[data-k=n]").value=AV.q.trim();
+ webSearch(AV.q.trim(),fr,()=>{const n=fr.querySelector("[data-k=n]").value.trim();if(n){AV.q=n;$("#aaq").value=n}renderAlimenti()});$("#aafood").scrollIntoView({block:"start"});});
 $("#comd").onclick=e=>{const b=e.target.closest("[data-d]");if(!b)return;const k=b.dataset.d;if(CV.diets.has(k)){if(CV.diets.size>1)CV.diets.delete(k)}else CV.diets.add(k);renderCom()};
 $("#comk").onclick=e=>{const b=e.target.closest("[data-k]");if(b){CV.k=b.dataset.k;renderCom()}};
 $("#comq").oninput=e=>{CV.q=e.target.value;renderCom()};
