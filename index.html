@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612111224";
+window.APPV="202612111227";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612111224" defer></script>
+<script src="fb.js?v=202612111227" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -685,7 +685,7 @@ async function aiFillMissing(btn){const box=btn.closest("#sh,#dwrap,form,.card")
  if(ok){ensureList();save("Alimenti");links.forEach(a=>{const row=a.closest(".ing,.ingb,[data-row]");const inp=row&&row.querySelector('[data-k="n"],[data-k=n]');if(inp){inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
  if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali toccando l'ingrediente in Piatti → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
  btn.disabled=false}
-document.addEventListener("click",e=>{const b=e.target.closest(".aifill");if(b)aiFillMissing(b)});
+document.addEventListener("click",e=>{const b=e.target.closest(".aifill");if(b)aiFillMissing(b);const di=e.target.closest(".dinteg");if(di&&window.__openInteg){e.preventDefault();window.__openInteg()}});
 const AIFILL='<button type="button" class="btn aifill">✨ Completa i valori mancanti (IA + web)</button>';
 
 // peso di un pezzo / monoporzione e della confezione: prima sul web, poi stima; un numero c'è sempre
@@ -1517,8 +1517,9 @@ function nutriBars(T){let h="";const R=DIA.ref||{},g=k=>R[k]||{},peso=(g("peso c
   h+='<details><summary style="cursor:pointer;color:var(--leafd);font-weight:600">Minerali e vitamine</summary><div style="display:grid;gap:10px;margin-top:10px">';
   [["sodio","Sodio","mg"],["potassio","Potassio","mg"],["calcio","Calcio","mg"],["ferro","Ferro","mg",1],["magnesio","Magnesio","mg"],["vitamina c","Vitamina C","mg"],["vitamina d","Vitamina D","µg",1],["vitamina b12","Vitamina B12","µg",1]].forEach(([k,l,u,d])=>{
    const key={"vitamina c":"vitC","vitamina d":"vitD","vitamina b12":"b12"}[k]||k,[m1,m2]=ab(k),it=g(k).integ||0;
-   h+=nbar(l,T[key]+(k==="vitamina d"?it:0),u,m1,m2,k==="vitamina d"&&it?"(con l'integratore, "+fnum(it)+" µg)":k==="vitamina b12"&&(it||g(k).integRaw==null||g(k).integRaw==="")?"(coperta dall'integratore)":"",d||0)});
-  h+='</div></details>'
+   const legB12=k==="vitamina b12"&&!it&&(g(k).integRaw==null||g(k).integRaw==="");
+   h+=nbar(l,T[key]+(k==="sodio"?0:it),u,m1,m2,legB12?"(coperta dall'integratore)":k!=="sodio"&&it?(k==="vitamina b12"&&it>=m1*10?"(coperta dall'integratore)":"(con l'integratore, +"+fnum(it,it<10?1:0)+" "+u+")"):"",d||0)});
+  h+=(FBM?'<p class="sub" style="margin:8px 0 0"><a href="#" class="dinteg">Gestisci i tuoi integratori</a></p>':"")+'</div></details>'
  return h}
 function dayTot(ds){const T={};DK.forEach(k=>T[k]=0);const rows=DIA.rows.filter(r=>r[0]===ds);rows.forEach(r=>DK.forEach((k,i)=>T[k]+=num(r[3+i])||0));return{T,n:rows.length}}
 function drawPeriod(){const d0=parseYmd(DIA.day);let days=[],title;
