@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612111220";
+window.APPV="202612111224";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612111220" defer></script>
+<script src="fb.js?v=202612111224" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1487,7 +1487,7 @@ function render(){if(tab==="sett")renderWeek();else{const d0=parseYmd(wk),d6=add
 const DK=["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","vitC","vitD","b12"];
 let DIA={rows:null,t:0,day:ymd(new Date()),ref:null,busy:false,mode:"g"};
 const fnum=(x,d)=>{const v=Math.round((+x||0)*Math.pow(10,d||0))/Math.pow(10,d||0);return v.toLocaleString("it-IT",{maximumFractionDigits:d||0})};
-function parseRef(v){const o={};v.forEach(r=>{if(!r[0])return;const n=String(r[0]).trim().toLowerCase(),pc=x=>{x=String(x||"").trim();if(!x)return null;return/%$/.test(x)?{pct:num(x)/100}:{v:num(x)}};o[n]={min:pc(r[1]),max:pc(r[2]),unit:r[3]||"",integ:num(r[5])||0}});return o}
+function parseRef(v){const o={};v.forEach(r=>{if(!r[0])return;const n=String(r[0]).trim().toLowerCase(),pc=x=>{x=String(x||"").trim();if(!x)return null;return/%$/.test(x)?{pct:num(x)/100}:{v:num(x)}};o[n]={min:pc(r[1]),max:pc(r[2]),unit:r[3]||"",integ:num(r[5])||0,integRaw:r[5]}});return o}
 function loadDiario(force){if(DIA.busy)return DIA.busy;if(!force&&DIA.rows&&Date.now()-DIA.t<60000)return Promise.resolve();return DIA.busy=loadDiario0().finally(()=>{DIA.busy=null})}
 async function loadDiario0(){
  try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"Pasti!A1:S5000"});DIA.rows=(r.values||[]).slice(1).filter(x=>x[0]&&x[1]);DIA.t=Date.now();
@@ -1517,7 +1517,7 @@ function nutriBars(T){let h="";const R=DIA.ref||{},g=k=>R[k]||{},peso=(g("peso c
   h+='<details><summary style="cursor:pointer;color:var(--leafd);font-weight:600">Minerali e vitamine</summary><div style="display:grid;gap:10px;margin-top:10px">';
   [["sodio","Sodio","mg"],["potassio","Potassio","mg"],["calcio","Calcio","mg"],["ferro","Ferro","mg",1],["magnesio","Magnesio","mg"],["vitamina c","Vitamina C","mg"],["vitamina d","Vitamina D","µg",1],["vitamina b12","Vitamina B12","µg",1]].forEach(([k,l,u,d])=>{
    const key={"vitamina c":"vitC","vitamina d":"vitD","vitamina b12":"b12"}[k]||k,[m1,m2]=ab(k),it=g(k).integ||0;
-   h+=nbar(l,T[key]+(k==="vitamina d"?it:0),u,m1,m2,k==="vitamina d"&&it?"(con l'integratore, "+fnum(it)+" µg)":k==="vitamina b12"?"(coperta dall'integratore)":"",d||0)});
+   h+=nbar(l,T[key]+(k==="vitamina d"?it:0),u,m1,m2,k==="vitamina d"&&it?"(con l'integratore, "+fnum(it)+" µg)":k==="vitamina b12"&&(it||g(k).integRaw==null||g(k).integRaw==="")?"(coperta dall'integratore)":"",d||0)});
   h+='</div></details>'
  return h}
 function dayTot(ds){const T={};DK.forEach(k=>T[k]=0);const rows=DIA.rows.filter(r=>r[0]===ds);rows.forEach(r=>DK.forEach((k,i)=>T[k]+=num(r[3+i])||0));return{T,n:rows.length}}
