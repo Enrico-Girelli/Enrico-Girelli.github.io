@@ -239,7 +239,7 @@ R.controlla = function (giorni, reg, gare) {
     const P = s.parti || [], iRip = P.map(p => p.t).lastIndexOf("rip");
     if (iRip >= 0 && P.slice(iRip + 1).some(p => p.t === "lento")) av.push(R.dm(s.data) + ": km lenti aggiunti dopo le ripetute");
   }
-  if (q > 2) av.push(q + " sedute di qualità in settimana, oltre al lungo (nelle regole ne hai messe 2)");
+  const nq = Number(reg.nQualita) || 2; if (q > nq) av.push(q + " sedute di qualità in settimana, oltre al lungo (nelle regole ne hai messe " + nq + ")");
   return av;
 };
 

@@ -14,12 +14,12 @@ const DEF = () => ({
   atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "",
     rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
-  regole: { corsa: [false, true, true, true, true, true, false], giornoQ1: 1, giornoQ2: 3, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
+  regole: { corsa: [false, true, true, true, true, true, false], nQualita: 2, giornoQ1: 1, giornoQ2: 3, giornoQ3: 4, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
     forzaA: "Forza A: Forza Strutturale (Gambe e Parte Alta)", giornoA: 0,
     forzaB: "Forza B: Power Core & Glutei", giornoB: "mercoledì o giovedì",
     forzaC: "Forza C: core, parte alta e mobilità", giornoC: 4,
     tapisMax: "16", trotto: "10,5", pendenza: "1", primoKm: "10,5",
-    noteIA: "Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe. Niente ripetute in salita salvo stretta necessità. Mai km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute. Lunghi variati (progressivi o con blocchi a soglia/ritmo mezza) alternati a lunghi facili. Ogni 4a settimana di scarico. In settimana le uscite lente stanno fra 8 e 12 km; 13-15 km solo quando servono per le qualità." },
+    noteIA: "Qualità: alterna ripetute e tempo run o ripetute lunghe. Niente ripetute in salita salvo stretta necessità. Mai km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute. Lunghi variati (progressivi o con blocchi a soglia/ritmo mezza) alternati a lunghi facili. Ogni 4a settimana di scarico. In settimana le uscite lente stanno fra 8 e 12 km; 13-15 km solo quando servono per le qualità." },
   obiettivo: { tipo: "gara", nome: "", data: "", km: "21.0975", tempo: "", inizio: "", note: "", settimane: "12", m5: false, m10: true, mHM: true, mM: false, t5: "", t10: "", tHM: "", tM: "" },
   gare: [],
   piano: null
@@ -105,6 +105,7 @@ function field(obj, key, label, opt = {}) {
   });
   return `<label class="${opt.check ? "chk" : "fl"}${opt.wide ? " wide" : ""}"><span>${label}</span>${inp}${opt.hint ? `<small>${opt.hint}</small>` : ""}</label>`;
 }
+const nQ = () => Math.min(3, Math.max(1, Number(S.regole.nQualita) || 2));
 const GSEL = C.GIORNI.map((g, i) => [i, g]);
 const giorniCorsa = () => { const a = Array.isArray(S.regole.corsa) && S.regole.corsa.length === 7 ? S.regole.corsa : [false, true, true, true, true, true, false]; return [0, 1, 2, 3, 4, 5, 6].filter(i => a[i]); };
 
@@ -144,7 +145,8 @@ function pDati(m) {
       <div class="dsel">${C.GG.map((g, i) => `<label><input type="checkbox" data-gc="${i}" ${giorniCorsa().includes(i) ? "checked" : ""}><span>${g}</span></label>`).join("")}</div>
       <small>Negli altri giorni niente corsa: solo forza o riposo. Le gare in calendario valgono sempre.</small></div>
     <div class="grid">
-    ${field(r, "giornoQ1", "Qualità 1 (ripetute)", { select: GSEL.slice(0, 6), num: 1 })}${field(r, "giornoQ2", "Qualità 2 (tempo / ripetute lunghe)", { select: GSEL.slice(0, 6), num: 1 })}
+    ${field(r, "nQualita", "Sedute di qualità a settimana (oltre al lungo)", { select: [[1, "1"], [2, "2"], [3, "3"]], num: 1, onchange: () => render() })}<div></div>
+    ${field(r, "giornoQ1", "Qualità 1 (ripetute)", { select: GSEL.slice(0, 6), num: 1 })}${nQ() >= 2 ? field(r, "giornoQ2", "Qualità 2 (tempo / ripetute lunghe)", { select: GSEL.slice(0, 6), num: 1 }) : ""}${nQ() >= 3 ? field(r, "giornoQ3", "Qualità 3", { select: GSEL.slice(0, 6), num: 1 }) : ""}
     ${field(r, "giornoLungo", "Giorno del lungo", { select: GSEL, num: 1 })}
     ${field(r, "domenicaLibera", "Domenica libera per le gare (jolly)", { check: 1 })}
     ${field(r, "maxFeriale", "Massimo km in settimana", { im: "decimal" })}${field(r, "lungoMax", "Lungo normale fino a (km)", { im: "decimal" })}
@@ -488,6 +490,7 @@ function vivifica(x, d) {
   return n;
 }
 function migraImportate() {
+  if (S.regole && typeof S.regole.noteIA === "string" && S.regole.noteIA.indexOf("Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe.") === 0) { S.regole.noteIA = S.regole.noteIA.replace("Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe.", "Qualità: alterna ripetute e tempo run o ripetute lunghe."); setTimeout(save); }
   if (!S.piano || !S.piano.giorni) return false;
   let c = false; if (!S.piano.firma && !S.piano.incompleto) { S.piano.firma = firmaPiano(); c = true; }
   for (const d in S.piano.giorni) { const x = S.piano.giorni[d]; if (x && x.imp) { const n = vivifica(x, d); if (n !== x) { S.piano.giorni[d] = n; c = true; } } }
@@ -626,10 +629,10 @@ NON scrivere km totali, ritmi, tempi o descrizioni: l'app li calcola dalle parti
 function regoleTxt() {
   const r = S.regole, a = S.atleta, G = C.GIORNI;
   return `REGOLE DEL COACH (da rispettare sempre):
-- Settimana tipo: ${G[r.giornoA]} ${r.forzaA} (niente corsa, oppure al massimo una corsa facile nelle settimane di picco); ${G[r.giornoQ1]} qualità 1 (ripetute); ${G[r.giornoQ2]} qualità 2 (tempo run, ripetute lunghe a soglia, ripetute miste, ritmo gara); ${r.forzaB} il ${r.giornoB}; ${r.forzaC} il ${G[r.giornoC]}, facoltativa ("forzaFacolt":true), saltata nelle settimane di gara e senza gambe pesanti prima del lungo; lungo il ${G[r.giornoLungo]}${r.domenicaLibera ? "; la domenica è sempre libera (jolly per le gare): nessun allenamento, solo le gare in calendario" : ""}. 
+- Settimana tipo: ${G[r.giornoA]} ${r.forzaA} (niente corsa, oppure al massimo una corsa facile nelle settimane di picco); ${G[r.giornoQ1]} qualità 1 (ripetute)${nQ() >= 2 ? `; ${G[r.giornoQ2]} qualità 2 (tempo run, ripetute lunghe a soglia, ripetute miste, ritmo gara)` : ""}${nQ() >= 3 ? `; ${G[r.giornoQ3]} qualità 3 (a scelta fra ripetute, soglia o ritmo gara, alternando gli stimoli)` : ""}; ${r.forzaB} il ${r.giornoB}; ${r.forzaC} il ${G[r.giornoC]}, facoltativa ("forzaFacolt":true), saltata nelle settimane di gara e senza gambe pesanti prima del lungo; lungo il ${G[r.giornoLungo]}${r.domenicaLibera ? "; la domenica è sempre libera (jolly per le gare): nessun allenamento, solo le gare in calendario" : ""}. 
 - GIORNI DI CORSA: si corre SOLO ${giorniCorsa().length} giorni a settimana, cioè ${giorniCorsa().map(i => G[i]).join(", ")}. Negli altri giorni nessuna corsa ("parti":[]): solo forza o riposo (le gare in calendario valgono comunque). Se un giorno previsto per qualità o lungo non è fra quelli di corsa, sposta la seduta su un giorno di corsa vicino; con pochi giorni di corsa tieni comunque le 2 qualità e il lungo e distribuisci il volume settimanale su quei giorni.
 - Nei giorni di corsa che non sono qualità né lungo: corsa lenta in Z2.
-- Esattamente 2 sedute di qualità a settimana (1 nelle settimane di scarico o di gara).
+- Esattamente ${nQ()} sedut${nQ() === 1 ? "a" : "e"} di qualità a settimana oltre al lungo${nQ() > 1 ? " (1 nelle settimane di scarico o di gara)" : ""}. Questo numero vale più di qualsiasi altra indicazione nelle note.
 - Qualità = {"t":"risc"} + blocco di lavoro + defaticamento massimo ${r.defMax} km. MAI km lenti di riempimento dopo le ripetute: se serve volume aggiungi ripetute.
 - In settimana (lun-ven) nessuna seduta oltre ${r.maxFeriale} km, e oltre 12 km solo quando servono per le qualità.
 - Lungo fra 16 e ${r.lungoMax} km; fino a ${r.lungoExtra} km solo poche volte in tutta la preparazione. Alterna lunghi di qualità (progressivi, con blocchi a soglia o a ritmo gara) a lunghi facili.
