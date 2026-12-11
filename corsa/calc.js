@@ -41,10 +41,10 @@ R.ZONE = [
   ["z1", "Rigenerante (Z1)", "Maratona prevista + 45-75\""],
   ["z2", "Lento / Fondo (Z2)", "Maratona prevista + 25-55\""],
   ["maratona", "Ritmo Medio (maratona)", "Obiettivo maratona, o previsione se vuoto (-3\" / +2\")"],
-  ["mezza", "Ritmo Mezza", "Mezza equivalente ± 2\""],
+  ["mezza", "Ritmo Mezza", "Obiettivo mezza, o mezza equivalente (± 2\")"],
   ["soglia", "Soglia (ripetute da 3 km in su, blocchi, tempo run)", "Equivalente sui 15 km + 1-5\""],
   ["sogliaCorta", "Soglia corta (ripetute 1000-2000 m, chiusure da 1 km)", "Equivalente sui 15 km - 3\" / + 1\""],
-  ["r10k", "Ritmo 10 km", "10 km equivalente ± 2,5\""],
+  ["r10k", "Ritmo 10 km", "Obiettivo 10 km, o 10 km equivalente (± 2,5\")"],
   ["r1600", "Ripetute 1600 m (VO2max, piramide)", "5 km equivalente + 0-4\""],
   ["r1000", "Ripetute 1000-1200 m (VO2max)", "5 km equivalente - 0-5\""],
   ["r800", "Ripetute 600-800 m (VO2max)", "5 km equivalente - 5-10\""],
@@ -56,16 +56,25 @@ R.NOMI = { z1: "Z1", z2: "Z2", maratona: "ritmo medio", mezza: "ritmo mezza", so
 R.BREVI = { z1: "Z1", z2: "Lento", maratona: "Medio", mezza: "Mezza", soglia: "Soglia 3+ km", sogliaCorta: "Soglia corta", r10k: "10 km", r1600: "1600 m", r1000: "1000 m", r800: "600-800 m", r400: "400 m" };
 
 R.equiv = (refKm, refSec, km, ex) => refSec * Math.pow(km / refKm, ex);
+// tempi obiettivo per distanza (gara obiettivo o "migliorare su più distanze")
+R.obiettiviGara = ob => {
+  const o = {}; if (!ob) return o;
+  if (ob.tipo === "migliora") { if (ob.m10 && R.parseTime(ob.t10)) o.k10 = R.parseTime(ob.t10); if (ob.mHM && R.parseTime(ob.tHM)) o.hm = R.parseTime(ob.tHM); if (ob.mM && R.parseTime(ob.tM)) o.m = R.parseTime(ob.tM); }
+  else { const t = R.parseTime(ob.tempo), k = Number(ob.km); if (t) { if (k === 10) o.k10 = t; if (k === 21.0975) o.hm = t; if (k === 42.195) o.m = t; } }
+  return o;
+};
 
-R.ritmi = function (a, reg) {
+R.ritmi = function (a, reg, ob) {
   const D = R.parseNum(a.rifKm), T = R.parseTime(a.rifTempo);
   if (!D || !T) return null;
   const ex = R.parseNum(a.riegel) || 1.06, tmax = R.parseNum(reg && reg.tapisMax) || 16, trotto = R.parseNum(reg && reg.trotto) || 10.5;
   const eq = (km, e = ex) => R.equiv(D, T, km, e);
   const p5 = eq(5) / 5, p10 = eq(10) / 10, p15 = eq(15) / 15, pHM = eq(21.0975) / 21.0975, pMpred = eq(42.195, ex + 0.02) / 42.195;
-  const goal = R.parseTime(a.obMaratona);
+  const og = R.obiettiviGara(ob);
+  const goal = og.m || R.parseTime(a.obMaratona);
   const pMP = goal ? goal / 42.195 : pMpred;
-  const rng = { z1: [pMpred + 45, pMpred + 75], z2: [pMpred + 25, pMpred + 55], maratona: [pMP - 3, pMP + 2], mezza: [pHM - 2, pHM + 2], soglia: [p15 + 1, p15 + 5], sogliaCorta: [p15 - 3, p15 + 1], r10k: [p10 - 2.5, p10 + 2.5], r1600: [p5, p5 + 4], r1000: [p5 - 5, p5], r800: [p5 - 10, p5 - 5], r400: [p5 - 20, p5 - 15] };
+  const pHMr = og.hm ? og.hm / 21.0975 : pHM, p10r = og.k10 ? og.k10 / 10 : p10;
+  const rng = { z1: [pMpred + 45, pMpred + 75], z2: [pMpred + 25, pMpred + 55], maratona: [pMP - 3, pMP + 2], mezza: [pHMr - 2, pHMr + 2], soglia: [p15 + 1, p15 + 5], sogliaCorta: [p15 - 3, p15 + 1], r10k: [p10r - 2.5, p10r + 2.5], r1600: [p5, p5 + 4], r1000: [p5 - 5, p5], r800: [p5 - 10, p5 - 5], r400: [p5 - 20, p5 - 15] };
   const z = {};
   for (const [k] of R.ZONE) {
     const [lo, hi] = rng[k], mid = (lo + hi) / 2, kmh = rhu(Math.min(3600 / mid, tmax), 1);
@@ -74,7 +83,7 @@ R.ritmi = function (a, reg) {
   return {
     zone: z, trotto, tmax,
     equiv: [["5 km", 5, eq(5)], ["10 km", 10, eq(10)], ["15 km", 15, eq(15)], ["Mezza maratona", 21.0975, eq(21.0975)], ["Maratona (previsione)", 42.195, eq(42.195, ex + 0.02)]],
-    pMP, goal
+    pMP, goal, og
   };
 };
 

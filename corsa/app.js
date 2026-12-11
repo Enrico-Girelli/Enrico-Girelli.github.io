@@ -65,7 +65,7 @@ function modal(html, onopen) {
   if (onopen) onopen(close);
   return close;
 }
-const ctx = () => ({ reg: S.regole, ritmi: C.ritmi(S.atleta, S.regole), fc: zoneFC() });
+const ctx = () => ({ reg: S.regole, ritmi: C.ritmi(S.atleta, S.regole, S.obiettivo), fc: zoneFC() });
 function zoneFC() {
   const m = String(S.atleta.fcManuali || "").trim();
   if (m) { // formato "120-137, 138-155, 156-171, 172-180, 181"
@@ -174,7 +174,7 @@ function pDati(m) {
 }
 function rifInfo() {
   const el = $("#rifinfo"); if (!el) return;
-  const rt = C.ritmi(S.atleta, S.regole);
+  const rt = C.ritmi(S.atleta, S.regole, S.obiettivo);
   el.textContent = rt ? "Ritmi aggiornati: soglia " + rt.zone.soglia.txt + ", ritmo mezza " + rt.zone.mezza.txt + ", lento " + rt.zone.z2.txt + "." : "Inserisci distanza e tempo per calcolare i ritmi.";
 }
 function fcInfo() {
@@ -184,7 +184,7 @@ function fcInfo() {
 
 // ---------------- pagina Ritmi ----------------
 function pRitmi(m) {
-  const rt = C.ritmi(S.atleta, S.regole), z = zoneFC();
+  const rt = C.ritmi(S.atleta, S.regole, S.obiettivo), z = zoneFC();
   m.innerHTML = `
   <section class="card"><h2>Ritmi di riferimento</h2>
   ${rt ? `<p class="sub">Da ${esc(S.atleta.rifGara || "gara di riferimento")}: ${C.km(C.parseNum(S.atleta.rifKm))} km in ${C.durH(C.parseTime(S.atleta.rifTempo))}. Cambia il tempo nella pagina Dati e tutto si ricalcola, piano compreso.</p>
@@ -192,6 +192,7 @@ function pRitmi(m) {
   ${C.ZONE.map(([k, n, how]) => `<tr><td>${esc(n)}</td><td>${C.pace(rt.zone[k].lo)}</td><td>${C.pace(rt.zone[k].hi)}</td><td>${C.num1(rt.zone[k].kmh)}${rt.zone[k].cap ? "*" : ""}</td><td class="sub">${esc(how)}</td></tr>`).join("")}
   <tr><td>Trotto nei recuperi</td><td></td><td></td><td>${C.num1(C.parseNum(S.regole.trotto) || 10.5)}</td><td class="sub">Velocità fissa dei recuperi sul tapis</td></tr>
   </tbody></table></div>
+  ${rt.og && (rt.og.hm || rt.og.k10 || rt.og.m) ? `<p class="sub">Ritmi gara presi dal tuo obiettivo: ${[rt.og.k10 ? "10 km " + C.durH(rt.og.k10) : "", rt.og.hm ? "mezza " + C.durH(rt.og.hm) : "", rt.og.m ? "maratona " + C.durH(rt.og.m) : ""].filter(Boolean).join(", ")}. Gli altri ritmi vengono dal tempo di riferimento.</p>` : ""}
   <p class="sub">* limitata alla velocità massima del tapis (${C.num1(rt.tmax)} km/h): all'aperto un po' più veloce. Più lunga la ripetuta, più lento il ritmo; le sedute a ritmo gara (10 km, mezza) restano al ritmo della gara qualunque sia la lunghezza.</p>
   <h3>Tempi equivalenti</h3>
   <div class="tw"><table class="t"><thead><tr><th>Distanza</th><th>Tempo previsto</th><th>Passo</th></tr></thead><tbody>
@@ -251,6 +252,7 @@ function fineObiettivo(o) { // ultimo giorno del piano
 const distScelte = o => DIST.filter(([k]) => o[k]);
 const titoloOb = o => o.tipo === "migliora" ? "Migliorare " + (distScelte(o).map(x => x[2]).join(", ") || "?") + (C.parseNum(o.settimane) ? " in " + C.parseNum(o.settimane) + " settimane" : "") : (o.nome || "") + (o.data ? " · " + C.dmy(o.data) : "");
 const macroDi = lun => S.piano && (S.piano.macro || []).find(w => w.inizio === lun);
+const firmaPiano = () => JSON.stringify({ o: Object.assign({}, S.obiettivo, { note: "" }), r: S.regole, v: [S.atleta.kmMin, S.atleta.kmMax, S.atleta.kmPicco, S.atleta.note] });
 const kmExtra = s => (s.extra || []).reduce((t, x) => t + (Number(x.km) || 0), 0);
 const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) { const s = sed(C.add(lun, i)); t += C.kmSeduta(s) + kmExtra(s); } return C.rhu(t, 1); };
 const extraTxt = x => [x.quando, x.tipo, x.km ? C.km(Number(x.km)) + " km" : "", x.durata, x.note].filter(Boolean).join(" · ");
@@ -300,6 +302,7 @@ function pPiano(m) {
     ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
   </div>
   <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
+  ${P && !P.incompleto && !busy && P.firma && P.firma !== firmaPiano() ? `<div class="banner">Hai cambiato obiettivo, regole o volume dopo aver creato il piano. I ritmi sono già aggiornati; per adattare anche le sedute aggiorna le prossime settimane.<div class="row"><button class="btn pri" id="agg">Aggiorna dalle prossime settimane</button><button class="btn" id="aggno">Lascia così</button></div></div>` : ""}
   ${P && P.incompleto && !busy ? `<p class="hint">Piano incompleto. ${progMsg()}.</p>` : ""}
   ${P ? `<div id="weeks"></div>` : `<p class="hint">Nessun piano ancora: imposta obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}`;
   $("#obtog").onclick = () => { obAperto = !aperto; pPiano(m); };
@@ -310,6 +313,8 @@ function pPiano(m) {
   if (busy) progress(busy);
   if ($("#csv")) $("#csv").onclick = csv;
   $("#impx").onclick = importaForm;
+  if ($("#agg")) $("#agg").onclick = () => genera(false, C.monday(C.add(oggi(), 7)));
+  if ($("#aggno")) $("#aggno").onclick = () => { S.piano.firma = firmaPiano(); save(); pPiano(m); };
   if (P) renderWeeks();
 }
 function garaLista() {
@@ -388,7 +393,7 @@ const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomerigg
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
   const ta = C.tapis(s, c), tg = C.target(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
-  const piano = `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
+  const piano = `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
     ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
@@ -441,7 +446,10 @@ function dayMenu(d) {
       <label class="fl"><span>Scambia con il giorno</span><input type="date" id="sw" value=""></label>
       <button class="btn" id="swb">Scambia</button>
     </div>
+    <div class="row wrap"><button class="btn" id="fac">${s.facolt ? "Togli facoltativa" : "Segna la seduta come facoltativa"}</button>${s.forza || /forza/i.test(s.tipo || "") ? `<button class="btn" id="facf">${s.forzaFacolt ? "Forza obbligatoria" : "Forza facoltativa"}</button>` : ""}</div>
     <div class="row wrap"><button class="btn" id="mvq">Sposta l'allenamento ${s.quando === "Pomeriggio" ? "alla mattina" : "al pomeriggio"}</button><button class="btn" id="rip">Metti riposo</button><button class="btn" id="aia">Chiedi una modifica all'IA</button><button class="btn" data-close>Chiudi</button></div>`, close => {
+    $("#fac").onclick = () => { const x = sed(d); x.facolt = !x.facolt; setDay(d, x); close(); renderWeeks(); };
+    if ($("#facf")) $("#facf").onclick = () => { const x = sed(d); if (!x.forza) { const m2 = String(x.tipo || "").match(/forza ([ABC])/i); x.forza = m2 ? m2[1].toUpperCase() : "A"; } x.forzaFacolt = !x.forzaFacolt; if (x.tipo) x.tipo = x.tipo.replace(/\s*\(facoltativa\)/gi, "") + (x.forzaFacolt && /forza/i.test(x.tipo) ? " (facoltativa)" : ""); setDay(d, x); close(); renderWeeks(); };
     $("#mvq").onclick = () => { const x = sed(d); x.quando = x.quando === "Pomeriggio" ? "Mattina" : "Pomeriggio"; setDay(d, x); close(); renderWeeks(); };
     $("#mns").onclick = () => { const x = sed(d); x.mie = $("#mn").value.trim(); setDay(d, x); close(); renderWeeks(); };
     $("#swb").onclick = () => {
@@ -481,7 +489,8 @@ function vivifica(x, d) {
 }
 function migraImportate() {
   if (!S.piano || !S.piano.giorni) return false;
-  let c = false; for (const d in S.piano.giorni) { const x = S.piano.giorni[d]; if (x && x.imp) { const n = vivifica(x, d); if (n !== x) { S.piano.giorni[d] = n; c = true; } } }
+  let c = false; if (!S.piano.firma && !S.piano.incompleto) { S.piano.firma = firmaPiano(); c = true; }
+  for (const d in S.piano.giorni) { const x = S.piano.giorni[d]; if (x && x.imp) { const n = vivifica(x, d); if (n !== x) { S.piano.giorni[d] = n; c = true; } } }
   return c;
 }
 function caricaXLSX() {
@@ -538,7 +547,7 @@ function importaForm() {
         out.innerHTML = `Trovati ${n} giorni in ${r.macro.length} settimane, dal ${C.dmy(r.inizio)} al ${C.dmy(r.fine)} (${fatti} già spuntati).${nuoveGare.length ? " Gare nuove: " + nuoveGare.map(g => esc(g.nome) + " " + C.dm(g.data)).join(", ") + "." : ""}<br>${S.piano ? "Il piano attuale verrà sostituito (puoi ripristinarlo da Modifiche IA)." : ""}<div class="row"><button class="btn pri" id="fxok">Importa</button></div>`;
         $("#fxok").onclick = () => {
           if (S.piano) snapshot("Importazione dal foglio");
-          S.piano = { inizio: r.inizio, fine: r.fine, creato: Date.now(), strategia: "Importato dal foglio Google il " + C.dmy(oggi()) + ".", macro: r.macro, giorni: r.giorni, importato: true };
+          S.piano = { inizio: r.inizio, fine: r.fine, creato: Date.now(), strategia: "Importato dal foglio Google il " + C.dmy(oggi()) + ".", macro: r.macro, giorni: r.giorni, importato: true, firma: firmaPiano() };
           S.gare = S.gare.concat(nuoveGare);
           save(true); close(); obAperto = false; wkSel = null; render(); toast("Piano importato", 4000);
         };
@@ -630,7 +639,7 @@ function regoleTxt() {
 ${r.noteIA ? "- " + r.noteIA.replace(/\n+/g, "\n- ") : ""}`;
 }
 function atletaTxt() {
-  const a = S.atleta, rt = C.ritmi(a, S.regole), z = zoneFC();
+  const a = S.atleta, rt = C.ritmi(a, S.regole, S.obiettivo), z = zoneFC();
   const eta = a.nascita ? (new Date().getFullYear() - Number(a.nascita)) + " anni" : "";
   return `ATLETA: ${[a.nome, eta, a.sesso === "F" ? "donna" : "uomo", a.peso && a.peso + " kg"].filter(Boolean).join(", ")}.
 Record: 5 km ${a.pb5 || "-"}, 10 km ${a.pb10 || "-"}, mezza ${a.pbHM || "-"}, maratona ${a.pbM || "-"}.
@@ -650,7 +659,7 @@ GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
   return `OBIETTIVO: ${o.nome || "gara obiettivo"} il ${o.data ? C.dmy(o.data) + " (" + C.GIORNI[C.dow(o.data)] + ")" : "?"}, ${o.km == 21.0975 ? "mezza maratona" : o.km == 42.195 ? "maratona" : o.km === "altro" ? "distanza nelle note" : o.km + " km"}${o.tempo ? ", tempo obiettivo " + o.tempo : ""}.${o.note ? "\nNote: " + o.note : ""}
 GARE IN CALENDARIO:\n${gare || "- nessuna"}`;
 }
-const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${hasRun(s) ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.extra && s.extra.length ? " | in più: " + s.extra.map(extraTxt).join("; ") : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.fatto ? " | fatto" : ""}`; };
+const sedTxt = d => { const s = sed(d), c = ctx(); return `${d} ${C.GG[C.dow(d)]}: ${C.tipo(s, S.regole)} | ${C.descr(s, c)}${hasRun(s) ? " | " + C.km(C.kmSeduta(s)) + " km" : ""}${s.extra && s.extra.length ? " | in più: " + s.extra.map(extraTxt).join("; ") : ""}${s.mie ? " | note atleta: " + s.mie : ""}${s.facolt ? " | facoltativa" : ""}${s.fatto ? " | fatto" : ""}`; };
 const sedJson = d => { const s = sed(d); return JSON.stringify({ data: d, tipo: s.tipo || C.tipo(s, S.regole), forza: s.forza || null, forzaFacolt: !!s.forzaFacolt, forzaLeggera: !!s.forzaLeggera, parti: s.parti || [], ...(s.imp ? { descrizione_attuale: C.descr(s, ctx()) + " (" + C.km(C.kmSeduta(s)) + " km)" } : {}), nota: s.nota || "" }); };
 
 // pulisce e rende coerente una seduta proposta dall'IA
@@ -710,21 +719,22 @@ function progress(t, err) {
 }
 const progMsg = () => { const P = S.piano; if (!P || !P.daFare) return ""; const tot = P.totSett || 0; return "Settimane pronte: " + (tot - P.daFare.length) + " di " + tot; };
 
-async function genera(continua) {
+async function genera(continua, daLunedi) {
   const o = S.obiettivo;
   if (busy) return;
   if (!continua) {
     if (o.tipo === "migliora" && !distScelte(o).length) return toast("Scegli almeno una distanza da migliorare");
     if (!fineObiettivo(o)) return toast(o.tipo === "migliora" ? "Inserisci il numero di settimane" : "Inserisci la data della gara obiettivo");
   }
-  if (!C.ritmi(S.atleta, S.regole)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
+  if (!C.ritmi(S.atleta, S.regole, S.obiettivo)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
   if (!gkey) return askKey();
   gStop = new AbortController(); tieniAcceso(true);
   const t0 = Date.now(), tick = setInterval(() => { if (busy) progress(busy.replace(/ \(\d+ s\)$/, "") + " (" + Math.round((Date.now() - t0) / 1000) + " s)"); }, 1000);
   try {
     if (!continua) {
       let inizio = C.monday(o.inizio || inizioDefault()), keepUntil = null;
-      if (S.piano && !S.piano.incompleto) {
+      if (S.piano && !S.piano.incompleto && daLunedi) { keepUntil = C.add(daLunedi, -1); inizio = daLunedi; }
+      else if (S.piano && !S.piano.incompleto) {
         const scelta = await new Promise(res => modal(`<h2>Rigenerare il piano?</h2><p>Le settimane già passate restano come sono. Da quando vuoi rifare le tabelle?</p>
           <p class="sub">Per una gara aggiunta non serve: usa "ricalcola" accanto alla gara, che rifà solo le settimane vicine.</p>
           <div class="row wrap"><button class="btn pri" id="r1">Da lunedì prossimo (${C.dm(C.monday(C.add(oggi(), 7)))})</button><button class="btn" id="r2">Da questa settimana</button><button class="btn" id="r3">Tutto dall'inizio</button><button class="btn" data-close id="r0">Annulla</button></div>`, close => {
@@ -757,7 +767,7 @@ Rispondi SOLO con JSON: {"strategia":"2-3 frasi su strategia e realismo dell'obi
       save(true); render();
     }
     await scriviSettimane();
-    delete S.piano.incompleto; delete S.piano.daFare; delete S.piano.totSett;
+    delete S.piano.incompleto; delete S.piano.daFare; delete S.piano.totSett; S.piano.firma = firmaPiano();
     save(true); progress(null); render(); toast("Piano pronto: controlla gli avvisi delle settimane", 5000);
   } catch (e) {
     busy = null; render();
@@ -884,7 +894,7 @@ function showProposta() {
     <div class="row"><button class="btn pri" id="pok">Applica</button><button class="btn" id="pno">Scarta</button></div></section>`;
   $("#pok").onclick = () => {
     snapshot(proposta.motivo);
-    for (const d of cambi) { const old = sed(d); S.piano.giorni[d] = Object.assign({}, proposta.nuovi[d], old.mie ? { mie: old.mie } : {}, old.extra ? { extra: old.extra } : {}, old.quando ? { quando: old.quando } : {}); }
+    for (const d of cambi) { const old = sed(d); S.piano.giorni[d] = Object.assign({}, proposta.nuovi[d], old.mie ? { mie: old.mie } : {}, old.extra ? { extra: old.extra } : {}, old.quando ? { quando: old.quando } : {}, old.facolt ? { facolt: true } : {}); }
     proposta = null; save(true); toast("Modifiche applicate"); nav("piano");
   };
   $("#pno").onclick = () => { proposta = null; box.innerHTML = ""; };
