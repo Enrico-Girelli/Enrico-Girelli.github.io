@@ -233,12 +233,13 @@ R.controlla = function (giorni, reg, gare) {
     if (d <= 4 && km > maxF + 0.05 && !R.isGara(s)) av.push(R.GG[d] + " " + R.dm(s.data) + ": " + R.km(km) + " km, oltre il massimo feriale di " + R.km(maxF));
     if (d === 5 && km > maxL + 0.05) av.push("Lungo di " + R.km(km) + " km (oltre " + R.km(maxL) + "): va bene solo poche volte");
     if (d === 6 && reg.domenicaLibera !== false && km > 0 && !R.isGara(s) && !gareDate.has(s.data)) av.push("Domenica " + R.dm(s.data) + " non è libera");
-    if (R.isQualita(s)) q++;
+    // il lungo del sabato (anche con blocchi o progressivo) non conta: le sedute di qualità sono quelle infrasettimanali
+    if (R.isQualita(s) && !R.isGara(s) && !/lungo/i.test(s.tipo || "") && !(d === 5 && km >= 15)) q++;
     (s.parti || []).forEach(p => { if (p.t === "def" && p.km > maxDef) av.push(R.dm(s.data) + ": defaticamento di " + R.km(p.km) + " km (max " + R.km(maxDef) + ")"); });
     const P = s.parti || [], iRip = P.map(p => p.t).lastIndexOf("rip");
     if (iRip >= 0 && P.slice(iRip + 1).some(p => p.t === "lento")) av.push(R.dm(s.data) + ": km lenti aggiunti dopo le ripetute");
   }
-  if (q > 2) av.push(q + " sedute di qualità (regola: 2)");
+  if (q > 2) av.push(q + " sedute di qualità in settimana, oltre al lungo (nelle regole ne hai messe 2)");
   return av;
 };
 
