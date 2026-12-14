@@ -318,7 +318,7 @@ function pPiano(m) {
   <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
   ${P && !P.incompleto && !busy && P.firma && P.firma !== firmaPiano() ? `<div class="banner">Hai cambiato obiettivo, regole o volume dopo aver creato il piano. I ritmi sono già aggiornati; per adattare anche le sedute aggiorna le prossime settimane.<div class="row"><button class="btn pri" id="agg">Aggiorna dalle prossime settimane</button><button class="btn" id="aggno">Lascia così</button></div></div>` : ""}
   ${P && P.incompleto && !busy ? `<p class="hint">Piano incompleto. ${progMsg()}.</p>` : ""}
-  ${P ? `<div id="weeks"></div>` : `<p class="hint">Nessun piano ancora: imposta obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}`;
+  ${P ? `<div id="weeks"></div>` : S.piani.length ? `<p class="hint">Nuovo piano: imposta qui sopra obiettivo e data di inizio, poi tocca "Crea il piano con l'IA". Il piano di prima è salvato in Piani.</p>` : `<p class="hint">Nessun piano ancora: imposta obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}`;
   $("#obtog").onclick = () => { obAperto = !aperto; pPiano(m); };
   $("#addg").onclick = () => garaForm();
   bindGare();
@@ -335,24 +335,29 @@ function pPiano(m) {
 }
 
 // ---------------- più piani e confronto ----------------
+const clona = x => JSON.parse(JSON.stringify(x));
+function mettiDaParte() { if (!S.piano) return; S.piani.push(Object.assign({}, S.piano, { nome: nomePiano(S.piano), obiettivo: clona(S.obiettivo) })); S.piano = null; }
+const obDi = P => P === S.piano ? S.obiettivo : P && P.obiettivo;
+const obTxt = P => { const o = obDi(P); if (!o) return "obiettivo non salvato"; return (titoloOb(o).trim() || "obiettivo da impostare") + (o.tipo !== "migliora" && o.tempo ? " in " + o.tempo : ""); };
 function nomePiano(P) { if (!P) return "nessuno"; return P.nome || (P.importato ? "Piano importato dal foglio" : "Piano dell'IA del " + C.dmy(new Date(P.creato || Date.now()).toISOString().slice(0, 10))); }
 function pianiForm() {
   const P = S.piano;
   modal(`<h2>I tuoi piani</h2>
     <p class="sub">Segui un piano alla volta: è quello che vedi in Allenamenti e che l'IA modifica. Gli altri restano salvati come sono, con le loro spunte.</p>
     <div class="glist">
-      ${P ? `<div class="grow"><div><b>${esc(nomePiano(P))}</b><small>quello che segui · ${dLung(P.inizio)} – ${dLung(P.fine)}${P.incompleto ? " · incompleto" : ""}</small></div>
+      ${P ? `<div class="grow"><div><b>${esc(nomePiano(P))}</b><small>quello che segui · ${dLung(P.inizio)} – ${dLung(P.fine)}${P.incompleto ? " · incompleto" : ""}<br>Obiettivo: ${esc(obTxt(P))}</small></div>
         <div class="gact"><button class="lnk" data-ren="-1">rinomina</button></div></div>` : ""}
-      ${S.piani.map((x, i) => `<div class="grow"><div><b>${esc(nomePiano(x))}</b><small>${dLung(x.inizio)} – ${dLung(x.fine)}${x.incompleto ? " · incompleto" : ""}</small></div>
+      ${S.piani.map((x, i) => `<div class="grow"><div><b>${esc(nomePiano(x))}</b><small>${dLung(x.inizio)} – ${dLung(x.fine)}${x.incompleto ? " · incompleto" : ""}<br>Obiettivo: ${esc(obTxt(x))}</small></div>
         <div class="gact"><button class="lnk" data-usa="${i}">segui questo</button><button class="lnk" data-ren="${i}">rinomina</button><button class="lnk warn" data-delp="${i}">elimina</button></div></div>`).join("")}
     </div>
-    <div class="row wrap" style="margin-top:12px">${P ? `<button class="btn pri" id="nuovo">Nuovo piano con l'IA (tieni questo)</button>` : ""}${P && S.piani.length ? `<button class="btn" id="vaiconf">Confronta</button>` : ""}<button class="btn" data-close>Chiudi</button></div>
-    ${P ? `<p class="sub">Il nuovo piano usa obiettivo, gare e regole attuali. Mentre lo crea diventa quello che vedi; per tornare al tuo tocca Piani → "segui questo".</p>` : ""}`, close => {
+    <div class="row wrap" style="margin-top:12px">${P ? `<button class="btn pri" id="nuovo">Nuovo piano, stesso obiettivo</button><button class="btn" id="nuovo2">Nuovo piano con un altro obiettivo</button>` : ""}${P && S.piani.length ? `<button class="btn" id="vaiconf">Confronta</button>` : ""}<button class="btn" data-close>Chiudi</button></div>
+    ${P ? `<p class="sub">Il piano che segui resta salvato com'è, con il suo obiettivo. Ogni piano ha il suo obiettivo; gare in programma, dati e regole sono i tuoi e valgono per tutti. Il nuovo piano diventa quello che vedi: per tornare al tuo tocca Piani → "segui questo".</p>` : ""}`, close => {
     $$("[data-usa]").forEach(b => b.onclick = () => {
       if (busy) return toast("Aspetta che finisca la generazione");
       const i = Number(b.dataset.usa), x = S.piani[i];
-      S.piani.splice(i, 1); if (S.piano) S.piani.splice(i, 0, Object.assign({}, S.piano, { nome: nomePiano(S.piano) }));
-      S.piano = x; save(true); close(); toast("Ora segui: " + nomePiano(x)); render();
+      S.piani.splice(i, 1); if (S.piano) S.piani.splice(i, 0, Object.assign({}, S.piano, { nome: nomePiano(S.piano), obiettivo: clona(S.obiettivo) }));
+      if (x.obiettivo) S.obiettivo = merge(DEF().obiettivo, x.obiettivo); delete x.obiettivo;
+      S.piano = x; obAperto = null; save(true); close(); toast("Ora segui: " + nomePiano(x)); render();
     });
     $$("[data-ren]").forEach(b => b.onclick = () => {
       const i = Number(b.dataset.ren), x = i < 0 ? S.piano : S.piani[i];
@@ -365,6 +370,11 @@ function pianiForm() {
       S.piani.splice(i, 1); save(true); close(); pianiForm(); render();
     });
     if ($("#nuovo")) $("#nuovo").onclick = () => { close(); genera(false, null, true); };
+    if ($("#nuovo2")) $("#nuovo2").onclick = () => {
+      if (busy) return toast("Aspetta che finisca la generazione");
+      close(); mettiDaParte(); S.obiettivo.note = ""; obAperto = true; save(true); nav("piano");
+      toast("Imposta il nuovo obiettivo, poi tocca \"Crea il piano con l'IA\"");
+    };
     if ($("#vaiconf")) $("#vaiconf").onclick = () => { close(); nav("confronto"); };
   });
 }
@@ -410,6 +420,7 @@ function pConfronto(m) {
   const media = (t, n) => n ? C.km(C.rhu(t / n, 1)) : "–";
   m.innerHTML = `<section class="card"><h2>Confronto</h2>
     <div class="grid"><label class="fl"><span>Piano A</span><select id="ca">${opt(confSel[0])}</select></label><label class="fl"><span>Piano B</span><select id="cb">${opt(confSel[1])}</select></label></div>
+    <div class="tiles"><div class="tile"><small>Obiettivo A</small><span>${esc(obTxt(A))}</span></div><div class="tile"><small>Obiettivo B</small><span>${esc(obTxt(B))}</span></div></div>
     <div class="tiles"><div class="tile"><small>Media km/settimana</small><b>${media(totA, nA)} / ${media(totB, nB)}</b><small>A / B</small></div>
     <div class="tile"><small>Sedute di qualità (oltre al lungo)</small><b>${qA} / ${qB}</b><small>A / B in tutto</small></div></div>
     <p class="hint">${comune ? "Settimane in comune ai due piani: dal " + dLung(da) + " al " + dLung(a) + "." : "I due piani non hanno settimane in comune: li vedi uno dopo l'altro."}</p>
@@ -834,7 +845,7 @@ async function genera(continua, daLunedi, nuovo) {
   }
   if (!C.ritmi(S.atleta, S.regole, S.obiettivo)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
   if (!gkey) return askKey();
-  if (nuovo && S.piano) { S.piani.push(Object.assign({}, S.piano, { nome: nomePiano(S.piano) })); S.piano = null; save(true); }
+  if (nuovo && S.piano) { mettiDaParte(); save(true); }
   gStop = new AbortController(); tieniAcceso(true);
   const t0 = Date.now(), tick = setInterval(() => { if (busy) progress(busy.replace(/ \(\d+ s\)$/, "") + " (" + Math.round((Date.now() - t0) / 1000) + " s)"); }, 1000);
   try {
