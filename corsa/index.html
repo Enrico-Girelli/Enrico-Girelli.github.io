@@ -93,7 +93,10 @@ pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;mar
 @keyframes r{to{transform:rotate(360deg)}}
 .gl{margin:6px 0;padding-left:18px}.gl li{margin:6px 0}
 .diff{border-top:1px solid var(--line);padding:10px 0;font-size:14px}.old{color:var(--mut);text-decoration:line-through;text-decoration-color:rgba(127,127,127,.5)}.new{color:#1d7a46}
-@media (prefers-color-scheme:dark){.new,.ok{color:#5cc28a}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .new,:root:not([data-theme=light]) .ok{color:#5cc28a}}
+:root[data-theme=dark] .new,:root[data-theme=dark] .ok{color:#5cc28a}
+.tsel{display:flex;gap:6px;flex-wrap:wrap}.tsel button{flex:1}.tsel button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .res{margin-top:10px;font-size:14px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
 .ov[hidden]{display:none}
@@ -117,9 +120,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <main class="wrap view" id="main"></main>
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="calc.js?v=15"></script>
-<script src="app.js?v=15"></script>
-<script src="fb.js?v=15" defer></script>
+<script>(function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();</script>
+<script src="calc.js?v=16"></script>
+<script src="app.js?v=16"></script>
+<script src="fb.js?v=16" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>

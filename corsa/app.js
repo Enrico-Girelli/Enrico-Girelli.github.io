@@ -79,6 +79,12 @@ function zoneFC() {
 const PAGES = [["piano", "Allenamenti"], ["ia", "Modifiche IA"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
 let page = localStorage.getItem("corsa-pagina") || "piano";
 function nav(p) { page = p; localStorage.setItem("corsa-pagina", p); render(); window.scrollTo(0, 0); }
+const temaAtt = () => { try { const t = localStorage.getItem("tema"); return t === "light" || t === "dark" ? t : "auto"; } catch (e) { return "auto"; } };
+function setTema(t) {
+  try { if (t === "auto") localStorage.removeItem("tema"); else localStorage.setItem("tema", t); } catch (e) {}
+  if (t === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", t);
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-tema]"); if (!b) return; setTema(b.dataset.tema); document.querySelectorAll("[data-tema]").forEach(x => x.classList.toggle("on", x === b)); });
 function render() {
   $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button role="tab" data-p="${k}" aria-selected="${k === page}">${n}</button>`).join("");
   $$("#tabs button").forEach(b => b.onclick = () => nav(b.dataset.p));
@@ -162,6 +168,9 @@ function pDati(m) {
     ${field(r, "tapisMax", "Velocità massima (km/h)", { im: "decimal" })}${field(r, "trotto", "Trotto nei recuperi (km/h)", { im: "decimal" })}
     ${field(r, "pendenza", "Pendenza (%)", { im: "decimal" })}${field(r, "primoKm", "Primo km dei lenti a (km/h)", { im: "decimal", hint: "Vuoto per non usarlo" })}
   </div></section>
+  <section class="card"><h2>Aspetto</h2>
+    <div class="tsel">${[["auto", "Automatico"], ["light", "Chiaro"], ["dark", "Scuro"]].map(([k, l]) => `<button class="btn${temaAtt() === k ? " on" : ""}" data-tema="${k}">${l}</button>`).join("")}</div>
+    <p class="sub">Automatico segue il tema del telefono. La scelta vale anche per l'app Menu su questo telefono.</p></section>
   <section class="card"><h2>Account e IA</h2>
     <p id="cloud" class="sub"></p>
     <div class="row">${user ? `<span class="sub">Connesso come ${esc(user.email)}</span><button class="btn" id="logout">Esci</button>` : `<button class="btn" id="login">Accedi (stesso account del Menu)</button>`}</div>
