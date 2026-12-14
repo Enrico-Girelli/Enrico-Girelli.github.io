@@ -66,7 +66,8 @@ function modal(html, onopen) {
   if (onopen) onopen(close);
   return close;
 }
-const ctx = () => ({ reg: S.regole, ritmi: C.ritmi(S.atleta, S.regole, S.obiettivo), fc: zoneFC() });
+const ctx = () => ({ reg: S.regole, ritmi: C.ritmi(S.atleta, S.regole, S.obiettivo), fc: zoneFC(), prog: progPiano() });
+const progPiano = () => S.piano ? C.progressione(S.atleta, S.regole, S.obiettivo, S.piano.inizio > C.monday(oggi()) ? S.piano.inizio : C.monday(oggi()), fineObiettivo(S.obiettivo) || S.piano.fine) : null;
 function zoneFC() {
   const m = String(S.atleta.fcManuali || "").trim();
   if (m) { // formato "120-137, 138-155, 156-171, 172-180, 181"
@@ -204,6 +205,23 @@ function fcInfo() {
 }
 
 // ---------------- pagina Ritmi ----------------
+function progHtml() {
+  const pr = progPiano(), D = C.parseNum(S.atleta.rifKm);
+  const gara = [...S.gare].filter(g => g.data >= oggi()).sort((a, b) => a.data < b.data ? -1 : 1)[0];
+  const agg = `<p class="sub">Dopo ogni gara o test${gara ? " (la prossima: " + esc(gara.nome) + " del " + C.dm(gara.data) + ")" : ""} metti il nuovo tempo in Dati se è migliore: i ritmi di oggi ripartono da lì e la progressione si ricalcola da sola.</p>`;
+  if (!pr) return `<section class="card"><h2>Progressione prevista</h2><p class="sub">Per vedere come dovrebbero scendere i ritmi lungo il piano, metti almeno un tempo obiettivo (10 km, mezza o maratona) in Allenamenti → Obiettivo e gare, più veloce del tuo livello di oggi.</p>${agg}</section>`;
+  const righe = [], oggiL = C.monday(oggi());
+  for (let l = C.monday(pr.inizio); l <= pr.fine; l = C.add(l, 28)) righe.push(l);
+  if (righe[righe.length - 1] < C.monday(pr.arrivo)) righe.push(C.monday(pr.arrivo));
+  const cols = [["soglia", "Soglia 3+ km"], ["sogliaCorta", "Soglia corta"], ["r1000", "1000 m"], ["r400", "400 m"]];
+  const attuale = righe.filter(l => l <= oggiL).pop();
+  return `<section class="card"><h2>Progressione prevista</h2>
+    <p class="sub">I ritmi delle sedute restano quelli di oggi (dal tuo tempo di riferimento). Questa tabella mostra dove dovresti arrivare se migliori come da obiettivo: da ${C.km(D)} km in ${C.dur(pr.T0)} oggi a ${C.dur(pr.T1)}, in modo graduale fino a due settimane prima della fine del piano. Nelle sedute di qualità lo trovi alla voce "A questo punto del piano".</p>
+    <div class="tw"><table class="t"><thead><tr><th>Dal</th><th>${C.km(D)} km</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>
+    ${righe.map(l => { const r = pr.al(l); return `<tr${l === attuale ? ' class="ora"' : ""}><td>${C.dm(l)}</td><td>${C.dur(pr.tempoAl(l))}</td>${cols.map(c => `<td>${r.zone[c[0]].txt}</td>`).join("")}</tr>`; }).join("")}
+    </tbody></table></div>
+    <p class="sub">Media degli obiettivi riportata sui ${C.km(D)} km. Ritmo mezza e ritmo 10 km seguono già i tuoi tempi obiettivo, quindi non cambiano.</p>${agg}</section>`;
+}
 function pRitmi(m) {
   const rt = C.ritmi(S.atleta, S.regole, S.obiettivo), z = zoneFC();
   m.innerHTML = `
@@ -220,6 +238,7 @@ function pRitmi(m) {
   ${rt.equiv.map(([n, d, t]) => `<tr><td>${n}</td><td>${C.durH(t)}</td><td>${C.pace(t / d)}</td></tr>`).join("")}
   </tbody></table></div>` : `<p>Inserisci il tempo di riferimento nella pagina <a href="#" id="godati">Dati</a>.</p>`}
   </section>
+  ${rt && S.piano ? progHtml() : ""}
   ${z ? `<section class="card"><h2>Zone di frequenza cardiaca</h2><div class="tw"><table class="t"><tbody>
     ${[["z1", "Z1 rigenerante"], ["z2", "Z2 lento e lunghi facili"], ["z3", "Z3 ritmo maratona"], ["z4", "Z4 ritmo mezza / soglia"], ["z5", "Z5 sopra soglia"]].map(([k, n]) => `<tr><td>${n}</td><td>${z[k][0]}${z[k][1] ? "-" + z[k][1] : "+"}</td></tr>`).join("")}
   </tbody></table></div></section>` : ""}
@@ -521,9 +540,9 @@ const QUANDO = ["Mattina", "Pomeriggio"];
 const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomeriggio" : "Mattina";
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
-  const ta = C.tapis(s, c), tg = C.target(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
+  const ta = C.tapis(s, c), tg = C.target(s, c), pv = C.previsto(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
   const piano = `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
-    ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}
+    ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}${run && pv ? `<div class="slot prev"><span class="lab">A questo punto del piano</span><span>${esc(pv)}<small>Dove dovresti essere se migliori come da obiettivo: usalo solo se ti senti bene, se no resta sul ritmo sopra (nei lenti conta la FC).</small></span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
     ${run || s.forza || /forza/i.test(tipo) || (tipo && !/^(riposo|jolly)\b/i.test(tipo)) ? `<div class="slot"><span class="lab"></span><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label></div>` : ""}`;

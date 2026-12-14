@@ -87,6 +87,45 @@ R.ritmi = function (a, reg, ob) {
   };
 };
 
+// Progressione: dal tempo di riferimento di oggi al livello degli obiettivi.
+// Il livello obiettivo è la media dei tempi obiettivo riportati sulla distanza di riferimento (Riegel).
+// Si migliora in modo lineare dall'inizio del piano fino a 2 settimane prima della fine (scarico), poi si resta lì.
+R.progressione = function (a, reg, ob, inizio, fine) {
+  const D = R.parseNum(a.rifKm), T0 = R.parseTime(a.rifTempo), ex = R.parseNum(a.riegel) || 1.06;
+  if (!D || !T0 || !inizio || !fine) return null;
+  const og = R.obiettiviGara(ob), eq = [];
+  if (og.k10) eq.push(og.k10 * Math.pow(D / 10, ex));
+  if (og.hm) eq.push(og.hm * Math.pow(D / 21.0975, ex));
+  if (og.m) eq.push(og.m * Math.pow(D / 42.195, ex + 0.02));
+  if (!eq.length) return null;
+  const T1 = eq.reduce((s, x) => s + x, 0) / eq.length;
+  if (T1 >= T0 - 5) return null; // obiettivo già raggiunto o quasi: niente progressione
+  const arrivo = R.add(fine, -14), tot = Math.max(7, R.days(inizio, arrivo));
+  const tempoAl = data => { const f = Math.min(1, Math.max(0, R.days(inizio, data) / tot)); return T0 + (T1 - T0) * f; };
+  const cache = {};
+  const al = data => { const k = R.monday(data); if (!cache[k]) cache[k] = R.ritmi(Object.assign({}, a, { rifTempo: R.dur(tempoAl(k)) }), reg, ob); return cache[k]; };
+  return { D, T0, T1, inizio, arrivo, fine, tempoAl, al };
+};
+// zone di qualità di una seduta (ripetute e blocchi non lenti)
+R.zoneQualita = s => {
+  if (!s || s.imp || !s.parti) return [];
+  const k = [];
+  for (const p of s.parti) {
+    if (p.t === "rip") { if (p.fasi && p.fasi.length) p.fasi.forEach(f => k.push(R.ritmoRip(f.ritmo, f.m))); else k.push(R.ritmoRip(p.ritmo, p.m)); }
+    else if (p.t === "blocco") k.push(R.ritmoBlocco(p.ritmo));
+  }
+  return [...new Set(k)].filter(x => x !== "z1" && x !== "z2");
+};
+// "a questo punto del piano": ritmo previsto per le zone della seduta, solo dove è più veloce di oggi
+R.previsto = function (s, ctx) {
+  const pr = ctx.prog, rt = ctx.ritmi; if (!pr || !rt || !s || !s.data || R.isGara(s)) return "";
+  const rp = pr.al(s.data); if (!rp) return "";
+  let keys = R.zoneQualita(s);
+  if (!keys.length && s.parti && s.parti.some(p => p.t === "lento")) keys = s.parti.some(p => p.t === "lento" && zonaLento(p) === "z2") ? ["z2"] : ["z1"];
+  return keys.filter(k => rp.zone[k] && rt.zone[k] && rp.zone[k].txt !== rt.zone[k].txt && rp.zone[k].mid < rt.zone[k].mid)
+    .map(k => R.BREVI[k] + " " + rp.zone[k].txt + " (" + R.num1(rp.zone[k].kmh) + " km/h)").join(" | ");
+};
+
 // Frequenza cardiaca: zone dalla FC di soglia (stesse proporzioni delle zone Garmin concordate)
 R.zoneFC = lthr => { lthr = R.parseNum(lthr); if (!lthr) return null; const f = x => Math.round(lthr * x); return { z1: [f(0.663), f(0.757)], z2: [f(0.757) + 1, f(0.856)], z3: [f(0.856) + 1, f(0.945)], z4: [f(0.945) + 1, f(0.995)], z5: [f(0.995) + 1, null] }; };
 R.FC_PER = { z1: "z1", z2: "z2", maratona: "z3", mezza: "z4", soglia: "z4", sogliaCorta: "z4" };

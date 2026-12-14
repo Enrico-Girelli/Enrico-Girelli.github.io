@@ -115,6 +115,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .ctab .dif,.cgr .dif{background:color-mix(in srgb,var(--pea) 40%,var(--bg))}
 .cgr{display:grid;grid-template-columns:auto 1fr 1fr;gap:4px 8px;text-align:left;font-size:13px;padding:4px 0}.cgr span{padding:2px 4px;border-radius:6px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.tiles .tile b{font-size:20px}
+.slot.prev span small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.slot.prev{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+table.t tr.ora td{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
 </style>
 </head>
 <body>
@@ -128,9 +130,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
 <script>(function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();</script>
-<script src="calc.js?v=19"></script>
-<script src="app.js?v=19"></script>
-<script src="fb.js?v=19" defer></script>
+<script src="calc.js?v=21"></script>
+<script src="app.js?v=21"></script>
+<script src="fb.js?v=21" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
