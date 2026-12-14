@@ -486,10 +486,12 @@ function pBlocchi(m) {
     <p class="sub">Per ogni blocco scrivi la durata e il ritmo (4:15 = minuti al km) oppure la velocità (14,1 = km/h, come sul tapis). "Volte" ripete il blocco. Puoi aggiungerne quanti vuoi.</p>
     <div id="blks">${B.righe.map(riga).join("")}</div>
     <div class="bar"><button class="btn" id="badd">+ Aggiungi blocco</button><button class="btn" id="bclr">Svuota</button></div>
+    <label class="fl"><span>Durata totale dell'allenamento (facoltativa, per controllo)</span><input id="bdt" placeholder="es. 45:00" value="${esc(B.durTot || "")}"></label>
+    <div id="bchk"></div>
     <div class="tiles"><div class="tile"><small>Totale</small><b id="btot">–</b><small id="btot2"></small></div><div class="tile"><small>Ritmo medio</small><b id="bmed">–</b><small id="bmed2"></small></div></div>
   </section>
   <section class="card"><h2>Da Kinomap</h2>
-    <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però fare uno screenshot dell'allenamento (dal creatore di allenamenti o dall'app, dove si vedono i segmenti con durata e velocità) e caricarlo qui: l'IA legge i segmenti e li mette nei blocchi sopra. Controllali sempre prima di fidarti del totale.</p>
+    <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però caricare uno screenshot dell'allenamento: funziona bene se si vedono i numeri di ogni segmento (l'elenco dei segmenti nel creatore di allenamenti), male se c'è solo il grafico a barre. Se nello screenshot c'è la durata totale, l'app controlla che la somma torni; se non c'è, scrivila tu nel campo \"Durata totale\" sopra.</p>
     <div class="bar"><button class="btn pri" id="kimg">Carica screenshot</button><input type="file" id="kfile" accept="image/*" hidden></div>
     <p class="sub">Oppure incolla i segmenti, uno per riga (es. "5:00 11,2" oppure "3x 3:00 15 km/h"):</p>
     <textarea id="ktxt" rows="4" placeholder="10:00 11,2&#10;5x 3:00 15,0&#10;5x 1:30 10,5&#10;10:00 11,2"></textarea>
@@ -500,7 +502,11 @@ function pBlocchi(m) {
     let s = 0, km = 0; B.righe.forEach((b, i) => { const r = kmBlocco(b); s += r.s; km += r.km; const e = $(`[data-km="${i}"]`); if (e) e.textContent = r.km ? C.num(r.km, 2) + " km" : "–"; const f = $(`[data-inf="${i}"]`); if (f) f.textContent = r.v ? C.pace(3600 / r.v) + "/km · " + C.num1(r.v) + " km/h" : ""; });
     $("#btot").textContent = km ? C.num(km, 2) + " km" : "–"; $("#btot2").textContent = s ? "in " + C.dur(s) : "";
     $("#bmed").textContent = km ? C.pace(s / km) + "/km" : "–"; $("#bmed2").textContent = km ? C.num1(km / s * 3600) + " km/h" : "";
+    const dt = durSec(B.durTot), diff = s - dt;
+    $("#bchk").innerHTML = dt && s && Math.abs(diff) > 5 ? `<div class="banner">La somma dei blocchi è ${C.dur(s)}, ma l'allenamento dura ${C.dur(dt)}: ${diff < 0 ? "mancano " + C.dur(-diff) : "ci sono " + C.dur(diff) + " in più"}. Controlla i blocchi (durate e "Volte"), soprattutto se vengono da uno screenshot.</div>`
+      : dt && s ? `<p class="sub ok">La somma dei blocchi torna con la durata totale (${C.dur(dt)}).</p>` : "";
   };
+  $("#bdt").addEventListener("input", e => { B.durTot = e.target.value; save(); tot(); });
   $$("#blks input").forEach(el => el.addEventListener("input", () => { const i = Number(el.closest(".blk").dataset.i); B.righe[i][el.dataset.k] = el.value; save(); tot(); }));
   $$("[data-rm]").forEach(b => b.onclick = () => { B.righe.splice(Number(b.dataset.rm), 1); save(); pBlocchi(m); });
   $$("[data-dup]").forEach(b => b.onclick = () => { const i = Number(b.dataset.dup); B.righe.splice(i + 1, 0, Object.assign({}, B.righe[i])); save(); pBlocchi(m); });
@@ -525,10 +531,17 @@ function pBlocchi(m) {
     $("#kres").textContent = "Leggo lo screenshot...";
     try {
       const data = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = ko; r.readAsDataURL(f); });
-      const o = await gemini(`Questa è un'immagine di un allenamento strutturato per tapis roulant (Kinomap o simile). Elenca i segmenti nell'ordine in cui compaiono, con durata e velocità.
-Se ci sono ripetizioni (es. "x5" o blocchi ripetuti) usa "rip". Se un segmento ha il passo (min/km) invece della velocità, metti il passo in "vel" come "m:ss". Se la velocità è in km/h, metti il numero con la virgola (es. "14,5"). Ignora l'inclinazione. Non inventare segmenti che non vedi.
-Rispondi SOLO con JSON: {"segmenti":[{"nome":"breve, es. Riscaldamento","dur":"m:ss oppure h:mm:ss","vel":"14,5 oppure 4:08","rip":1}],"note":"eventuali dubbi"}`, null, { mime: f.type || "image/jpeg", data });
-      metti(o.segmenti || [], "screenshot"); if (o.note) toast(String(o.note).slice(0, 200));
+      const o = await gemini(`Leggi questa immagine di un allenamento strutturato per tapis roulant (Kinomap o simile) e trascrivi i segmenti.
+REGOLE:
+- Usa SOLO numeri scritti nell'immagine (etichette, elenchi, tabelle, didascalie del grafico). Non stimare mai durate o velocità dall'altezza o dalla larghezza delle barre.
+- Se un segmento nel grafico non ha i suoi numeri scritti, non inventarlo: segnalalo in "dubbi".
+- Ordine: dall'inizio alla fine. Ogni segmento ripetuto va scritto una volta con "rip" uguale al numero di ripetizioni SOLO se l'immagine indica esplicitamente la ripetizione (es. "x5", "5 volte", "Ripeti 5"); se invece i segmenti sono tutti disegnati/elencati uno per uno, scrivili uno per uno con rip 1. Non contare due volte la stessa cosa.
+- Una serie che alterna veloce e recupero (es. "5x [3:00 a 15 + 1:30 a 10,5]") scrivila come due segmenti consecutivi, entrambi con rip 5.
+- "dur" nel formato m:ss o h:mm:ss. "vel" in km/h con la virgola (es. "14,5"); se è scritto un passo min/km, metti "m:ss". Ignora l'inclinazione.
+- "totale": la durata totale dell'allenamento se è scritta nell'immagine (es. "45:00", "1h05"), altrimenti "".
+Rispondi SOLO con JSON: {"totale":"m:ss o h:mm:ss o vuoto","segmenti":[{"nome":"breve","dur":"m:ss","vel":"14,5","rip":1}],"dubbi":"cosa non si leggeva bene, o vuoto"}`, null, { mime: f.type || "image/jpeg", data });
+      if (o.totale && durSec(o.totale)) B.durTot = String(o.totale);
+      metti(o.segmenti || [], "screenshot"); if (o.dubbi) setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Dubbi dell'IA: " + String(o.dubbi).slice(0, 300); }, 50);
     } catch (err) { $("#kres").textContent = "Non sono riuscito a leggerlo: " + err.message; }
     e.target.value = "";
   };
