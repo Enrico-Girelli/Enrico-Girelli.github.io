@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612141826";
+window.APPV="202612141837";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612141826" defer></script>
+<script src="fb.js?v=202612141837" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -892,7 +892,7 @@ async function saveInviato(ds,pasto,meta,mode,oldDesc){try{const v=await readInv
    if(old)rec=Object.assign({},old,{rows:(old.rows||[]).concat(meta.rows)})}
   const rn=i>0?i+1:Math.max(v.length,1)+1;await call("update_values",{spreadsheetId:SID,range:"'"+INV+"'!A"+rn,values:[["'"+ds,pasto,rec.nome||"",JSON.stringify(rec)]]})}catch(e){}}
 let lastGia="";
-const AIBOX=open=>{const inner='<textarea id="dtxt" rows="3" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Es. pizza margherita intera, una birra media, metà tiramisù — oppure fai una foto"></textarea><div id="dphotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div><div class="bar" style="margin:8px 0 0"><label class="btn" style="cursor:pointer">📷 Foto del piatto<input type="file" id="dphoto" accept="image/*" multiple hidden></label><button type="button" class="btn pri" id="dai">Stima quantità e valori</button></div><p class="sub" id="daimsg" role="status" style="margin:6px 0 0"></p>';
+const AIBOX=open=>{const inner='<textarea id="dtxt" rows="3" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Es. pizza margherita intera, una birra media, metà tiramisù — oppure fai una foto"></textarea><div id="dphotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div><div class="bar" style="margin:8px 0 0"><label class="btn" style="cursor:pointer">📷 Scatta una foto<input type="file" id="dcam" accept="image/*" capture="environment" hidden></label><label class="btn" style="cursor:pointer">🖼 Dalla galleria<input type="file" id="dphoto" accept="image/*" multiple hidden></label><button type="button" class="btn pri" id="dai">Stima quantità e valori</button></div><p class="sub" id="daimsg" role="status" style="margin:6px 0 0"></p>';
  return open?'<div class="fld" style="border:1px solid var(--line);border-radius:14px;padding:12px"><label for="dtxt">Mangiato fuori o a occhio? Descrivi cosa hai mangiato</label>'+inner+'</div>':'<details class="fld" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600;color:var(--leafd)">Hai mangiato anche altro? Descrivilo e stimo quantità e valori</summary><div style="margin-top:8px">'+inner+'<small style="color:var(--mut)">Gli alimenti stimati si aggiungono a quelli della lista qui sotto.</small></div></details>'};
 function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&mode.edit?mode.edit:null;
  const d=m.date?parseYmd(m.date):addDays(parseYmd(wk),GIORNI.indexOf(g)),pasto=PORD.includes(pa)?pa:"Cena",p=byId(m.pid),ric=!add&&!!(p&&p.ric&&p.val&&p.val.g)&&!(edit&&!edit.dn);
@@ -942,7 +942,7 @@ function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&
  if($("#dreset"))$("#dreset").onclick=()=>{dropDraft();openDiario(g,pa,m)};
  const newRowFor=fn=>{const empty=rowEls().find(r=>!r.querySelector('[data-k=n]').value.trim());let row=empty;if(!row){$("#dil").insertAdjacentHTML("beforeend",dRow({n:"",q:"",u:"g"}));row=$("#dil").lastElementChild}fn(row)};
  let dImgs=[];const dThumbs=()=>{const b=$("#dphotos");if(b)b.innerHTML=dImgs.map((d,i)=>'<span style="position:relative"><img src="data:image/jpeg;base64,'+d+'" alt="Foto '+(i+1)+'" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"><button type="button" data-px="'+i+'" aria-label="Togli la foto" style="position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:#333;color:#fff">×</button></span>').join("")};
- if($("#dphoto")){$("#dphoto").onchange=async e=>{for(const f of [...e.target.files]){if(!/^image\//.test(f.type))continue;try{dImgs.push(await shrinkImg(f))}catch(err){}}e.target.value="";dThumbs();if(dImgs.length)$("#daimsg").textContent="Foto pronta"+(dImgs.length>1?"":"")+": se vuoi aggiungi una nota (es. «ne ho mangiato metà»), poi tocca Stima.";};
+ if($("#dphoto")){$("#dcam").onchange=$("#dphoto").onchange=async e=>{for(const f of [...e.target.files]){if(!/^image\//.test(f.type))continue;try{dImgs.push(await shrinkImg(f))}catch(err){}}e.target.value="";dThumbs();if(dImgs.length)$("#daimsg").textContent="Foto pronta"+(dImgs.length>1?"":"")+": se vuoi aggiungi una nota (es. «ne ho mangiato metà»), poi tocca Stima.";};
   $("#dphotos").onclick=e=>{const x=e.target.dataset&&e.target.dataset.px;if(x!=null){dImgs.splice(+x,1);dThumbs()}}}
  if($("#dai"))$("#dai").onclick=async()=>{const t=$("#dtxt").value.trim(),msg=$("#daimsg");if(!t&&!dImgs.length){msg.textContent="Scrivi cosa hai mangiato oppure fai una foto.";return}
   $("#dai").disabled=true;msg.textContent=dImgs.length?"Guardo la foto e stimo quantità e valori…":"Stimo quantità e valori…";
