@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612111228";
+window.APPV="202612140700";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612111228" defer></script>
+<script src="fb.js?v=202612140700" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -411,10 +411,19 @@ function dishFor(nome,pa){const n=String(nome||"").split("\n")[0].trim(),k=n.toL
  let p=S.piatti.find(x=>x.nome.trim().toLowerCase()===k);if(p)return p;
  lastNewDish=p={id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nome:n,pasto:pastoFor(pa),tipo:"Veloce",prot:"",note:"Creato dal menù: aggiungi gli ingredienti",ric:"",porz:"",val:null,ingr:[]};S.piatti.push(p);save("Piatti","Ingredienti");return p}
 function linkFreeMeals(){let ch=false;setTimeout(()=>{lastNewDish=null},0);S.menu.forEach(m=>{if(m.pid||!m.nome)return;const d=dishFor(m.nome,m.pasto);if(d){m.pid=d.id;m.nome=d.nome;ch=true}});if(ch)save("Menu")}
+// se cambi un pasto già registrato nel diario (oggi o prima), riapro l'invio al diario con il piatto nuovo: sostituisce la riga
+async function diaryAfterChange(w,g,pa,old){if(!mcp||CFG.diario===false||!PORD.includes(pa))return;
+ const d=addDays(parseYmd(w),GIORNI.indexOf(g));if(ymd(d)>ymd(new Date()))return;
+ let rows;try{rows=(await call("get_values",{spreadsheetId:DIARIO,range:"Pasti!A1:C5000"})).values||[]}catch(e){return}
+ const ds=dmy(d),r=rows.find((x,i)=>i>0&&x[0]===ds&&x[1]===pa);if(!r)return;
+ setTimeout(()=>{if($("#ov")&&!$("#ov").hidden&&$("#dwrap"))return;const m=slot(w,g,pa);if(!m)return;
+  openDiario(g,pa,{...m,date:ymd(d),replace:true});
+  const h=$("#dwrap h2");const gb=()=>{if($("#dgia"))$("#dgia").hidden=true};gb();setTimeout(gb,600);setTimeout(gb,1500);const art=/^(Colazione|Cena)/.test(pa)?"la ":/^Spuntino/.test(pa)?"lo ":"il ";if(h)h.insertAdjacentHTML("afterend",'<div class="banner" style="margin-bottom:10px">Nel diario '+art+esc(pa.toLowerCase())+" del "+esc(ds)+" era ancora «"+esc(String(r[2]||old.nome).slice(0,120))+"». Controlla le quantità del piatto nuovo e tocca <b>Invia al diario</b>: lo sostituisco.</div>")},450)}
 function setSlot(g,pa,pid,nome,noUndo){if(!pid&&nome){const d=dishFor(nome,pa);if(d){pid=d.id;nome=d.nome}}const w=wk,o=slot(w,g,pa),old=o?{pid:o.pid,nome:o.nome}:null;
  if(old&&old.nome===nome&&(old.pid||"")===(pid||""))return;
  S.menu=S.menu.filter(m=>!(m.wk===w&&m.g===g&&m.pasto===pa));if(nome)S.menu.push({wk:w,g,pasto:pa,pid:pid||"",nome});
  S.menu.sort((a,b)=>a.wk.localeCompare(b.wk)||GIORNI.indexOf(a.g)-GIORNI.indexOf(b.g)||PASTI.indexOf(a.pasto)-PASTI.indexOf(b.pasto));save("Menu");render();
+ if(old&&nome&&!noUndo)diaryAfterChange(w,g,pa,old);
  if(old){saveStoMenu(w,g,pa,old);if(!noUndo)toastUndo((nome?"Cambiato":"Tolto")+": "+g.toLowerCase()+" "+pa.toLowerCase()+" (prima: "+old.nome+")",()=>{const k=wk;wk=w;setSlot(g,pa,old.pid,old.nome,true);wk=k;render();toast("Rimesso: "+old.nome)})}}
 const mealOf=pa=>pa==="Pranzo"?"Pranzo":pa==="Colazione"?"Colazione":pa.startsWith("Spuntino")?"Spuntino":"Cena";
 function fits(p,g,pa){const meal=mealOf(pa);if(meal==="Colazione"||meal==="Spuntino")return p.pasto===meal;const we=GIORNI.indexOf(g)>4;return (p.pasto===meal||p.pasto==="Entrambi")&&(we||p.tipo!=="Weekend")}
@@ -966,7 +975,7 @@ function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&
   const nm=free?(($("#dnm")||{}).value||"").trim():m.nome;
   if(!nm){const a=rows.map(fq);if(a.length)a[0]=a[0].charAt(0).toUpperCase()+a[0].slice(1);return a.join(", ")+(c?" + "+c:"")}
   return nm+": "+rows.map(fq).join(", ")+(c?" + "+c:"")};
- $("#dsend").onclick=()=>{recalc();if(!$("#dsend").disabled)sendDiario($("#dd").value,$("#dp").value,desc(),cur,add?"merge":edit?"replace":null,{nome:free?((($("#dnm")||{}).value||"").trim()||"Pasto libero"):m.nome,pid:m.pid||"",free:free||undefined,dc:add?{e:0,d:0}:cafN(),dn:ric?$("#dn").value:"",rows:rowEls().map(el=>({n:el.querySelector('[data-k=n]').value.trim(),q:el.querySelector('[data-k=q]').value.trim(),u:el.querySelector('[data-k=u]').value,qb:el.querySelector('[data-k=q]').placeholder==="q.b."})).filter(r=>r.n)})};
+ $("#dsend").onclick=()=>{recalc();if(!$("#dsend").disabled)sendDiario($("#dd").value,$("#dp").value,desc(),cur,add?"merge":edit||m.replace?"replace":null,{nome:free?((($("#dnm")||{}).value||"").trim()||"Pasto libero"):m.nome,pid:m.pid||"",free:free||undefined,dc:add?{e:0,d:0}:cafN(),dn:ric?$("#dn").value:"",rows:rowEls().map(el=>({n:el.querySelector('[data-k=n]').value.trim(),q:el.querySelector('[data-k=q]').value.trim(),u:el.querySelector('[data-k=u]').value,qb:el.querySelector('[data-k=q]').placeholder==="q.b."})).filter(r=>r.n)})};
  if(!add&&mcp&&online)(async()=>{const b=$("#dgia");b.hidden=false;b.innerHTML='<span>Controllo se questo pasto è già nel diario…</span>';
  try{const ds=dmy(parseYmd($("#dd").value)),pp=$("#dp").value;const r=await call("get_values",{spreadsheetId:DIARIO,range:"Pasti!A1:C5000"});
   if(!document.body.contains(b))return;
