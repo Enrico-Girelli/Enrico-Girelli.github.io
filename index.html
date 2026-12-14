@@ -262,14 +262,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612141425";
+window.APPV="202612141826";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612141425" defer></script>
+<script src="fb.js?v=202612141826" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -649,18 +649,18 @@ function portionRows(m){const p=byId(m.pid);if(!p||!p.ingr.some(i=>i.n))return[{
 function localSplit(t){return t.split(/,|\s+con\s+|\s+e\s+|\s+ed\s+|\s+al\s+|\s+alla\s+|\s+allo\s+|\s+ai\s+|\s+alle\s+/i).map(x=>x.trim()).filter(Boolean).map(n=>({n:n.charAt(0).toUpperCase()+n.slice(1),q:"",u:"g"}))}
 function dRow(r){return '<div class="drow"><div class="ing" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;margin:0"><input data-k="n" list="alimlist" placeholder="Ingrediente" style="grid-column:1/-1" value="'+esc(r.n)+'"><input data-k="q" inputmode="decimal" placeholder="'+(r.qb?"q.b.":"Q.tà")+'" value="'+esc(r.q===""?"":String(r.q).replace(".",","))+'"><select data-k="u">'+uopts(r.u)+'</select><button type="button" class="x" aria-label="Togli">×</button></div><div class="dst"></div></div>'}
 function ensureList(){let d=document.getElementById("alimlist");if(!d){d=document.createElement("datalist");d.id="alimlist";document.body.appendChild(d)}d.innerHTML=ricFoods().map(f=>'<option value="'+esc(f.n)+'" label="dal tuo ricettario">').join("")+ALIM.map(f=>'<option value="'+esc(f.n)+'">').join("")+COMF.map(f=>'<option value="'+esc(f.n)+'" label="dalla comunità">').join("")}
-async function estimateMeal(text){const names=ALIM.map(f=>f.n).join("; ");
- const prompt="Una persona italiana (alimentazione "+DIETA_TXT+") descrive quello che ha mangiato, spesso fuori casa: \""+text+"\".\nStima gli alimenti e le quantità realistiche di UNA persona adulta per ciascuno, in grammi (bevande in ml come grammi). Se un piatto è composto (es. pizza, lasagne, panino) puoi lasciarlo come un unico alimento con il suo peso totale.\nSe un alimento corrisponde a uno di questa tabella usa ESATTAMENTE quel nome e non dare i valori: "+names+".\nPer gli alimenti che non sono nella tabella dai i valori nutrizionali medi per 100 g (piatti tipici italiani da ristorante o pizzeria).\nRispondi SOLO con JSON: {\"titolo\":\"titolo breve del pasto\",\"alimenti\":[{\"n\":\"nome\",\"g\":numero,\"tabella\":true|false,\"v\":{\"kcal\":n,\"prot\":n,\"carb\":n,\"zuc\":n,\"grassi\":n,\"saturi\":n,\"fibre\":n,\"sale\":n} oppure null}]}";
+async function estimateMeal(text,imgs){const names=ALIM.map(f=>f.n).join("; ");imgs=imgs||[];
+ const prompt=(imgs.length?"Una persona italiana (alimentazione "+DIETA_TXT+") ti manda "+(imgs.length>1?imgs.length+" foto":"una foto")+" di quello che ha mangiato (un piatto, un pasto o un prodotto)"+(text?", con questa nota: \""+text+"\"":"")+".\nGuarda bene la foto: riconosci ogni alimento e stima il peso di quello che si vede, usando come riferimento piatto (circa 26 cm), posate, bicchieri, mani e confezioni. Se si vede un'etichetta o una confezione, usa il prodotto e il peso indicati. Se nella foto c'è più cibo di quanto mangia una persona (es. una teglia), stima la porzione di UNA persona e dillo nel titolo.\nStima gli alimenti":"Una persona italiana (alimentazione "+DIETA_TXT+") descrive quello che ha mangiato, spesso fuori casa: \""+text+"\".\nStima gli alimenti")+" e le quantità realistiche di UNA persona adulta per ciascuno, in grammi (bevande in ml come grammi). Se un piatto è composto (es. pizza, lasagne, panino) puoi lasciarlo come un unico alimento con il suo peso totale.\nSe un alimento corrisponde a uno di questa tabella usa ESATTAMENTE quel nome e non dare i valori: "+names+".\nPer gli alimenti che non sono nella tabella dai i valori nutrizionali medi per 100 g (piatti tipici italiani da ristorante o pizzeria).\nRispondi SOLO con JSON: {\"titolo\":\"titolo breve del pasto\",\"alimenti\":[{\"n\":\"nome\",\"g\":numero,\"tabella\":true|false,\"v\":{\"kcal\":n,\"prot\":n,\"carb\":n,\"zuc\":n,\"grassi\":n,\"saturi\":n,\"fibre\":n,\"sale\":n} oppure null}]}";
  let o=null;
  if(!GAS){try{const sample=await window.claude.use("sample");if(sample)o=await sample.json(prompt)}catch(e){}}
- else{let last="",quota=false;for(const m of GMODELS){let r;try{r=await run("gemini",m,{contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{responseMimeType:"application/json"}})}catch(e){if(/CHIAVE_MANCANTE/.test(e&&e.message||""))throw{message:"CHIAVE_MANCANTE"};last=e&&e.message||"";continue}
+ else{let last="",quota=false;for(const m of GMODELS){let r;try{r=await run("gemini",m,{contents:[{role:"user",parts:[{text:prompt},...imgs.map(d=>({inline_data:{mime_type:"image/jpeg",data:d}}))]}],generationConfig:{responseMimeType:"application/json"}})}catch(e){if(/CHIAVE_MANCANTE/.test(e&&e.message||""))throw{message:"CHIAVE_MANCANTE"};last=e&&e.message||"";continue}
    if(r.code===429){quota=true;continue}if(r.code!==200){last="Gemini ("+r.code+")";continue}
    try{const j=JSON.parse(r.text),txt=(((j.candidates||[])[0]||{}).content||{}).parts.map(p=>p.text||"").join(""),a=txt.indexOf("{"),b=txt.lastIndexOf("}");o=JSON.parse(txt.slice(a,b+1));break}catch(e){last="risposta non leggibile"}}
   if(!o)throw{message:quota?"QUOTA":last||"nessuna risposta"}}
  if(!o||!Array.isArray(o.alimenti))throw{message:"nessuna risposta"};
  const nn=v=>v==null||v===""?null:Number(String(v).replace(",","."));
  const items=o.alimenti.filter(x=>x&&x.n).map(x=>{let f=ALIM.find(a=>a.n.toLowerCase()===String(x.n).toLowerCase())||(x.tabella?matchFood(x.n):null);
-  if(!f&&x.v&&nn(x.v.kcal)!=null){const sale=nn(x.v.sale);f=saveProduct({nome:String(x.n),marca:"",src:"Stima AI da descrizione: da verificare",v:{kcal:nn(x.v.kcal),prot:nn(x.v.prot),carb:nn(x.v.carb),zuc:nn(x.v.zuc),grassi:nn(x.v.grassi),saturi:nn(x.v.saturi),fibre:nn(x.v.fibre),sodio:sale==null?null:Math.round(sale*393)}})}
+  if(!f&&x.v&&nn(x.v.kcal)!=null){const sale=nn(x.v.sale);f=saveProduct({nome:String(x.n),marca:"",src:imgs.length?"Stima AI da foto: da verificare":"Stima AI da descrizione: da verificare",v:{kcal:nn(x.v.kcal),prot:nn(x.v.prot),carb:nn(x.v.carb),zuc:nn(x.v.zuc),grassi:nn(x.v.grassi),saturi:nn(x.v.saturi),fibre:nn(x.v.fibre),sodio:sale==null?null:Math.round(sale*393)}})}
   return{n:f?f.n:String(x.n),q:x.g==null?"":Math.round(nn(x.g)),u:"g"}});
  return{titolo:o.titolo||"",items}}
 async function splitDish(nome,after){const box=$("#dil");box.innerHTML='<p class="sub">Scompongo il piatto negli ingredienti…</p>';let list=null;
@@ -892,7 +892,7 @@ async function saveInviato(ds,pasto,meta,mode,oldDesc){try{const v=await readInv
    if(old)rec=Object.assign({},old,{rows:(old.rows||[]).concat(meta.rows)})}
   const rn=i>0?i+1:Math.max(v.length,1)+1;await call("update_values",{spreadsheetId:SID,range:"'"+INV+"'!A"+rn,values:[["'"+ds,pasto,rec.nome||"",JSON.stringify(rec)]]})}catch(e){}}
 let lastGia="";
-const AIBOX=open=>{const inner='<textarea id="dtxt" rows="3" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Es. pizza margherita intera, una birra media, metà tiramisù"></textarea><div class="bar" style="margin:8px 0 0"><button type="button" class="btn pri" id="dai">Stima quantità e valori</button></div><p class="sub" id="daimsg" role="status" style="margin:6px 0 0"></p>';
+const AIBOX=open=>{const inner='<textarea id="dtxt" rows="3" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Es. pizza margherita intera, una birra media, metà tiramisù — oppure fai una foto"></textarea><div id="dphotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"></div><div class="bar" style="margin:8px 0 0"><label class="btn" style="cursor:pointer">📷 Foto del piatto<input type="file" id="dphoto" accept="image/*" multiple hidden></label><button type="button" class="btn pri" id="dai">Stima quantità e valori</button></div><p class="sub" id="daimsg" role="status" style="margin:6px 0 0"></p>';
  return open?'<div class="fld" style="border:1px solid var(--line);border-radius:14px;padding:12px"><label for="dtxt">Mangiato fuori o a occhio? Descrivi cosa hai mangiato</label>'+inner+'</div>':'<details class="fld" style="border:1px solid var(--line);border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600;color:var(--leafd)">Hai mangiato anche altro? Descrivilo e stimo quantità e valori</summary><div style="margin-top:8px">'+inner+'<small style="color:var(--mut)">Gli alimenti stimati si aggiungono a quelli della lista qui sotto.</small></div></details>'};
 function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&mode.edit?mode.edit:null;
  const d=m.date?parseYmd(m.date):addDays(parseYmd(wk),GIORNI.indexOf(g)),pasto=PORD.includes(pa)?pa:"Cena",p=byId(m.pid),ric=!add&&!!(p&&p.ric&&p.val&&p.val.g)&&!(edit&&!edit.dn);
@@ -941,14 +941,17 @@ function openDiario(g,pa,m,mode){ensureList();const add=mode==="add",edit=mode&&
  else if(!add&&!ric&&!free&&(!p||!p.ingr.filter(i=>i.n).length))splitDish(m.nome,()=>{addCond();recalc()});
  if($("#dreset"))$("#dreset").onclick=()=>{dropDraft();openDiario(g,pa,m)};
  const newRowFor=fn=>{const empty=rowEls().find(r=>!r.querySelector('[data-k=n]').value.trim());let row=empty;if(!row){$("#dil").insertAdjacentHTML("beforeend",dRow({n:"",q:"",u:"g"}));row=$("#dil").lastElementChild}fn(row)};
- if($("#dai"))$("#dai").onclick=async()=>{const t=$("#dtxt").value.trim(),msg=$("#daimsg");if(!t){msg.textContent="Scrivi prima cosa hai mangiato.";return}
-  $("#dai").disabled=true;msg.textContent="Stimo quantità e valori…";
-  try{const r=await estimateMeal(t);if(!document.body.contains(msg))return;
+ let dImgs=[];const dThumbs=()=>{const b=$("#dphotos");if(b)b.innerHTML=dImgs.map((d,i)=>'<span style="position:relative"><img src="data:image/jpeg;base64,'+d+'" alt="Foto '+(i+1)+'" style="width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"><button type="button" data-px="'+i+'" aria-label="Togli la foto" style="position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:12px;border:0;background:#333;color:#fff">×</button></span>').join("")};
+ if($("#dphoto")){$("#dphoto").onchange=async e=>{for(const f of [...e.target.files]){if(!/^image\//.test(f.type))continue;try{dImgs.push(await shrinkImg(f))}catch(err){}}e.target.value="";dThumbs();if(dImgs.length)$("#daimsg").textContent="Foto pronta"+(dImgs.length>1?"":"")+": se vuoi aggiungi una nota (es. «ne ho mangiato metà»), poi tocca Stima.";};
+  $("#dphotos").onclick=e=>{const x=e.target.dataset&&e.target.dataset.px;if(x!=null){dImgs.splice(+x,1);dThumbs()}}}
+ if($("#dai"))$("#dai").onclick=async()=>{const t=$("#dtxt").value.trim(),msg=$("#daimsg");if(!t&&!dImgs.length){msg.textContent="Scrivi cosa hai mangiato oppure fai una foto.";return}
+  $("#dai").disabled=true;msg.textContent=dImgs.length?"Guardo la foto e stimo quantità e valori…":"Stimo quantità e valori…";
+  try{const r=await estimateMeal(t,dImgs);dImgs=[];dThumbs();if(!document.body.contains(msg))return;
    const keep=rowEls().filter(el=>{const v=el.querySelector('[data-k=n]').value.trim(),q=el.querySelector('[data-k=q]').value.trim();return v&&!(q!==""&&num(q)===0)});
    $("#dil").innerHTML=keep.map(el=>el.outerHTML).join("")+r.items.map(dRow).join("");addCond();
    if(r.titolo&&$("#dnm")&&!$("#dnm").value.trim())$("#dnm").value=r.titolo;$("#dtxt").value="";recalc();
    msg.textContent="Ho aggiunto "+r.items.length+" alimenti stimati alla lista: controlla e correggi le quantità. Puoi descrivere altro e stimarlo di nuovo. Gli alimenti nuovi li ho salvati tra i tuoi alimenti come «stima da verificare».";}
-  catch(e){const m2=String(e&&e.message||e);msg.textContent=m2==="QUOTA"?"La chiave gratuita di Gemini ha finito le richieste per ora: inserisci gli alimenti a mano o riprova più tardi.":/CHIAVE_MANCANTE/.test(m2)?"Manca la chiave Gemini: inseriscila da ⚙ Impostazioni.":"Non sono riuscito a stimare ("+m2+"). Inserisci gli alimenti a mano o riprova."}
+  catch(e){const m2=String(e&&e.message||e);msg.textContent=m2==="QUOTA"?"La chiave gratuita di Gemini ha finito le richieste per ora: inserisci gli alimenti a mano o riprova più tardi.":/CHIAVE_MANCANTE/.test(m2)?(FBM?"Per stimare serve l'IA: attivala con la guida (⚙ Impostazioni → Intelligenza artificiale).":"Manca la chiave Gemini: inseriscila da ⚙ Impostazioni."):"Non sono riuscito a stimare ("+m2+"). Inserisci gli alimenti a mano o riprova."}
   finally{if(document.body.contains($("#dai")||document.body))$("#dai")&&($("#dai").disabled=false)}};
  $("#dweb").onclick=()=>newRowFor(row=>webSearch("",row,()=>{recalc();const qi=row.querySelector('[data-k=q]');if(qi){qi.focus();qi.select()}}));
  $("#dmine").onclick=()=>newRowFor(row=>{row.querySelector('[data-k=n]').value="";pickMine(row,()=>{recalc();const qi=row.querySelector('[data-k=q]');if(qi){qi.focus()}})});
