@@ -14,6 +14,7 @@ const DEF = () => ({
   atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "",
     rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
+  piani: [],
   regole: { corsa: [false, true, true, true, true, true, false], nQualita: 2, giornoQ1: 1, giornoQ2: 3, giornoQ3: 4, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
     forzaA: "Forza A: Forza Strutturale (Gambe e Parte Alta)", giornoA: 0,
     forzaB: "Forza B: Power Core & Glutei", giornoB: "mercoledì o giovedì",
@@ -89,7 +90,7 @@ function render() {
   $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button role="tab" data-p="${k}" aria-selected="${k === page}">${n}</button>`).join("");
   $$("#tabs button").forEach(b => b.onclick = () => nav(b.dataset.p));
   const m = $("#main");
-  ({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA })[page](m);
+  (({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA, confronto: pConfronto })[page] || pPiano)(m);
   statoCloud();
 }
 
@@ -306,6 +307,8 @@ function pPiano(m) {
     <div class="bar"><button class="btn" id="addg">+ Aggiungi gara</button></div>
   </section>
   </div>
+  ${P || S.piani.length ? `<div class="pianobar"><div><span class="lab">Piano che segui</span><b>${esc(nomePiano(P))}</b>${S.piani.length ? `<small>${S.piani.length} ${S.piani.length === 1 ? "altro piano salvato" : "altri piani salvati"}</small>` : ""}</div>
+    <div class="row"><button class="btn" id="piani">Piani</button>${S.piani.length && P ? `<button class="btn" id="conf">Confronto</button>` : ""}</div></div>` : ""}
   <div class="bar">
     ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
     <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
@@ -324,9 +327,100 @@ function pPiano(m) {
   if (busy) progress(busy);
   if ($("#csv")) $("#csv").onclick = csv;
   $("#impx").onclick = importaForm;
+  if ($("#piani")) $("#piani").onclick = pianiForm;
+  if ($("#conf")) $("#conf").onclick = () => nav("confronto");
   if ($("#agg")) $("#agg").onclick = () => genera(false, C.monday(C.add(oggi(), 7)));
   if ($("#aggno")) $("#aggno").onclick = () => { S.piano.firma = firmaPiano(); save(); pPiano(m); };
   if (P) renderWeeks();
+}
+
+// ---------------- più piani e confronto ----------------
+function nomePiano(P) { if (!P) return "nessuno"; return P.nome || (P.importato ? "Piano importato dal foglio" : "Piano dell'IA del " + C.dmy(new Date(P.creato || Date.now()).toISOString().slice(0, 10))); }
+function pianiForm() {
+  const P = S.piano;
+  modal(`<h2>I tuoi piani</h2>
+    <p class="sub">Segui un piano alla volta: è quello che vedi in Allenamenti e che l'IA modifica. Gli altri restano salvati come sono, con le loro spunte.</p>
+    <div class="glist">
+      ${P ? `<div class="grow"><div><b>${esc(nomePiano(P))}</b><small>quello che segui · ${dLung(P.inizio)} – ${dLung(P.fine)}${P.incompleto ? " · incompleto" : ""}</small></div>
+        <div class="gact"><button class="lnk" data-ren="-1">rinomina</button></div></div>` : ""}
+      ${S.piani.map((x, i) => `<div class="grow"><div><b>${esc(nomePiano(x))}</b><small>${dLung(x.inizio)} – ${dLung(x.fine)}${x.incompleto ? " · incompleto" : ""}</small></div>
+        <div class="gact"><button class="lnk" data-usa="${i}">segui questo</button><button class="lnk" data-ren="${i}">rinomina</button><button class="lnk warn" data-delp="${i}">elimina</button></div></div>`).join("")}
+    </div>
+    <div class="row wrap" style="margin-top:12px">${P ? `<button class="btn pri" id="nuovo">Nuovo piano con l'IA (tieni questo)</button>` : ""}${P && S.piani.length ? `<button class="btn" id="vaiconf">Confronta</button>` : ""}<button class="btn" data-close>Chiudi</button></div>
+    ${P ? `<p class="sub">Il nuovo piano usa obiettivo, gare e regole attuali. Mentre lo crea diventa quello che vedi; per tornare al tuo tocca Piani → "segui questo".</p>` : ""}`, close => {
+    $$("[data-usa]").forEach(b => b.onclick = () => {
+      if (busy) return toast("Aspetta che finisca la generazione");
+      const i = Number(b.dataset.usa), x = S.piani[i];
+      S.piani.splice(i, 1); if (S.piano) S.piani.splice(i, 0, Object.assign({}, S.piano, { nome: nomePiano(S.piano) }));
+      S.piano = x; save(true); close(); toast("Ora segui: " + nomePiano(x)); render();
+    });
+    $$("[data-ren]").forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.ren), x = i < 0 ? S.piano : S.piani[i];
+      const n = prompt("Nome del piano", nomePiano(x)); if (n == null || !n.trim()) return;
+      x.nome = n.trim(); save(true); close(); pianiForm(); if (page === "piano" || page === "confronto") render();
+    });
+    $$("[data-delp]").forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.delp), x = S.piani[i];
+      if (!confirm("Eliminare \"" + nomePiano(x) + "\"? Non si può annullare.")) return;
+      S.piani.splice(i, 1); save(true); close(); pianiForm(); render();
+    });
+    if ($("#nuovo")) $("#nuovo").onclick = () => { close(); genera(false, null, true); };
+    if ($("#vaiconf")) $("#vaiconf").onclick = () => { close(); nav("confronto"); };
+  });
+}
+let confSel = null;
+function statSett(P, lun) {
+  const r = { km: 0, q: 0, lungo: 0, gare: [], giorni: [] };
+  if (!P || !P.giorni) return r;
+  for (let i = 0; i < 7; i++) {
+    const d = C.add(lun, i), g = P.giorni[d], s = g ? Object.assign({ data: d }, g) : { data: d, parti: [] };
+    const km = C.kmSeduta(s) + kmExtra(s); r.km += km;
+    const tipo = C.tipo(s, S.regole), lungo = /lungo/i.test(s.tipo || "") || (i === 5 && km >= 15);
+    if (C.isGara(s)) r.gare.push(s.tipo || "gara"); else if (lungo) r.lungo = Math.max(r.lungo, km); else if (C.isQualita(s)) r.q++;
+    const cat = C.isGara(s) ? "gara" : lungo ? "lungo" : C.isQualita(s) ? "q" : km > 0 ? "corsa" : "no";
+    r.giorni.push({ d, tipo, km, cat });
+  }
+  r.km = C.rhu(r.km, 1);
+  return r;
+}
+function pConfronto(m) {
+  const tutti = [S.piano, ...S.piani].filter(Boolean);
+  if (tutti.length < 2) { m.innerHTML = `<section class="card"><h2>Confronto</h2><p class="hint">Serve almeno un altro piano salvato. Vai in Allenamenti → Piani → "Nuovo piano con l'IA".</p><button class="btn" id="back">Torna agli allenamenti</button></section>`; $("#back").onclick = () => nav("piano"); return; }
+  if (!confSel || confSel[0] >= tutti.length || confSel[1] >= tutti.length || confSel[0] === confSel[1]) confSel = [0, 1];
+  const [A, B] = [tutti[confSel[0]], tutti[confSel[1]]];
+  const opt = sel => tutti.map((x, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>${esc(nomePiano(x))}${x === S.piano ? " (segui)" : ""}</option>`).join("");
+  let da = C.monday(A.inizio > B.inizio ? A.inizio : B.inizio), a = A.fine < B.fine ? A.fine : B.fine;
+  const comune = da <= a; if (!comune) { da = C.monday(A.inizio < B.inizio ? A.inizio : B.inizio); a = A.fine > B.fine ? A.fine : B.fine; }
+  const oggiL = C.monday(oggi()), sett = [];
+  for (let l = da; l <= a; l = C.add(l, 7)) sett.push(l);
+  let totA = 0, totB = 0, qA = 0, qB = 0, nA = 0, nB = 0;
+  const righe = sett.map(l => {
+    const x = statSett(A, l), y = statSett(B, l);
+    if (x.km) { totA += x.km; qA += x.q; nA++; } if (y.km) { totB += y.km; qB += y.q; nB++; }
+    const dk = C.rhu(y.km - x.km, 1), diffKm = Math.abs(dk) >= 5, diffQ = x.q !== y.q, diffL = Math.abs(y.lungo - x.lungo) >= 3;
+    const cella = (s, alt, w) => `<td class="${w ? "dif" : ""}">${s}</td>`;
+    const gare = [...new Set(x.gare.concat(y.gare))];
+    return `<tr class="${l === oggiL ? "ora" : ""}" data-w="${l}"><td><b>${C.dm(l)}</b>${gare.length ? `<br><small class="g">${esc(gare.join(", "))}</small>` : ""}</td>
+      ${cella(x.km ? C.km(x.km) : "–")}${cella(y.km ? C.km(y.km) : "–", 0, diffKm)}
+      ${cella(x.q)}${cella(y.q, 0, diffQ)}
+      ${cella(x.lungo ? C.km(x.lungo) : "–")}${cella(y.lungo ? C.km(y.lungo) : "–", 0, diffL)}</tr>
+      <tr class="det" data-dw="${l}" hidden><td colspan="7"><div class="cgr"><b></b><b>${esc(nomePiano(A))}</b><b>${esc(nomePiano(B))}</b>
+      ${x.giorni.map((g, i) => { const h = y.giorni[i], dv = g.cat !== h.cat || Math.abs(g.km - h.km) >= 2; return `<span>${C.GG[i]} ${C.dm(g.d)}</span><span>${esc(g.tipo)}${g.km ? " · " + C.km(g.km) + " km" : ""}</span><span class="${dv ? "dif" : ""}">${esc(h.tipo)}${h.km ? " · " + C.km(h.km) + " km" : ""}</span>`; }).join("")}</div></td></tr>`;
+  }).join("");
+  const media = (t, n) => n ? C.km(C.rhu(t / n, 1)) : "–";
+  m.innerHTML = `<section class="card"><h2>Confronto</h2>
+    <div class="grid"><label class="fl"><span>Piano A</span><select id="ca">${opt(confSel[0])}</select></label><label class="fl"><span>Piano B</span><select id="cb">${opt(confSel[1])}</select></label></div>
+    <div class="tiles"><div class="tile"><small>Media km/settimana</small><b>${media(totA, nA)} / ${media(totB, nB)}</b><small>A / B</small></div>
+    <div class="tile"><small>Sedute di qualità (oltre al lungo)</small><b>${qA} / ${qB}</b><small>A / B in tutto</small></div></div>
+    <p class="hint">${comune ? "Settimane in comune ai due piani: dal " + dLung(da) + " al " + dLung(a) + "." : "I due piani non hanno settimane in comune: li vedi uno dopo l'altro."}</p>
+    <p class="hint">In giallo le differenze di B rispetto ad A: almeno 5 km in settimana, un numero diverso di qualità o 3 km di lungo. Tocca una settimana per vedere i giorni affiancati: lì è in giallo il giorno con un tipo di seduta diverso (qualità, lungo, lenta, riposo) o almeno 2 km di differenza.</p>
+    <div class="ctab"><table><thead><tr><th>Sett.</th><th>Km A</th><th>Km B</th><th>Q A</th><th>Q B</th><th>Lungo A</th><th>Lungo B</th></tr></thead><tbody>${righe}</tbody></table></div>
+    <div class="bar"><button class="btn" id="back">Torna agli allenamenti</button><button class="btn" id="piani2">Piani</button></div></section>`;
+  $("#ca").onchange = e => { confSel = [Number(e.target.value), confSel[1]]; if (confSel[0] === confSel[1]) confSel[1] = confSel[0] ? 0 : 1; pConfronto(m); };
+  $("#cb").onchange = e => { confSel = [confSel[0], Number(e.target.value)]; if (confSel[0] === confSel[1]) confSel[0] = confSel[1] ? 0 : 1; pConfronto(m); };
+  $$("tr[data-w]").forEach(r => r.onclick = () => { const t = $(`tr[data-dw="${r.dataset.w}"]`); t.hidden = !t.hidden; });
+  $("#back").onclick = () => nav("piano"); $("#piani2").onclick = pianiForm;
+  const o = $("tr.ora"); if (o) setTimeout(() => o.scrollIntoView({ block: "center" }), 50);
 }
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
@@ -731,7 +825,7 @@ function progress(t, err) {
 }
 const progMsg = () => { const P = S.piano; if (!P || !P.daFare) return ""; const tot = P.totSett || 0; return "Settimane pronte: " + (tot - P.daFare.length) + " di " + tot; };
 
-async function genera(continua, daLunedi) {
+async function genera(continua, daLunedi, nuovo) {
   const o = S.obiettivo;
   if (busy) return;
   if (!continua) {
@@ -740,6 +834,7 @@ async function genera(continua, daLunedi) {
   }
   if (!C.ritmi(S.atleta, S.regole, S.obiettivo)) { toast("Prima inserisci il tempo di riferimento"); return nav("dati"); }
   if (!gkey) return askKey();
+  if (nuovo && S.piano) { S.piani.push(Object.assign({}, S.piano, { nome: nomePiano(S.piano) })); S.piano = null; save(true); }
   gStop = new AbortController(); tieniAcceso(true);
   const t0 = Date.now(), tick = setInterval(() => { if (busy) progress(busy.replace(/ \(\d+ s\)$/, "") + " (" + Math.round((Date.now() - t0) / 1000) + " s)"); }, 1000);
   try {
