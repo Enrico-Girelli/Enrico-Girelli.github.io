@@ -105,10 +105,13 @@ function field(obj, key, label, opt = {}) {
   else inp = `<input id="${id}" type="${opt.type || "text"}" inputmode="${opt.im || "text"}" value="${esc(v)}" placeholder="${esc(opt.ph || "")}">`;
   setTimeout(() => {
     const el = document.getElementById(id); if (!el) return;
-    el.addEventListener(opt.check || opt.select ? "change" : "input", () => {
-      obj[key] = opt.check ? el.checked : opt.select && opt.num ? Number(el.value) : el.value;
-      save(); if (opt.onchange) opt.onchange();
-    });
+    const leggi = () => { obj[key] = opt.check ? el.checked : opt.select && opt.num ? Number(el.value) : el.value; };
+    if (opt.check || opt.select) el.addEventListener("change", () => { leggi(); save(); if (opt.onchange) opt.onchange(); });
+    else {
+      // a ogni tasto salva soltanto: ridisegnare la pagina chiuderebbe la tastiera
+      el.addEventListener("input", () => { leggi(); save(); });
+      if (opt.onchange) el.addEventListener("change", () => { leggi(); opt.onchange(); });
+    }
   });
   return `<label class="${opt.check ? "chk" : "fl"}${opt.wide ? " wide" : ""}"><span>${label}</span>${inp}${opt.hint ? `<small>${opt.hint}</small>` : ""}</label>`;
 }
@@ -117,6 +120,24 @@ const GSEL = C.GIORNI.map((g, i) => [i, g]);
 const giorniCorsa = () => { const a = Array.isArray(S.regole.corsa) && S.regole.corsa.length === 7 ? S.regole.corsa : [false, true, true, true, true, true, false]; return [0, 1, 2, 3, 4, 5, 6].filter(i => a[i]); };
 
 // ---------------- pagina Dati ----------------
+function regoleHtml(r, titolo, nota) {
+  return `  <section class="card"><h2>${titolo || "Settimana tipo e regole"}</h2>${nota ? `<p class="hint">${nota}</p>` : ""}
+    <div class="fl wide"><span>Giorni di corsa (<b id="ncorsa">${giorniCorsa().length}</b> a settimana)</span>
+      <div class="dsel">${C.GG.map((g, i) => `<label><input type="checkbox" data-gc="${i}" ${giorniCorsa().includes(i) ? "checked" : ""}><span>${g}</span></label>`).join("")}</div>
+      <small>Negli altri giorni niente corsa: solo forza o riposo. Le gare in calendario valgono sempre.</small></div>
+    <div class="grid">
+    ${field(r, "nQualita", "Sedute di qualità a settimana (oltre al lungo)", { select: [[1, "1"], [2, "2"], [3, "3"]], num: 1, onchange: () => render() })}<div></div>
+    ${field(r, "giornoQ1", "Qualità 1 (ripetute)", { select: GSEL.slice(0, 6), num: 1 })}${nQ() >= 2 ? field(r, "giornoQ2", "Qualità 2 (tempo / ripetute lunghe)", { select: GSEL.slice(0, 6), num: 1 }) : ""}${nQ() >= 3 ? field(r, "giornoQ3", "Qualità 3", { select: GSEL.slice(0, 6), num: 1 }) : ""}
+    ${field(r, "giornoLungo", "Giorno del lungo", { select: GSEL, num: 1 })}
+    ${field(r, "domenicaLibera", "Domenica libera per le gare (jolly)", { check: 1 })}
+    ${field(r, "maxFeriale", "Massimo km in settimana", { im: "decimal" })}${field(r, "lungoMax", "Lungo normale fino a (km)", { im: "decimal" })}
+    ${field(r, "lungoExtra", "Lungo massimo, poche volte (km)", { im: "decimal" })}${field(r, "defMax", "Defaticamento massimo (km)", { im: "decimal" })}
+    ${field(r, "noteIA", "Altre regole per l'IA", { area: true, rows: 5, wide: true })}
+  </div></section>`;
+}
+function bindGC() {
+  $$("[data-gc]").forEach(el => el.onchange = () => { const a = [0, 1, 2, 3, 4, 5, 6].map(i => !!(document.querySelector('[data-gc="' + i + '"]') || {}).checked); if (!a.some(Boolean)) { el.checked = true; return toast("Serve almeno un giorno di corsa"); } S.regole.corsa = a; save(); $("#ncorsa").textContent = giorniCorsa().length; });
+}
 function pDati(m) {
   const a = S.atleta, r = S.regole;
   m.innerHTML = `
@@ -147,19 +168,7 @@ function pDati(m) {
     ${field(a, "kmPicco", "Picco occasionale (km)", { im: "decimal" })}
     ${field(a, "note", "Note sull'atleta per l'IA", { area: true, wide: true, ph: "Infortuni passati, sensazioni, impegni fissi..." })}
   </div></section>
-  <section class="card"><h2>Settimana tipo e regole</h2>
-    <div class="fl wide"><span>Giorni di corsa (<b id="ncorsa">${giorniCorsa().length}</b> a settimana)</span>
-      <div class="dsel">${C.GG.map((g, i) => `<label><input type="checkbox" data-gc="${i}" ${giorniCorsa().includes(i) ? "checked" : ""}><span>${g}</span></label>`).join("")}</div>
-      <small>Negli altri giorni niente corsa: solo forza o riposo. Le gare in calendario valgono sempre.</small></div>
-    <div class="grid">
-    ${field(r, "nQualita", "Sedute di qualità a settimana (oltre al lungo)", { select: [[1, "1"], [2, "2"], [3, "3"]], num: 1, onchange: () => render() })}<div></div>
-    ${field(r, "giornoQ1", "Qualità 1 (ripetute)", { select: GSEL.slice(0, 6), num: 1 })}${nQ() >= 2 ? field(r, "giornoQ2", "Qualità 2 (tempo / ripetute lunghe)", { select: GSEL.slice(0, 6), num: 1 }) : ""}${nQ() >= 3 ? field(r, "giornoQ3", "Qualità 3", { select: GSEL.slice(0, 6), num: 1 }) : ""}
-    ${field(r, "giornoLungo", "Giorno del lungo", { select: GSEL, num: 1 })}
-    ${field(r, "domenicaLibera", "Domenica libera per le gare (jolly)", { check: 1 })}
-    ${field(r, "maxFeriale", "Massimo km in settimana", { im: "decimal" })}${field(r, "lungoMax", "Lungo normale fino a (km)", { im: "decimal" })}
-    ${field(r, "lungoExtra", "Lungo massimo, poche volte (km)", { im: "decimal" })}${field(r, "defMax", "Defaticamento massimo (km)", { im: "decimal" })}
-    ${field(r, "noteIA", "Altre regole per l'IA", { area: true, rows: 5, wide: true })}
-  </div></section>
+  ${regoleHtml(r)}
   <section class="card"><h2>Forza</h2><div class="grid">
     ${field(r, "forzaA", "Forza A", { wide: true })}${field(r, "giornoA", "Giorno Forza A", { select: GSEL, num: 1 })}
     ${field(r, "forzaB", "Forza B", { wide: true })}${field(r, "giornoB", "Giorno Forza B", { ph: "mercoledì o giovedì" })}
@@ -179,7 +188,7 @@ function pDati(m) {
     <div class="row"><button class="btn" id="setkey">${gkey ? "Cambia chiave" : "Inserisci chiave"}</button></div>
   </section>`;
   rifInfo(); fcInfo();
-  $$("[data-gc]").forEach(el => el.onchange = () => { const a = [0, 1, 2, 3, 4, 5, 6].map(i => !!(document.querySelector('[data-gc="' + i + '"]') || {}).checked); if (!a.some(Boolean)) { el.checked = true; return toast("Serve almeno un giorno di corsa"); } S.regole.corsa = a; save(); $("#ncorsa").textContent = giorniCorsa().length; });
+  bindGC();
   if ($("#logout")) $("#logout").onclick = async () => { await window.FBC.logout(); localStorage.removeItem(LSM); location.reload(); };
   if ($("#login")) $("#login").onclick = () => loginScreen(true);
   $("#setkey").onclick = askKey;
@@ -301,6 +310,7 @@ function pPiano(m) {
     ${field(o, "inizio", "Inizio preparazione", { type: "date", hint: "Vuoto = lunedì prossimo (" + C.dmy(inizioDef) + ")", onchange: () => pPiano(m) })}
     ${field(o, "note", "Note per l'IA", { area: true, wide: true, ph: "Es. punto a correre la seconda metà più forte; settimana del 10/1 sono in viaggio..." })}
   </div>${nSett ? `<p class="hint">${nSett} settimane di preparazione${mig ? ", fino a domenica " + C.dmy(fineOb) + ". L'ultima domenica è pensata per un test a tutta (o una gara, se la aggiungi)" : ""}.</p>` : ""}</section>
+  ${regoleHtml(S.regole, "Settimana tipo di questo piano", "Giorni di corsa, qualità e lungo valgono per il piano che segui (sono anche in Dati). Ogni piano salvato tiene i suoi.")}
   <section class="card"><h2>Gare in programma</h2>
     <p class="hint">Importanza A = gara importante (scarico prima), B = allenante ma da correre bene, C = solo allenamento. "Ricalcola" rifà solo le settimane vicine alla gara.</p>
     <div id="gare">${garaLista()}</div>
@@ -318,9 +328,9 @@ function pPiano(m) {
   <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
   ${P && !P.incompleto && !busy && P.firma && P.firma !== firmaPiano() ? `<div class="banner">Hai cambiato obiettivo, regole o volume dopo aver creato il piano. I ritmi sono già aggiornati; per adattare anche le sedute aggiorna le prossime settimane.<div class="row"><button class="btn pri" id="agg">Aggiorna dalle prossime settimane</button><button class="btn" id="aggno">Lascia così</button></div></div>` : ""}
   ${P && P.incompleto && !busy ? `<p class="hint">Piano incompleto. ${progMsg()}.</p>` : ""}
-  ${P ? `<div id="weeks"></div>` : S.piani.length ? `<p class="hint">Nuovo piano: imposta qui sopra obiettivo e data di inizio, poi tocca "Crea il piano con l'IA". Il piano di prima è salvato in Piani.</p>` : `<p class="hint">Nessun piano ancora: imposta obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}`;
+  ${P ? `<div id="weeks"></div>` : S.piani.length ? `<p class="hint">Nuovo piano: imposta qui sopra obiettivo, data di inizio e settimana tipo (giorni di corsa, qualità, lungo), poi tocca "Crea il piano con l'IA". Il piano di prima è salvato in Piani.</p>` : `<p class="hint">Nessun piano ancora: imposta obiettivo e gare, poi lascia che l'IA prepari le tabelle.</p>`}`;
   $("#obtog").onclick = () => { obAperto = !aperto; pPiano(m); };
-  $("#addg").onclick = () => garaForm();
+  $("#addg").onclick = () => garaForm(); bindGC();
   bindGare();
   $("#gen").onclick = () => genera();
   if ($("#gcont")) $("#gcont").onclick = () => genera(true);
@@ -336,7 +346,9 @@ function pPiano(m) {
 
 // ---------------- più piani e confronto ----------------
 const clona = x => JSON.parse(JSON.stringify(x));
-function mettiDaParte() { if (!S.piano) return; S.piani.push(Object.assign({}, S.piano, { nome: nomePiano(S.piano), obiettivo: clona(S.obiettivo) })); S.piano = null; }
+const KREG = ["corsa", "nQualita", "giornoQ1", "giornoQ2", "giornoQ3", "giornoLungo", "domenicaLibera", "maxFeriale", "lungoMax", "lungoExtra", "defMax", "noteIA"];
+const regDi = () => { const o = {}; KREG.forEach(k => { if (S.regole[k] !== undefined) o[k] = clona(S.regole[k]); }); return o; };
+function mettiDaParte() { if (!S.piano) return; S.piani.push(Object.assign({}, S.piano, { nome: nomePiano(S.piano), obiettivo: clona(S.obiettivo), regole: regDi() })); S.piano = null; }
 const obDi = P => P === S.piano ? S.obiettivo : P && P.obiettivo;
 const obTxt = P => { const o = obDi(P); if (!o) return "obiettivo non salvato"; return (titoloOb(o).trim() || "obiettivo da impostare") + (o.tipo !== "migliora" && o.tempo ? " in " + o.tempo : ""); };
 function nomePiano(P) { if (!P) return "nessuno"; return P.nome || (P.importato ? "Piano importato dal foglio" : "Piano dell'IA del " + C.dmy(new Date(P.creato || Date.now()).toISOString().slice(0, 10))); }
@@ -351,12 +363,13 @@ function pianiForm() {
         <div class="gact"><button class="lnk" data-usa="${i}">segui questo</button><button class="lnk" data-ren="${i}">rinomina</button><button class="lnk warn" data-delp="${i}">elimina</button></div></div>`).join("")}
     </div>
     <div class="row wrap" style="margin-top:12px">${P ? `<button class="btn pri" id="nuovo">Nuovo piano, stesso obiettivo</button><button class="btn" id="nuovo2">Nuovo piano con un altro obiettivo</button>` : ""}${P && S.piani.length ? `<button class="btn" id="vaiconf">Confronta</button>` : ""}<button class="btn" data-close>Chiudi</button></div>
-    ${P ? `<p class="sub">Il piano che segui resta salvato com'è, con il suo obiettivo. Ogni piano ha il suo obiettivo; gare in programma, dati e regole sono i tuoi e valgono per tutti. Il nuovo piano diventa quello che vedi: per tornare al tuo tocca Piani → "segui questo".</p>` : ""}`, close => {
+    ${P ? `<p class="sub">Il piano che segui resta salvato com'è, con il suo obiettivo. Ogni piano ha il suo obiettivo e la sua settimana tipo (giorni di corsa, qualità, lungo); gare in programma, dati, forza e tapis valgono per tutti. Il nuovo piano diventa quello che vedi: per tornare al tuo tocca Piani → "segui questo".</p>` : ""}`, close => {
     $$("[data-usa]").forEach(b => b.onclick = () => {
       if (busy) return toast("Aspetta che finisca la generazione");
       const i = Number(b.dataset.usa), x = S.piani[i];
-      S.piani.splice(i, 1); if (S.piano) S.piani.splice(i, 0, Object.assign({}, S.piano, { nome: nomePiano(S.piano), obiettivo: clona(S.obiettivo) }));
+      S.piani.splice(i, 1); if (S.piano) S.piani.splice(i, 0, Object.assign({}, S.piano, { nome: nomePiano(S.piano), obiettivo: clona(S.obiettivo), regole: regDi() }));
       if (x.obiettivo) S.obiettivo = merge(DEF().obiettivo, x.obiettivo); delete x.obiettivo;
+      if (x.regole) Object.assign(S.regole, x.regole); delete x.regole;
       S.piano = x; obAperto = null; save(true); close(); toast("Ora segui: " + nomePiano(x)); render();
     });
     $$("[data-ren]").forEach(b => b.onclick = () => {
@@ -373,7 +386,7 @@ function pianiForm() {
     if ($("#nuovo2")) $("#nuovo2").onclick = () => {
       if (busy) return toast("Aspetta che finisca la generazione");
       close(); mettiDaParte(); S.obiettivo.note = ""; obAperto = true; save(true); nav("piano");
-      toast("Imposta il nuovo obiettivo, poi tocca \"Crea il piano con l'IA\"");
+      toast("Imposta obiettivo e settimana tipo, poi tocca \"Crea il piano con l'IA\"");
     };
     if ($("#vaiconf")) $("#vaiconf").onclick = () => { close(); nav("confronto"); };
   });
