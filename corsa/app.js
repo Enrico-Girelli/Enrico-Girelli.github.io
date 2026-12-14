@@ -15,6 +15,7 @@ const DEF = () => ({
     rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
   piani: [],
+  blocchi: { righe: [] },
   regole: { corsa: [false, true, true, true, true, true, false], nQualita: 2, giornoQ1: 1, giornoQ2: 3, giornoQ3: 4, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
     forzaA: "Forza A: Forza Strutturale (Gambe e Parte Alta)", giornoA: 0,
     forzaB: "Forza B: Power Core & Glutei", giornoB: "mercoledì o giovedì",
@@ -78,7 +79,7 @@ function zoneFC() {
 }
 
 // ---------------- navigazione ----------------
-const PAGES = [["piano", "Allenamenti"], ["ia", "Modifiche IA"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
+const PAGES = [["piano", "Allenamenti"], ["ia", "IA"], ["blocchi", "Blocchi"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
 let page = localStorage.getItem("corsa-pagina") || "piano";
 function nav(p) { page = p; localStorage.setItem("corsa-pagina", p); render(); window.scrollTo(0, 0); }
 const temaAtt = () => { try { const t = localStorage.getItem("tema"); return t === "light" || t === "dark" ? t : "auto"; } catch (e) { return "auto"; } };
@@ -91,7 +92,7 @@ function render() {
   $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button role="tab" data-p="${k}" aria-selected="${k === page}">${n}</button>`).join("");
   $$("#tabs button").forEach(b => b.onclick = () => nav(b.dataset.p));
   const m = $("#main");
-  (({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA, confronto: pConfronto })[page] || pPiano)(m);
+  (({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA, confronto: pConfronto, blocchi: pBlocchi })[page] || pPiano)(m);
   statoCloud();
 }
 
@@ -465,6 +466,74 @@ function pConfronto(m) {
   $("#back").onclick = () => nav("piano"); $("#piani2").onclick = pianiForm;
   const o = $("tr.ora"); if (o) setTimeout(() => o.scrollIntoView({ block: "center" }), 50);
 }
+
+// ---------------- calcolatore a blocchi (e Kinomap) ----------------
+// "4:15" = ritmo al km; "14,1" = km/h. Durata "5", "5:00" o "1:05:00" (minuti se è un numero solo).
+const durSec = t => { t = String(t || "").trim(); if (!t) return 0; if (/^\d+([.,]\d+)?$/.test(t)) return Math.round(C.parseNum(t) * 60); return C.parseTime(t) || 0; };
+const velKmh = v => { v = String(v || "").trim().replace(/\s*(km\/h|\/km|min\/km)$/i, ""); if (!v) return 0; if (v.includes(":")) { const s = C.parseTime(v); return s ? 3600 / s : 0; } return C.parseNum(v) || 0; };
+const BLK = () => ({ nome: "", dur: "", vel: "", rip: "1" });
+function kmBlocco(b) { const s = durSec(b.dur), v = velKmh(b.vel), n = Math.max(1, Math.round(C.parseNum(b.rip) || 1)); return { s: s * n, km: s && v ? s / 3600 * v * n : 0, v, n }; }
+function pBlocchi(m) {
+  const B = S.blocchi; if (!Array.isArray(B.righe) || !B.righe.length) B.righe = [BLK()];
+  const riga = (b, i) => { const r = kmBlocco(b); return `<div class="blk" data-i="${i}">
+      <input class="bn" data-k="nome" placeholder="Blocco ${i + 1}" value="${esc(b.nome)}">
+      <label><span>Durata</span><input data-k="dur" placeholder="5:00" value="${esc(b.dur)}"></label>
+      <label><span>Ritmo o km/h</span><input data-k="vel" placeholder="4:15 o 14,1" value="${esc(b.vel)}"></label>
+      <label><span>Volte</span><input data-k="rip" inputmode="numeric" value="${esc(b.rip)}"></label>
+      <div class="bk"><b data-km="${i}">${r.km ? C.num(r.km, 2) + " km" : "–"}</b><small data-inf="${i}">${r.v ? C.pace(3600 / r.v) + "/km · " + C.num1(r.v) + " km/h" : ""}</small></div>
+      <div class="ba"><button class="lnk" data-up="${i}" ${i ? "" : "disabled"}>su</button><button class="lnk" data-dup="${i}">duplica</button><button class="lnk warn" data-rm="${i}">togli</button></div></div>`; };
+  m.innerHTML = `<section class="card"><h2>Calcolatore a blocchi</h2>
+    <p class="sub">Per ogni blocco scrivi la durata e il ritmo (4:15 = minuti al km) oppure la velocità (14,1 = km/h, come sul tapis). "Volte" ripete il blocco. Puoi aggiungerne quanti vuoi.</p>
+    <div id="blks">${B.righe.map(riga).join("")}</div>
+    <div class="bar"><button class="btn" id="badd">+ Aggiungi blocco</button><button class="btn" id="bclr">Svuota</button></div>
+    <div class="tiles"><div class="tile"><small>Totale</small><b id="btot">–</b><small id="btot2"></small></div><div class="tile"><small>Ritmo medio</small><b id="bmed">–</b><small id="bmed2"></small></div></div>
+  </section>
+  <section class="card"><h2>Da Kinomap</h2>
+    <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però fare uno screenshot dell'allenamento (dal creatore di allenamenti o dall'app, dove si vedono i segmenti con durata e velocità) e caricarlo qui: l'IA legge i segmenti e li mette nei blocchi sopra. Controllali sempre prima di fidarti del totale.</p>
+    <div class="bar"><button class="btn pri" id="kimg">Carica screenshot</button><input type="file" id="kfile" accept="image/*" hidden></div>
+    <p class="sub">Oppure incolla i segmenti, uno per riga (es. "5:00 11,2" oppure "3x 3:00 15 km/h"):</p>
+    <textarea id="ktxt" rows="4" placeholder="10:00 11,2&#10;5x 3:00 15,0&#10;5x 1:30 10,5&#10;10:00 11,2"></textarea>
+    <div class="bar"><button class="btn" id="kpaste">Metti nei blocchi</button></div>
+    <div id="kres" class="sub"></div>
+  </section>`;
+  const tot = () => {
+    let s = 0, km = 0; B.righe.forEach((b, i) => { const r = kmBlocco(b); s += r.s; km += r.km; const e = $(`[data-km="${i}"]`); if (e) e.textContent = r.km ? C.num(r.km, 2) + " km" : "–"; const f = $(`[data-inf="${i}"]`); if (f) f.textContent = r.v ? C.pace(3600 / r.v) + "/km · " + C.num1(r.v) + " km/h" : ""; });
+    $("#btot").textContent = km ? C.num(km, 2) + " km" : "–"; $("#btot2").textContent = s ? "in " + C.dur(s) : "";
+    $("#bmed").textContent = km ? C.pace(s / km) + "/km" : "–"; $("#bmed2").textContent = km ? C.num1(km / s * 3600) + " km/h" : "";
+  };
+  $$("#blks input").forEach(el => el.addEventListener("input", () => { const i = Number(el.closest(".blk").dataset.i); B.righe[i][el.dataset.k] = el.value; save(); tot(); }));
+  $$("[data-rm]").forEach(b => b.onclick = () => { B.righe.splice(Number(b.dataset.rm), 1); save(); pBlocchi(m); });
+  $$("[data-dup]").forEach(b => b.onclick = () => { const i = Number(b.dataset.dup); B.righe.splice(i + 1, 0, Object.assign({}, B.righe[i])); save(); pBlocchi(m); });
+  $$("[data-up]").forEach(b => b.onclick = () => { const i = Number(b.dataset.up); if (!i) return; const x = B.righe[i]; B.righe[i] = B.righe[i - 1]; B.righe[i - 1] = x; save(); pBlocchi(m); });
+  $("#badd").onclick = () => { B.righe.push(BLK()); save(); pBlocchi(m); const x = $$("#blks .blk").pop(); if (x) x.querySelector('[data-k="dur"]').focus(); };
+  $("#bclr").onclick = () => { if (!confirm("Svuotare tutti i blocchi?")) return; B.righe = [BLK()]; save(); pBlocchi(m); };
+  const metti = (righe, fonte) => { const n = righe.filter(r => durSec(r.dur) && velKmh(r.vel)); if (!n.length) { $("#kres").textContent = "Non ho trovato segmenti con durata e velocità."; return; }
+    B.righe = n.map(r => ({ nome: r.nome || "", dur: r.dur, vel: r.vel, rip: String(r.rip || 1) })); save(); pBlocchi(m); toast(n.length + " blocchi da " + fonte + ": controllali"); };
+  $("#kpaste").onclick = () => {
+    const righe = $("#ktxt").value.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+      const rip = (l.match(/(\d+)\s*[x×]/i) || [])[1] || "1"; const t = l.replace(/(\d+)\s*[x×]/i, " ");
+      const tempi = t.match(/\d{1,2}:\d{2}(:\d{2})?/g) || [], kmh = t.match(/(\d{1,2}[.,]\d)\s*(km\/h)?|(\d{1,2})\s*km\/h/i);
+      const dur = tempi[0] || ((t.match(/(\d+)\s*(min|')/i) || [])[1] || "");
+      const vel = kmh ? (kmh[1] || kmh[3]) : tempi[1] || "";
+      return { dur, vel, rip };
+    });
+    metti(righe, "testo");
+  };
+  $("#kimg").onclick = () => $("#kfile").click();
+  $("#kfile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; if (!gkey) return askKey();
+    $("#kres").textContent = "Leggo lo screenshot...";
+    try {
+      const data = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = ko; r.readAsDataURL(f); });
+      const o = await gemini(`Questa è un'immagine di un allenamento strutturato per tapis roulant (Kinomap o simile). Elenca i segmenti nell'ordine in cui compaiono, con durata e velocità.
+Se ci sono ripetizioni (es. "x5" o blocchi ripetuti) usa "rip". Se un segmento ha il passo (min/km) invece della velocità, metti il passo in "vel" come "m:ss". Se la velocità è in km/h, metti il numero con la virgola (es. "14,5"). Ignora l'inclinazione. Non inventare segmenti che non vedi.
+Rispondi SOLO con JSON: {"segmenti":[{"nome":"breve, es. Riscaldamento","dur":"m:ss oppure h:mm:ss","vel":"14,5 oppure 4:08","rip":1}],"note":"eventuali dubbi"}`, null, { mime: f.type || "image/jpeg", data });
+      metti(o.segmenti || [], "screenshot"); if (o.note) toast(String(o.note).slice(0, 200));
+    } catch (err) { $("#kres").textContent = "Non sono riuscito a leggerlo: " + err.message; }
+    e.target.value = "";
+  };
+  tot();
+}
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
   if (!g.length) return `<p class="hint">Nessuna gara.</p>`;
@@ -710,7 +779,7 @@ let gkey = null, gStop = null;
 const GMODELS = ["gemini-flash-latest", "gemini-3.7-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 // Ragionamento breve: le risposte arrivano in decine di secondi invece che in minuti.
 const thinkCfg = m => /gemini-3|latest/.test(m) ? { thinkingLevel: "low" } : /2\.5-flash-lite/.test(m) ? { thinkingBudget: 0 } : /2\.5/.test(m) ? { thinkingBudget: 512 } : null;
-async function gemini(prompt, onModel) {
+async function gemini(prompt, onModel, img) {
   if (!gkey) { askKey(); throw new Error("Serve la chiave Gemini"); }
   let last = "", quota = false;
   const buono = localStorage.getItem("corsa-gmod");
@@ -725,7 +794,7 @@ async function gemini(prompt, onModel) {
       try {
         const gc = { responseMimeType: "application/json", temperature: 0.4, maxOutputTokens: 16384 }; if (tc) gc.thinkingConfig = tc;
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": gkey }, signal: ac.signal,
-          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: gc }) });
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }].concat(img ? [{ inline_data: { mime_type: img.mime, data: img.data } }] : []) }], generationConfig: gc }) });
         const t = await r.text();
         if (r.status === 400 && /API key/i.test(t)) throw new Error("La chiave Gemini non è valida");
         if (r.status === 400 && tc) { tc = null; continue; } // il modello non accetta le impostazioni di ragionamento: riprovo senza
