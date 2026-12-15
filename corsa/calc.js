@@ -205,6 +205,12 @@ R.tipo = (s, reg) => {
   return t;
 };
 
+// Forza separata dalla corsa: lettera, testo della corsa senza la forza
+R.forzaDi = s => { if (!s) return ""; if (s.forza) return s.forza; const m = String(s.tipo || "").match(/forza\s*([ABC])\b/i) || String(s.imp && s.imp.dett || "").match(/forza\s*([ABC])\b/i); return m ? m[1].toUpperCase() : ""; };
+R.senzaForza = t => { t = String(t || ""); const x = t.replace(/\s*\+\s*forza\s*[ABC]\b.*$/i, "").trim(); return /^forza\s*[ABC]\b/i.test(x) ? "" : x; };
+R.tipoCorsa = (s, reg) => R.senzaForza(R.tipo(Object.assign({}, s, { forza: null }), reg));
+R.descrCorsa = (s, ctx) => { if (s.imp) return R.senzaForza(s.imp.dett || ""); if (!s.parti || !s.parti.length) return ""; return R.descr(Object.assign({}, s, { forza: null }), ctx); };
+
 R.target = function (s, ctx) {
   if (s.imp) return s.imp.target || "-";
   const rt = ctx.ritmi; if (!rt || !s.parti || !s.parti.length) return "-";

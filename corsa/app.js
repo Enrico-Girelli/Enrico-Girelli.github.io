@@ -623,15 +623,19 @@ const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomerigg
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
   const ta = C.tapis(s, c), tg = C.target(s, c), pv = C.previsto(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
-  const piano = `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(C.descr(s, c))}</em></span></div>
+  const fz = C.forzaDi(s), tipoC = C.tipoCorsa(s, S.regole), descrC = C.descrCorsa(s, c), haCorsa = run || (tipoC && !/^(riposo|jolly)\b/i.test(tipoC) && !fz) || C.isGara(s);
+  const fFatto = s.forzaFatto != null ? s.forzaFatto : (!run && !!s.fatto), qForza = s.forzaQuando || (run ? qPiano : "Mattina");
+  const forzaSlot = fz ? `<div class="slot fz"><span class="lab">Forza</span><span class="dish">${esc(C.forzaTxt(Object.assign({}, s, { forza: fz }), S.regole) || "Forza " + fz)}${s.forzaFacolt ? ` <span class="tag">facoltativa</span>` : ""}
+      <span class="frow"><label class="fatto"><input type="checkbox" data-ffatto ${fFatto ? "checked" : ""}> Fatto</label><button class="lnk" data-fmove>sposta</button></span></span></div>` : "";
+  const piano = !haCorsa ? (fz ? "" : `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipoC || tipo || "Riposo")}${s.nota ? `<em>${esc(s.nota)}</em>` : ""}</span></div>`) : `<div class="slot"><span class="lab">Corsa</span><span class="dish">${esc(tipoC || tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(descrC || C.descr(s, c))}</em></span></div>
     ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}${run && pv ? `<div class="slot prev"><span class="lab">A questo punto del piano</span><span>${esc(pv)}<small>Dove dovresti essere se migliori come da obiettivo: usalo solo se ti senti bene, se no resta sul ritmo sopra (nei lenti conta la FC).</small></span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
-    ${run || s.forza || /forza/i.test(tipo) || (tipo && !/^(riposo|jolly)\b/i.test(tipo)) ? `<div class="slot"><span class="lab"></span><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label></div>` : ""}`;
+    <div class="slot"><span class="lab"></span><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label></div>`;
   const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""} <button class="lnk warn" data-xdel="${k}">togli</button></span></div>`).join("");
-  const parte = q => { const dentro = (qPiano === q ? piano : "") + extra(q);
+  const parte = q => { const dentro = (qPiano === q ? piano : "") + (qForza === q ? forzaSlot : "") + extra(q);
     return `<div class="ph"><span>${q}</span><button class="lnk" data-xadd="${q}">+ aggiungi</button></div>${dentro || `<div class="slot vuoto"><span class="lab"></span><span class="mut">Niente</span></div>`}`; };
-  return `<article class="day${s.data === oggi() ? " today" : ""}${s.fatto ? " done" : ""}" data-d="${s.data}">
+  return `<article class="day${s.data === oggi() ? " today" : ""}${(haCorsa ? s.fatto : fz ? fFatto : false) && (!fz || fFatto) && (!haCorsa || s.fatto) ? " done" : ""}" data-d="${s.data}">
     <h3 style="background:${COL[w]};color:${COLTXT[w]}">${C.GIORNI[w][0].toUpperCase() + C.GIORNI[w].slice(1)}<small>${dLung(s.data)}${run || kx ? " · " + C.km(km + kx) + " km" : ""}</small></h3>
     ${QUANDO.map(parte).join("")}
     ${s.mie ? `<div class="slot"><span class="lab">Le mie note</span><span>${esc(s.mie)}</span></div>` : ""}
@@ -663,7 +667,43 @@ function bindDays(box) {
     $$("[data-xadd]", el).forEach(b => b.onclick = () => extraForm(d, b.dataset.xadd));
     if ($("[data-fatto]", el)) $("[data-fatto]", el).onchange = e => { const s = sed(d); s.fatto = e.target.checked; setDay(d, s); el.classList.toggle("done", s.fatto); };
     $("[data-menu]", el).onclick = () => dayMenu(d);
+    if ($("[data-ffatto]", el)) $("[data-ffatto]", el).onchange = e => { const s = sed(d); s.forzaFatto = e.target.checked; setDay(d, s); renderWeeks(); };
+    if ($("[data-fmove]", el)) $("[data-fmove]", el).onclick = () => spostaForza(d);
     $$("[data-xdel]", el).forEach(b => b.onclick = () => { const s = sed(d); s.extra = (s.extra || []).filter((_, k) => k !== Number(b.dataset.xdel)); setDay(d, s); renderWeeks(); });
+  });
+}
+
+// sposta la forza in un altro giorno (o mattina/pomeriggio), senza toccare la corsa
+function togliForza(x) {
+  const f = C.forzaDi(x), o = { forza: f, forzaFacolt: !!x.forzaFacolt, forzaLeggera: !!x.forzaLeggera, forzaFatto: x.forzaFatto, forzaQuando: x.forzaQuando };
+  delete x.forza; delete x.forzaFacolt; delete x.forzaLeggera; delete x.forzaFatto; delete x.forzaQuando;
+  if (x.tipo) x.tipo = C.senzaForza(x.tipo.replace(/\s*\(facoltativa\)\s*$/i, ""));
+  if (x.imp) { x.imp = Object.assign({}, x.imp, { dett: C.senzaForza(x.imp.dett) }); if (!(Number(x.imp.km) > 0)) { x.imp.target = "-"; x.imp.tapis = "-"; } }
+  if (!hasRun(x) && !x.tipo) x.tipo = C.dow(x.data || "2026-01-01") === 6 ? "Jolly" : "Riposo";
+  return o;
+}
+function spostaForza(d) {
+  const s = sed(d), f = C.forzaDi(s); if (!f) return;
+  const lun = C.monday(d), giorni = [...Array(7)].map((_, k) => C.add(lun, k));
+  const qF = s.forzaQuando || (hasRun(s) ? (s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina") : "Mattina");
+  modal(`<h2>Sposta ${esc(C.forzaTxt(Object.assign({}, s, { forza: f }), S.regole) || "Forza " + f)}</h2>
+    <p class="sub">Si sposta solo la forza: la corsa resta dov'è.</p>
+    <div class="row wrap">${giorni.filter(g => g !== d).map(g => { const x = sed(g), occ = C.forzaDi(x); return `<button class="btn" data-fd="${g}" ${occ ? "disabled" : ""}>${C.GG[C.dow(g)]} ${C.dm(g)}${occ ? " (c'è già Forza " + occ + ")" : ""}</button>`; }).join("")}</div>
+    <div class="row wrap"><label class="fl"><span>Oppure un'altra data</span><input type="date" id="fdx"></label><button class="btn" id="fdxb">Sposta</button></div>
+    <div class="row wrap"><button class="btn" id="fq">Stesso giorno, ${qF === "Pomeriggio" ? "alla mattina" : "al pomeriggio"}</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    const vai = d2 => {
+      if (!d2 || d2 === d) return toast("Scegli un altro giorno");
+      const b = sed(d2); if (C.forzaDi(b)) return toast("Quel giorno c'è già la forza");
+      snapshot("Forza " + f + " " + C.dm(d) + " → " + C.dm(d2));
+      const a = sed(d), o = togliForza(a);
+      b.forza = o.forza; if (o.forzaFacolt) b.forzaFacolt = true; if (o.forzaLeggera) b.forzaLeggera = true; if (o.forzaFatto) b.forzaFatto = true;
+      if (!hasRun(b) && /^(riposo|jolly)\b/i.test(b.tipo || "")) delete b.tipo;
+      if (b.imp && !hasRun(b)) { delete b.tipo; }
+      setDay(d, a); setDay(d2, b); close(); renderWeeks(); toast("Forza " + f + " spostata a " + C.GIORNI[C.dow(d2)] + " " + C.dm(d2));
+    };
+    $$("[data-fd]").forEach(b => b.onclick = () => vai(b.dataset.fd));
+    $("#fdxb").onclick = () => vai($("#fdx").value);
+    $("#fq").onclick = () => { const x = sed(d); x.forzaQuando = qF === "Pomeriggio" ? "Mattina" : "Pomeriggio"; setDay(d, x); close(); renderWeeks(); };
   });
 }
 function dayMenu(d) {
