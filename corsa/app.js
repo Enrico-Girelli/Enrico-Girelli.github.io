@@ -626,13 +626,13 @@ function dayHtml(s, c) {
   const fz = C.forzaDi(s), tipoC = C.tipoCorsa(s, S.regole), descrC = C.descrCorsa(s, c), haCorsa = run || (tipoC && !/^(riposo|jolly)\b/i.test(tipoC) && !fz) || C.isGara(s);
   const fFatto = s.forzaFatto != null ? s.forzaFatto : (!run && !!s.fatto), qForza = s.forzaQuando || (run ? qPiano : "Mattina");
   const forzaSlot = fz ? `<div class="slot fz"><span class="lab">Forza</span><span class="dish">${esc(C.forzaTxt(Object.assign({}, s, { forza: fz }), S.regole) || "Forza " + fz)}${s.forzaFacolt ? ` <span class="tag">facoltativa</span>` : ""}
-      <span class="frow"><label class="fatto"><input type="checkbox" data-ffatto ${fFatto ? "checked" : ""}> Fatto</label><button class="lnk" data-fmove>sposta</button></span></span></div>` : "";
+      <span class="frow"><label class="fatto"><input type="checkbox" data-ffatto ${fFatto ? "checked" : ""}> Fatto</label><button class="lnk" data-fmove>sposta</button><button class="lnk warn" data-fdel>elimina</button></span></span></div>` : "";
   const piano = !haCorsa ? (fz ? "" : `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipoC || tipo || "Riposo")}${s.nota ? `<em>${esc(s.nota)}</em>` : ""}</span></div>`) : `<div class="slot"><span class="lab">Corsa</span><span class="dish">${esc(tipoC || tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(descrC || C.descr(s, c))}</em></span></div>
     ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}${run && pv ? `<div class="slot prev"><span class="lab">A questo punto del piano</span><span>${esc(pv)}<small>Dove dovresti essere se migliori come da obiettivo: usalo solo se ti senti bene, se no resta sul ritmo sopra (nei lenti conta la FC).</small></span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
-    <div class="slot"><span class="lab"></span><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label></div>`;
-  const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""} <button class="lnk warn" data-xdel="${k}">togli</button></span></div>`).join("");
+    <div class="slot"><span class="lab"></span><span class="frow"><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-cmod>modifica</button><button class="lnk warn" data-cdel>elimina</button></span></div>`;
+  const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""}<span class="frow"><button class="lnk" data-xmod="${k}">modifica o sposta</button><button class="lnk warn" data-xdel="${k}">elimina</button></span></span></div>`).join("");
   const parte = q => { const dentro = (qPiano === q ? piano : "") + (qForza === q ? forzaSlot : "") + extra(q);
     return `<div class="ph"><span>${q}</span><button class="lnk" data-xadd="${q}">+ aggiungi</button></div>${dentro || `<div class="slot vuoto"><span class="lab"></span><span class="mut">Niente</span></div>`}`; };
   return `<article class="day${s.data === oggi() ? " today" : ""}${(haCorsa ? s.fatto : fz ? fFatto : false) && (!fz || fFatto) && (!haCorsa || s.fatto) ? " done" : ""}" data-d="${s.data}">
@@ -642,22 +642,31 @@ function dayHtml(s, c) {
     <div class="slot foot"><span></span><button class="lnk" data-menu>Note e modifiche</button></div>
   </article>`;
 }
-function extraForm(d, quando) {
-  modal(`<h2>${C.GIORNI[C.dow(d)][0].toUpperCase() + C.GIORNI[C.dow(d)].slice(1)} ${C.dmy(d)}: aggiungi</h2>
+function extraForm(d, quando, k) {
+  const ed = k != null ? (sed(d).extra || [])[k] : null, TIPI = ["Corsa lenta", "Corsa", "Ripetute", "Gara", "Forza", "Bici", "Nuoto", "Camminata", "Altro"];
+  if (ed && !TIPI.includes(ed.tipo)) TIPI.push(ed.tipo);
+  modal(`<h2>${C.GIORNI[C.dow(d)][0].toUpperCase() + C.GIORNI[C.dow(d)].slice(1)} ${C.dmy(d)}: ${ed ? "modifica" : "aggiungi"}</h2>
     <p class="sub">Un allenamento in più: un doppio o una corsa in un giorno libero. I km si sommano alla settimana.</p>
     <div class="grid">
       <label class="fl"><span>Quando</span><select id="xq">${QUANDO.map(q => `<option ${q === quando ? "selected" : ""}>${q}</option>`).join("")}</select></label>
-      <label class="fl"><span>Tipo</span><select id="xt"><option>Corsa lenta</option><option>Corsa</option><option>Ripetute</option><option>Gara</option><option>Forza</option><option>Bici</option><option>Nuoto</option><option>Camminata</option><option>Altro</option></select></label>
-      <label class="fl"><span>Km</span><input id="xk" inputmode="decimal" placeholder="es. 6"></label>
-      <label class="fl"><span>Durata</span><input id="xd" placeholder="es. 35'"></label>
-      <label class="fl wide"><span>Note</span><input id="xn" placeholder="es. corsetta facile con amici"></label>
+      <label class="fl"><span>Tipo</span><select id="xt">${TIPI.map(t => `<option ${ed && ed.tipo === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+      <label class="fl"><span>Km</span><input id="xk" inputmode="decimal" placeholder="es. 6" value="${ed && ed.km ? C.km(Number(ed.km)) : ""}"></label>
+      <label class="fl"><span>Durata</span><input id="xd" placeholder="es. 35'" value="${esc(ed ? ed.durata || "" : "")}"></label>
+      <label class="fl wide"><span>Note</span><input id="xn" placeholder="es. corsetta facile con amici" value="${esc(ed ? ed.note || "" : "")}"></label>
+      ${ed ? `<label class="fl"><span>Giorno (per spostarla)</span><input type="date" id="xg" value="${d}"></label>` : ""}
     </div>
-    <div class="row"><button class="btn pri" id="xadd">Aggiungi</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    <div class="row"><button class="btn pri" id="xadd">${ed ? "Salva" : "Aggiungi"}</button>${ed ? `<button class="btn warn" id="xrm">Elimina</button>` : ""}<button class="btn" data-close>Annulla</button></div>`, close => {
     $("#xadd").onclick = () => {
       const km = C.parseNum($("#xk").value), x = { quando: $("#xq").value, tipo: $("#xt").value, km: km || 0, durata: $("#xd").value.trim(), note: $("#xn").value.trim() };
       if (!x.km && !x.durata && !x.note) return toast("Scrivi almeno km, durata o una nota");
+      if (ed) {
+        const d2 = ($("#xg") && $("#xg").value) || d, s1 = sed(d); s1.extra = (s1.extra || []).filter((_, i) => i !== k); setDay(d, s1);
+        const s2 = sed(d2); s2.extra = (s2.extra || []).concat([x]); setDay(d2, s2); close(); renderWeeks();
+        return toast(d2 === d ? "Allenamento modificato" : "Allenamento spostato a " + C.GIORNI[C.dow(d2)] + " " + C.dm(d2));
+      }
       const s2 = sed(d); s2.extra = (s2.extra || []).concat([x]); setDay(d, s2); close(); renderWeeks(); toast("Allenamento aggiunto");
     };
+    if ($("#xrm")) $("#xrm").onclick = () => { const s1 = sed(d); s1.extra = (s1.extra || []).filter((_, i) => i !== k); setDay(d, s1); close(); renderWeeks(); toast("Allenamento eliminato"); };
   });
 }
 function setDay(d, s) { const x = Object.assign({}, s); delete x.data; S.piano.giorni[d] = x; save(); }
@@ -669,7 +678,11 @@ function bindDays(box) {
     $("[data-menu]", el).onclick = () => dayMenu(d);
     if ($("[data-ffatto]", el)) $("[data-ffatto]", el).onchange = e => { const s = sed(d); s.forzaFatto = e.target.checked; setDay(d, s); renderWeeks(); };
     if ($("[data-fmove]", el)) $("[data-fmove]", el).onclick = () => spostaForza(d);
-    $$("[data-xdel]", el).forEach(b => b.onclick = () => { const s = sed(d); s.extra = (s.extra || []).filter((_, k) => k !== Number(b.dataset.xdel)); setDay(d, s); renderWeeks(); });
+    if ($("[data-fdel]", el)) $("[data-fdel]", el).onclick = () => { if (!confirm("Eliminare la forza di questo giorno?")) return; snapshot("Tolta forza " + C.dm(d)); const x = sed(d); togliForza(x); setDay(d, x); renderWeeks(); toast("Forza eliminata (puoi ripristinarla da IA → Ultime modifiche)"); };
+    if ($("[data-cdel]", el)) $("[data-cdel]", el).onclick = () => { if (!confirm("Eliminare la corsa di questo giorno? La forza, se c'è, resta.")) return; snapshot("Tolta corsa " + C.dm(d)); const x = sed(d); setDay(d, conCorsa(x, null)); renderWeeks(); toast("Corsa eliminata (puoi ripristinarla da IA → Ultime modifiche)"); };
+    if ($("[data-cmod]", el)) $("[data-cmod]", el).onclick = () => corsaMenu(d);
+    $$("[data-xmod]", el).forEach(b => b.onclick = () => { const k = Number(b.dataset.xmod), x = (sed(d).extra || [])[k]; extraForm(d, qExtra(x), k); });
+    $$("[data-xdel]", el).forEach(b => b.onclick = () => { if (!confirm("Eliminare questo allenamento?")) return; const s = sed(d); s.extra = (s.extra || []).filter((_, k) => k !== Number(b.dataset.xdel)); setDay(d, s); renderWeeks(); });
   });
 }
 
@@ -681,6 +694,64 @@ function togliForza(x) {
   if (x.imp) { x.imp = Object.assign({}, x.imp, { dett: C.senzaForza(x.imp.dett) }); if (!(Number(x.imp.km) > 0)) { x.imp.target = "-"; x.imp.tapis = "-"; } }
   if (!hasRun(x) && !x.tipo) x.tipo = C.dow(x.data || "2026-01-01") === 6 ? "Jolly" : "Riposo";
   return o;
+}
+
+// corsa di un giorno senza la forza, e giorno ricomposto con un'altra corsa
+const RUNK = ["tipo", "parti", "imp", "nota", "quando", "fatto", "facolt"];
+function corsaDi(x) {
+  const o = {}; RUNK.forEach(k => { if (x[k] !== undefined) o[k] = clona(x[k]); });
+  if (o.tipo) o.tipo = C.senzaForza(o.tipo.replace(/\s*\(facoltativa\)\s*$/i, "")) || undefined;
+  if (o.imp) o.imp.dett = C.senzaForza(o.imp.dett);
+  if (!(o.parti && o.parti.length) && !(o.imp && Number(o.imp.km) > 0) && !C.isGara(Object.assign({ data: x.data }, o))) return null;
+  return o;
+}
+function conCorsa(x, corsa) {
+  const n = {}; Object.keys(x).forEach(k => { if (!RUNK.includes(k) && k !== "data") n[k] = x[k]; });
+  if (!n.forza && C.forzaDi(x)) n.forza = C.forzaDi(x);
+  if (corsa) Object.assign(n, clona(corsa)); else { n.parti = []; if (!n.forza) n.tipo = C.dow(x.data) === 6 ? "Jolly" : "Riposo"; }
+  if (!n.tipo) delete n.tipo;
+  return n;
+}
+function corsaMenu(d) {
+  const s = sed(d), lun = C.monday(d), giorni = [...Array(7)].map((_, k) => C.add(lun, k)).filter(g => g !== d), c = ctx();
+  const q = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
+  const nome = g => { const x = sed(g), r = corsaDi(Object.assign({ data: g }, x)); return r ? C.tipoCorsa(Object.assign({ data: g }, r), S.regole) || "Corsa" : "nessuna corsa"; };
+  modal(`<h2>Corsa di ${C.GIORNI[C.dow(d)]} ${C.dm(d)}</h2>
+    <p class="sub">${esc(C.tipoCorsa(s, S.regole))}: ${esc(C.descrCorsa(s, c))}</p>
+    <h3>Scambia con un altro giorno</h3>
+    <p class="sub">Si scambia solo la corsa: la forza resta nel suo giorno.</p>
+    <div class="glist">${giorni.map(g => `<button class="btn sw" data-cs="${g}"><b>${C.GG[C.dow(g)]} ${C.dm(g)}</b> <span>${esc(nome(g))}</span></button>`).join("")}</div>
+    <h3>Altro</h3>
+    <div class="row wrap"><button class="btn" id="cq">Sposta ${q === "Pomeriggio" ? "alla mattina" : "al pomeriggio"}</button><button class="btn" id="cman">Scrivila tu</button><button class="btn" id="cia">Chiedi all'IA</button><button class="btn" data-close>Chiudi</button></div>`, close => {
+    $$("[data-cs]").forEach(b => b.onclick = () => {
+      const d2 = b.dataset.cs; snapshot("Scambio corsa " + C.dm(d) + " ↔ " + C.dm(d2));
+      const a = Object.assign({ data: d }, sed(d)), z = Object.assign({ data: d2 }, sed(d2)), ca = corsaDi(a), cz = corsaDi(z);
+      if (ca) { ca.fatto = false; } if (cz) { cz.fatto = false; }
+      setDay(d, conCorsa(a, cz)); setDay(d2, conCorsa(z, ca)); close(); renderWeeks(); toast("Corse scambiate: " + C.dm(d) + " ↔ " + C.dm(d2));
+    });
+    $("#cq").onclick = () => { const x = sed(d); x.quando = q === "Pomeriggio" ? "Mattina" : "Pomeriggio"; setDay(d, x); close(); renderWeeks(); };
+    $("#cia").onclick = () => { close(); iaPrefill = { tipo: "altro", dal: d, al: d, testo: "Corsa del " + C.dmy(d) + " (" + C.descrCorsa(sed(d), ctx()) + "): " }; nav("ia"); };
+    $("#cman").onclick = () => { close(); corsaManuale(d); };
+  });
+}
+function corsaManuale(d) {
+  const s = sed(d), c = ctx();
+  modal(`<h2>Scrivi la corsa di ${C.GIORNI[C.dow(d)]} ${C.dm(d)}</h2>
+    <p class="sub">Una seduta scritta a mano resta com'è: non segue i ritmi calcolati dall'app. Per una seduta che li segue usa "Chiedi all'IA".</p>
+    <div class="grid">
+      <label class="fl wide"><span>Tipo</span><input id="mt" value="${esc(C.tipoCorsa(s, S.regole))}" placeholder="es. Corsa Lenta, Qualità: Ripetute 1000"></label>
+      <label class="fl wide"><span>Dettaglio</span><textarea id="md" rows="3">${esc(C.descrCorsa(s, c))}</textarea></label>
+      <label class="fl"><span>Km</span><input id="mk" inputmode="decimal" value="${hasRun(s) ? C.km(C.kmSeduta(s)) : ""}"></label>
+      <label class="fl"><span>Ritmo / FC</span><input id="mr" value="${esc(hasRun(s) ? C.target(s, c) : "")}"></label>
+    </div>
+    <div class="row"><button class="btn pri" id="ms">Salva</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    $("#ms").onclick = () => {
+      const km = C.parseNum($("#mk").value) || 0, t = $("#mt").value.trim(); if (!t) return toast("Scrivi il tipo");
+      snapshot("Corsa a mano " + C.dm(d)); const x = Object.assign({ data: d }, sed(d));
+      setDay(d, conCorsa(x, { tipo: t, imp: { dett: $("#md").value.trim(), km, target: $("#mr").value.trim() || "-", tapis: "-" }, quando: x.quando, nota: x.nota }));
+      close(); renderWeeks(); toast("Seduta salvata");
+    };
+  });
 }
 function spostaForza(d) {
   const s = sed(d), f = C.forzaDi(s); if (!f) return;
