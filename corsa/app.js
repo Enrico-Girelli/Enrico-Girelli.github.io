@@ -482,10 +482,10 @@ function pBlocchi(m) {
       <label><span>Volte</span><input data-k="rip" inputmode="numeric" value="${esc(b.rip)}"></label>
       <div class="bk"><b data-km="${i}">${r.km ? C.num(r.km, 2) + " km" : "–"}</b><small data-inf="${i}">${r.v ? C.pace(3600 / r.v) + "/km · " + C.num1(r.v) + " km/h" : ""}</small></div>
       <div class="ba"><button class="lnk" data-up="${i}" ${i ? "" : "disabled"}>su</button><button class="lnk" data-dup="${i}">duplica</button><button class="lnk warn" data-rm="${i}">togli</button></div></div>`; };
-  m.innerHTML = `<section class="card"><h2>Calcolatore a blocchi</h2>
+  m.innerHTML = `<section class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2>Calcolatore a blocchi</h2><button class="btn" id="bnew">Nuovo allenamento</button></div>
     <p class="sub">Per ogni blocco scrivi la durata e il ritmo (4:15 = minuti al km) oppure la velocità (14,1 = km/h, come sul tapis). "Volte" ripete il blocco. Puoi aggiungerne quanti vuoi.</p>
     <div id="blks">${B.righe.map(riga).join("")}</div>
-    <div class="bar"><button class="btn" id="badd">+ Aggiungi blocco</button><button class="btn" id="bclr">Svuota</button></div>
+    <div class="bar"><button class="btn" id="badd">+ Aggiungi blocco</button><button class="btn" id="bclr">Nuovo allenamento</button></div>
     <label class="fl"><span>Durata totale dell'allenamento (facoltativa, per controllo)</span><input id="bdt" placeholder="es. 45:00" value="${esc(B.durTot || "")}"></label>
     <div id="bchk"></div>
     <div class="tiles"><div class="tile"><small>Totale</small><b id="btot">–</b><small id="btot2"></small></div><div class="tile"><small>Ritmo medio</small><b id="bmed">–</b><small id="bmed2"></small></div></div>
@@ -512,7 +512,8 @@ function pBlocchi(m) {
   $$("[data-dup]").forEach(b => b.onclick = () => { const i = Number(b.dataset.dup); B.righe.splice(i + 1, 0, Object.assign({}, B.righe[i])); save(); pBlocchi(m); });
   $$("[data-up]").forEach(b => b.onclick = () => { const i = Number(b.dataset.up); if (!i) return; const x = B.righe[i]; B.righe[i] = B.righe[i - 1]; B.righe[i - 1] = x; save(); pBlocchi(m); });
   $("#badd").onclick = () => { B.righe.push(BLK()); save(); pBlocchi(m); const x = $$("#blks .blk").pop(); if (x) x.querySelector('[data-k="dur"]').focus(); };
-  $("#bclr").onclick = () => { if (!confirm("Svuotare tutti i blocchi?")) return; B.righe = [BLK()]; save(); pBlocchi(m); };
+  const nuovo = () => { if (B.righe.some(b => b.dur || b.vel || b.nome) && !confirm("Cancellare i blocchi e iniziare un nuovo allenamento?")) return; B.righe = [BLK()]; B.durTot = ""; save(); pBlocchi(m); toast("Pronto per un nuovo allenamento"); };
+  $("#bclr").onclick = nuovo; $("#bnew").onclick = nuovo;
   const metti = (righe, fonte) => { const n = righe.filter(r => durSec(r.dur) && velKmh(r.vel)); if (!n.length) { $("#kres").textContent = "Non ho trovato segmenti con durata e velocità."; return; }
     B.righe = n.map(r => ({ nome: r.nome || "", dur: r.dur, vel: r.vel, rip: String(r.rip || 1) })); save(); pBlocchi(m); toast(n.length + " blocchi da " + fonte + ": controllali"); };
   $("#kpaste").onclick = () => {
