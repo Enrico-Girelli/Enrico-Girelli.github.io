@@ -650,7 +650,7 @@ function dayHtml(s, c) {
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
     <div class="slot"><span class="lab"></span><span class="frow"><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-cmod>modifica</button><button class="lnk warn" data-cdel>elimina</button></span></div>`;
-  const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""}<span class="frow"><button class="lnk" data-xmod="${k}">modifica o sposta</button><button class="lnk warn" data-xdel="${k}">elimina</button></span></span></div>`).join("");
+  const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""}<span class="frow"><label class="fatto"><input type="checkbox" data-xfatto="${k}" ${x.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-xmod="${k}">modifica o sposta</button><button class="lnk warn" data-xdel="${k}">elimina</button></span></span></div>`).join("");
   const parte = q => { const dentro = (qPiano === q ? piano : "") + (qForza === q ? forzaSlot : "") + extra(q);
     return `<div class="ph"><span>${q}</span><button class="lnk" data-xadd="${q}">+ aggiungi</button></div>${dentro || `<div class="slot vuoto"><span class="lab"></span><span class="mut">Niente</span></div>`}`; };
   return `<article class="day${s.data === oggi() ? " today" : ""}${(haCorsa ? s.fatto : fz ? fFatto : false) && (!fz || fFatto) && (!haCorsa || s.fatto) ? " done" : ""}" data-d="${s.data}">
@@ -678,6 +678,7 @@ function extraForm(d, quando, k) {
       const km = C.parseNum($("#xk").value), x = { quando: $("#xq").value, tipo: $("#xt").value, km: km || 0, durata: $("#xd").value.trim(), note: $("#xn").value.trim() };
       if (!x.km && !x.durata && !x.note) return toast("Scrivi almeno km, durata o una nota");
       if (ed) {
+        if (ed.fatto) x.fatto = true;
         const d2 = ($("#xg") && $("#xg").value) || d, s1 = sed(d); s1.extra = (s1.extra || []).filter((_, i) => i !== k); setDay(d, s1);
         const s2 = sed(d2); s2.extra = (s2.extra || []).concat([x]); setDay(d2, s2); close(); renderWeeks();
         return toast(d2 === d ? "Allenamento modificato" : "Allenamento spostato a " + C.GIORNI[C.dow(d2)] + " " + C.dm(d2));
@@ -699,6 +700,7 @@ function bindDays(box) {
     if ($("[data-fdel]", el)) $("[data-fdel]", el).onclick = () => { if (!confirm("Eliminare la forza di questo giorno?")) return; snapshot("Tolta forza " + C.dm(d)); const x = sed(d); togliForza(x); setDay(d, x); renderWeeks(); toast("Forza eliminata (puoi ripristinarla da IA → Ultime modifiche)"); };
     if ($("[data-cdel]", el)) $("[data-cdel]", el).onclick = () => { if (!confirm("Eliminare la corsa di questo giorno? La forza, se c'è, resta.")) return; snapshot("Tolta corsa " + C.dm(d)); const x = sed(d); setDay(d, conCorsa(x, null)); renderWeeks(); toast("Corsa eliminata (puoi ripristinarla da IA → Ultime modifiche)"); };
     if ($("[data-cmod]", el)) $("[data-cmod]", el).onclick = () => corsaMenu(d);
+    $$("[data-xfatto]", el).forEach(b => b.onchange = () => { const s = sed(d), k = Number(b.dataset.xfatto); if (s.extra && s.extra[k]) { s.extra[k] = Object.assign({}, s.extra[k], { fatto: b.checked }); setDay(d, s); } });
     $$("[data-xmod]", el).forEach(b => b.onclick = () => { const k = Number(b.dataset.xmod), x = (sed(d).extra || [])[k]; extraForm(d, qExtra(x), k); });
     $$("[data-xdel]", el).forEach(b => b.onclick = () => { if (!confirm("Eliminare questo allenamento?")) return; const s = sed(d); s.extra = (s.extra || []).filter((_, k) => k !== Number(b.dataset.xdel)); setDay(d, s); renderWeeks(); });
   });
