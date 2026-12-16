@@ -490,6 +490,15 @@ function pBlocchi(m) {
     <div id="bchk"></div>
     <div class="tiles"><div class="tile"><small>Totale</small><b id="btot">–</b><small id="btot2"></small></div><div class="tile"><small>Ritmo medio</small><b id="bmed">–</b><small id="bmed2"></small></div></div>
   </section>
+  <section class="card"><h2>Tempo per una distanza</h2>
+    <p class="sub">Scrivi i km e il passo, in minuti al km oppure in km/h: l'altro si aggiorna da solo.</p>
+    <div class="grid">
+      <label class="fl"><span>Km</span><input id="tkm" inputmode="decimal" placeholder="es. 10" value="${esc(B.tKm || "")}"></label><div></div>
+      <label class="fl"><span>Passo (min/km)</span><input id="tpa" placeholder="es. 4:15" value="${esc(B.tPa || "")}"></label>
+      <label class="fl"><span>Velocità (km/h)</span><input id="tkh" inputmode="decimal" placeholder="es. 14,1" value="${esc(B.tKh || "")}"></label>
+    </div>
+    <div class="tiles"><div class="tile"><small>Tempo</small><b id="tres">–</b><small id="tres2"></small></div></div>
+  </section>
   <section class="card"><h2>Da Kinomap</h2>
     <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però caricare uno screenshot dell'allenamento: funziona bene se si vedono i numeri di ogni segmento (l'elenco dei segmenti nel creatore di allenamenti), male se c'è solo il grafico a barre. Se nello screenshot c'è la durata totale, l'app controlla che la somma torni; se non c'è, scrivila tu nel campo \"Durata totale\" sopra.</p>
     <div class="bar"><button class="btn pri" id="kimg">Carica screenshot</button><input type="file" id="kfile" accept="image/*" hidden></div>
@@ -546,7 +555,15 @@ Rispondi SOLO con JSON: {"totale":"m:ss o h:mm:ss o vuoto","segmenti":[{"nome":"
     } catch (err) { $("#kres").textContent = "Non sono riuscito a leggerlo: " + err.message; }
     e.target.value = "";
   };
-  tot();
+  const tcalc = () => {
+    const km = C.parseNum($("#tkm").value), v = velKmh($("#tkh").value);
+    $("#tres").textContent = km && v ? C.durH(km / v * 3600) : "–";
+    $("#tres2").textContent = km && v ? C.km(km) + " km a " + C.pace(3600 / v) + "/km (" + C.num1(v) + " km/h)" : "";
+  };
+  $("#tkm").addEventListener("input", e => { B.tKm = e.target.value; save(); tcalc(); });
+  $("#tpa").addEventListener("input", e => { B.tPa = e.target.value; const s2 = C.parseTime(e.target.value); B.tKh = s2 && e.target.value.includes(":") ? C.num(3600 / s2, 2) : ""; $("#tkh").value = B.tKh; save(); tcalc(); });
+  $("#tkh").addEventListener("input", e => { B.tKh = e.target.value; const v = C.parseNum(e.target.value); B.tPa = v ? C.pace(3600 / v) : ""; $("#tpa").value = B.tPa; save(); tcalc(); });
+  tcalc(); tot();
 }
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
