@@ -189,7 +189,11 @@ button{cursor:pointer;border:0;background:none}
  <div class="fbar" id="fbar">
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><b id="ftot"></b><span class="hint" style="margin:0">Prezzi del listino, totale indicativo</span></div>
   <div class="add" style="grid-template-columns:minmax(0,1fr);margin:0"><input id="ftel" inputmode="tel" placeholder="Numero WhatsApp del fruttivendolo (facoltativo)"></div>
-  <div class="bar" style="margin:0"><a class="btn pri" id="fwa" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Invia su WhatsApp</a><button class="btn" id="fcopy">Copia messaggio</button><button class="btn warn" id="fclear">Svuota ordine</button></div>
+  <div class="bar" style="margin:0"><a class="btn pri" id="fwa" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Invia su WhatsApp</a><button class="btn" id="fcopy">Copia messaggio</button><button class="btn" id="fbring">Manda a Bring!</button><button class="btn warn" id="fclear">Svuota ordine</button></div>
+  <details id="fmsgset" style="margin-top:4px"><summary style="cursor:pointer;color:var(--mut)">Personalizza il messaggio WhatsApp</summary>
+   <div class="fld" style="margin-top:8px"><label for="fpre">Testo prima della lista</label><textarea id="fpre" rows="2" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Buongiorno, vorrei ordinare:"></textarea></div>
+   <div class="fld"><label for="fpost">Testo dopo la lista</label><textarea id="fpost" rows="2" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Grazie!"></textarea></div>
+   <p class="hint" style="margin:0">Si salvano da soli. Lascia vuoto per usare il testo standard.</p></details>
  </div>
 </section>
 <style>
@@ -262,14 +266,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612141837";
+window.APPV="202612170721";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612141837" defer></script>
+<script src="fb.js?v=202612170721" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1158,8 +1162,8 @@ function toggleItem(v,man,on){const k=v.toLowerCase(),sk=SK();
  save("Spesa");renderShop()}
 const BRT="Bring";
 function bringUI(html){$("#sh").innerHTML='<h2>Manda a Bring!</h2>'+html+'<div class="acts"><span></span><button class="btn" id="pclose">Chiudi</button></div>';openOv();$("#pclose").onclick=closeOv}
-async function sendBring(viaRicetta){if(!mcp){toast("Serve il collegamento a Google");return}
- const items=shopItems().filter(i=>!i.preso&&!i.nofood);if(!items.length){toast("Non c'è niente da comprare nei giorni scelti");return}
+async function sendBring(viaRicetta,custom){if(!mcp){toast("Serve il collegamento a Google");return}
+ const items=custom?[]:shopItems().filter(i=>!i.preso&&!i.nofood);if(!custom&&!items.length){toast("Non c'è niente da comprare nei giorni scelti");return}
  bringUI('<p class="sub" id="bmsg">Preparo la lista…</p>');
 
  let url="";try{const r=await call("get_values",{spreadsheetId:SID,range:"'"+BRT+"'!D2"});url=String(((r.values||[])[0]||[])[0]||"").trim()}catch(e){}
@@ -1167,8 +1171,8 @@ async function sendBring(viaRicetta){if(!mcp){toast("Serve il collegamento a Goo
   $("#bmsg").outerHTML='<p class="sub">Manca l\'indirizzo della pagina per Bring! (va fatto una volta sola, dal PC: segui le istruzioni di Claude). Incollalo qui:</p><div class="fld"><input id="burl" placeholder="https://script.google.com/macros/s/…/exec"></div><div class="bar"><button type="button" class="btn pri" id="bsave">Salva e continua</button></div><p class="sub" id="bmsg"></p>';
   $("#bsave").onclick=async()=>{const u=$("#burl").value.trim().replace(/\?.*$/,"");if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)){$("#bmsg").textContent="L'indirizzo deve iniziare con https://script.google.com/macros/s/ e finire con /exec";return}
    try{await call("update_values",{spreadsheetId:SID,range:"'"+BRT+"'!D2",values:[[u]]});closeOv();sendBring()}catch(e){$("#bmsg").textContent="Non riesco a salvarlo: riprova."}};return}
- const r0=getR(),tit="Spesa "+dmy(parseYmd(r0.dal)).slice(0,5)+"–"+dmy(parseYmd(r0.al)).slice(0,5);
- const cnt=new Map();items.forEach(i=>{const k=i.voce;cnt.set(k,(cnt.get(k)||0)+(i.n||1))});const voci=[...cnt].map(([v,n])=>n+" "+v);
+ const r0=getR(),tit=custom?custom.tit:"Spesa "+dmy(parseYmd(r0.dal)).slice(0,5)+"–"+dmy(parseYmd(r0.al)).slice(0,5);
+ const cnt=new Map();items.forEach(i=>{const k=i.voce;cnt.set(k,(cnt.get(k)||0)+(i.n||1))});const voci=custom?custom.voci:[...cnt].map(([v,n])=>n+" "+v);
  const tok=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
  try{await call("update_values",{spreadsheetId:SID,range:"'"+BRT+"'!A2:C2",values:[[tok,"'"+nowTxt(),JSON.stringify({titolo:tit,voci})]]})}
  catch(e){$("#bmsg").textContent="Non riesco a preparare la lista: riprova tra poco.";return}
@@ -1264,8 +1268,9 @@ function showParsed(list,file,via){const b=$("#fban");b.hidden=false;const dif=l
   save("Listino","Ordine");b.hidden=true;renderFrutta();toast("Listino aggiornato: "+list.length+" prodotti"+(dif.up.length+dif.down.length?", "+(dif.up.length+dif.down.length)+" prezzi cambiati":"")+(miss?". "+miss+" prodotti dell'ordine non sono più nel listino":""))};
  if($("#fgem"))$("#fgem").onclick=async()=>{b.innerHTML="<span>Gemini sta leggendo il listino…</span>";try{showParsed(await pdfGemini(file),file,true)}catch(e){b.innerHTML='<span>Lettura con Gemini non riuscita ('+esc(e&&e.message||"errore")+'). Puoi inserire i prodotti a mano con "Modifica listino".</span><button class="btn" id="fno">Chiudi</button>';$("#fno").onclick=()=>b.hidden=true}};
  if($("#fno"))$("#fno").onclick=()=>b.hidden=true}
-function ordText(){const items=S.ordine;if(!items.length)return"";
- return"Buongiorno, vorrei ordinare:\n"+items.map(o=>"- "+o.n+(num(o.q)>0?": "+String(o.q).replace(".",",")+" "+o.u:"")).join("\n")+"\nGrazie!"}
+const waTxt=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
+function ordText(){const items=S.ordine;if(!items.length)return"";const pre=waTxt("menuveg_wapre","Buongiorno, vorrei ordinare:").trim(),post=waTxt("menuveg_wapost","Grazie!").trim();
+ return(pre?pre+"\n":"")+items.map(o=>"- "+o.n+(num(o.q)>0?": "+String(o.q).replace(".",",")+" "+o.u:"")).join("\n")+(post?"\n"+post:"")}
 function ordTot(){return S.ordine.reduce((t,o)=>{const l=S.listino.find(x=>okey(x.n)===okey(o.n));const p=l?l.p:num(o.p);let q=num(o.q);if(l&&l.u==="hg"&&o.u==="kg")q*=10;return t+(p*q||0)},0)}
 function renderFrutta(){
  const d=S.listino[0]&&S.listino[0].d;$("#finfo").textContent=S.listino.length?"Listino del "+(d?parseYmd(d).toLocaleDateString("it-IT"):"?")+" · "+S.listino.length+" prodotti":"Carica il PDF del listino del fruttivendolo per iniziare.";
@@ -1718,6 +1723,10 @@ $("#addf").onsubmit=e=>{e.preventDefault();const v=$("#addn").value.trim();if(!v
 $("#shop").onchange=e=>{const c=e.target;if(c.type==="checkbox")toggleItem(c.dataset.v,c.dataset.m==="1",c.checked)};
 $("#shop").onclick=e=>{const d=e.target.dataset.del;if(d){S.spesa=S.spesa.filter(s=>!(s.wk===SK()&&s.man&&s.voce===d));save("Spesa");renderShop()}};
 $("#copys").onclick=copyShop;$("#bring").onclick=()=>sendBring();
+$("#fbring").onclick=()=>{if(!S.ordine.length){toast("L'ordine è vuoto: spunta prima i prodotti");return}
+ sendBring(false,{tit:"Frutta e verdura "+dmy(new Date()).slice(0,5),voci:S.ordine.map(o=>(num(o.q)>0?String(o.q).replace(".",",")+" "+o.u+" ":"")+o.n)})};
+(()=>{const pre=$("#fpre"),post=$("#fpost");pre.value=waTxt("menuveg_wapre","Buongiorno, vorrei ordinare:");post.value=waTxt("menuveg_wapost","Grazie!");
+ const sv=()=>{try{localStorage.setItem("menuveg_wapre",pre.value);localStorage.setItem("menuveg_wapost",post.value)}catch(e){}fSummary()};pre.oninput=sv;post.oninput=sv})();
 $("#mealsel").onclick=e=>{const r=getR();if(e.target.closest("#exmt")){showExm=!showExm;renderShop();return}if(e.target.closest("#exmall")){r.exm=new Set();keepR();renderShop();return}const b=e.target.closest("[data-xm]");if(!b)return;const k=b.dataset.xm;r.exm.has(k)?r.exm.delete(k):r.exm.add(k);keepR();renderShop()};
 $("#dsel").onclick=e=>{const b=e.target.closest("button");if(!b)return;const r=getR(),d=b.dataset.d;r.ex.has(d)?r.ex.delete(d):r.ex.add(d);keepR();renderShop()};
 $("#rdal").onchange=e=>{if(e.target.value)setRange(e.target.value,getR().al)};
@@ -1779,7 +1788,7 @@ loadLocal();render();renderDraftBan();
 const MSG={server_not_connected:"Google Sheets non è collegato a Claude: aggiungilo in Impostazioni → Connettori",needs_reauth:"Il collegamento a Google è scaduto: ricollega Google Sheets in Impostazioni → Connettori",not_in_manifest:"Permesso negato: tocca Riprova e consenti l'accesso a Google Sheets",approval_required:"Serve il tuo permesso: tocca Riprova e consenti l'accesso a Google Sheets",selection_required:"Hai più account Google Sheets: scegli quale usare e tocca Riprova",consent_required:"Serve il tuo permesso: tocca Riprova e consenti l'accesso a Google Sheets"};
 let busy=false;
 async function connect(){if(busy)return;busy=true;
- if(FBM){const rt=document.querySelector('[data-t=ricette]');if(rt)rt.hidden=!CFG.ricettario;if($("#bring"))$("#bring").hidden=!CFG.bring}
+ if(FBM){const rt=document.querySelector('[data-t=ricette]');if(rt)rt.hidden=!CFG.ricettario;if($("#bring"))$("#bring").hidden=!CFG.bring;if($("#fbring"))$("#fbring").hidden=!CFG.bring}
  if(GAS){mcp=true;try{const r=await run("chiSono");OWNER=!!(r&&r.owner)}catch(e){OWNER=null}renderChi()}else try{if(!mcp)mcp=window.claude&&window.claude.use?await window.claude.use("mcp"):null}catch(e){mcp=null}
  if(!mcp){busy=false;setSync("err","Collegamento a Google non disponibile qui: aprila dalla chat o dall'app Claude. Intanto le modifiche restano su questo dispositivo",1);return}
  try{setSync("","Lettura dei dati…");await loadSheets();online=true;saveLocal();render();setSync("ok","Collegato",1);flushAll();checkRic();if(FBM)setTimeout(comStart,2500);setTimeout(()=>{if(OWNER===true&&S.menu.some(m=>!m.pid&&m.nome&&!noDish(m.nome))){linkFreeMeals();render()}syncInviati()},5000)}
