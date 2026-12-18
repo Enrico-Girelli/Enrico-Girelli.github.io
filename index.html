@@ -280,14 +280,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612182159";
+window.APPV="202612182201";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612182159" defer></script>
+<script src="fb.js?v=202612182201" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1522,7 +1522,7 @@ const GMET=[
  {k:"int",l:"Minuti di attività intensa",u:"min",sum:true,get:(d,f)=>{const m=gF(f,"intensityMinutes.moderate"),v=gF(f,"intensityMinutes.vigorous");return m==null&&v==null?null:(m||0)+2*(v||0)}},
  {k:"rhr",l:"Battito a riposo",u:"bpm",get:(d,f)=>gF(f,"heartRate.restingValue")},
  {k:"maxhr",l:"Battito massimo",u:"bpm",get:(d,f)=>gF(f,"heartRate.maxValue")},
- {k:"stress",l:"Stress medio",u:"",get:(d,f)=>gF(f,"stress.avgValue")??gF(f,"stress.averageValue")??gF(f,"stress.averageStressLevel")},
+ {k:"stress",l:"Stress medio",u:"",get:(d,f)=>gF(f,"stress.avgLevel")},
  {k:"bbhi",l:"Body Battery massima",u:"",get:(d,f)=>gF(f,"bodyBattery.maxValue")},
  {k:"bblo",l:"Body Battery minima",u:"",get:(d,f)=>gF(f,"bodyBattery.minValue")},
  {k:"sleep",l:"Sonno",u:"ore",d:1,get:(d,f)=>{const x=gSleep(f);return x?x.h:null}},
@@ -1547,19 +1547,20 @@ const gSm=t=>'<small style="color:var(--mut)">'+t+'</small>';
 function gBars(vals,labs,col,fmt){const mx=Math.max(1,...vals.filter(v=>v!=null));return'<div style="display:flex;align-items:flex-end;gap:3px;height:64px;margin:10px 0 2px">'+vals.map((v,i)=>'<span title="'+esc(labs[i]+": "+(v==null?"–":fmt(v)))+'" style="flex:1;height:'+(v?Math.max(4,v/mx*100):3)+'%;background:'+(v?col:"var(--line)")+';border-radius:4px 4px 1px 1px"></span>').join("")+'</div>'+(labs.length<=12?'<div style="display:flex;gap:3px;font-size:10px;color:var(--mut)">'+labs.map(l=>'<span style="flex:1;text-align:center;overflow:hidden">'+esc(l)+'</span>').join("")+'</div>':'<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--mut)"><span>'+esc(labs[0])+'</span><span>'+esc(labs[labs.length-1])+'</span></div>')}
 function gSleep(f){const sec=k=>gF(f,"sonno."+k);const dp=sec("deepSleepSeconds"),li=sec("lightSleepSeconds"),re=sec("remSleepSeconds"),aw=sec("awakeSleepSeconds");
  let tot=sec("sleepTimeSeconds");if(tot==null&&dp!=null&&li!=null&&re!=null)tot=dp+li+re;
- const score=sec("sleepScores.overall.value")??sec("overallSleepScore.value")??sec("sleepScore.value");
+ const score=sec("sleepScores.overall.value");
  return tot==null&&score==null?null:{h:tot==null?null:tot/3600,dp,li,re,aw,score}}
 function gIntWeek(d){const m=monday(parseYmd(d));let t=0,n=0;for(let x=new Date(m);ymd(x)<=d;x=addDays(x,1)){const f=GDATI[ymd(x)];if(!f)continue;const a=gF(f,"intensityMinutes.moderate"),b=gF(f,"intensityMinutes.vigorous");if(a!=null||b!=null){t+=(a||0)+2*(b||0);n++}}return n?t:null}
 function gDayCards(o,today){const f=o.f||{},g=GARM[o.k]||{},cards=[];
  if(g.tot){cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(g.tot)+'</div>'+(g.act!=null&&g.bmr!=null?gStack([{v:g.act,c:GC.act},{v:g.bmr,c:GC.bmr}])+gKV('<b>'+fnum(g.act)+'</b>','<b>'+fnum(g.bmr)+'</b>')+gKV(gSm("Attive"),gSm(o.k===today?"A riposo, fino a ora":"A riposo")):"")+(o.k===today?'<div style="margin-top:6px">'+gSm("Oggi Garmin manda i dati fino all\'ultima sincronizzazione dell\'orologio.")+'</div>':""),1))}
- const st=o.steps,sg=gF(f,"movement.steps.goal");if(st!=null)cards.push(gCard("👟","Passi",gRing(st,sg||8000,GC.steps,fnum(st),sg?"obiettivo "+fnum(sg):"")+(o.dist!=null?'<div style="text-align:center;margin-top:4px">'+gSm(fnum(o.dist,1)+" km")+'</div>':"")));
- const fl=o.floors,fg=gF(f,"movement.floorsAscended.goal");if(fl!=null)cards.push(gCard("🪜","Piani saliti",gRing(fl,fg||10,GC.steps,fnum(fl),fg?"obiettivo "+fnum(fg):"")));
- const iw=gIntWeek(o.k);if(o.int!=null||iw!=null)cards.push(gCard("⚡","Minuti di intensità",gRing(iw||0,150,GC.tot,fnum(iw||0),"su 150 a settimana")+'<div style="text-align:center;margin-top:4px">'+gSm("oggi "+fnum(o.int||0)+" min")+'</div>'));
+ const st=o.steps,sg=gF(f,"movement.steps.goal");if(st!=null)cards.push(gCard("👟","Passi",(sg?gRing(st,sg,GC.steps,fnum(st),"obiettivo "+fnum(sg)):'<div class="gbig">'+fnum(st)+'</div>')+(o.dist!=null?'<div style="text-align:'+(sg?"center":"left")+';margin-top:4px">'+gSm(fnum(o.dist,1)+" km")+'</div>':"")));
+ const fl=o.floors,fg=gF(f,"movement.floorsAscended.goal");if(fl!=null)cards.push(gCard("🪜","Piani saliti",(fg?gRing(fl,fg,GC.steps,fnum(fl),"obiettivo "+fnum(fg)):'<div class="gbig">'+fnum(fl)+'</div>')+(gF(f,"movement.floorsDescended.value")!=null?gSm("scesi "+fnum(gF(f,"movement.floorsDescended.value"))):"")));
+ const iw=gIntWeek(o.k);if(o.int!=null||iw!=null)cards.push(gCard("⚡","Minuti di intensità",gRing(iw||0,150,GC.tot,fnum(iw||0),"da lunedì, su 150 (OMS)")+'<div style="text-align:center;margin-top:4px">'+gSm("oggi "+fnum(o.int||0)+" min")+'</div>'));
  const rhr=o.rhr;if(rhr!=null)cards.push(gCard("❤️","Frequenza cardiaca",'<div class="gbig">'+fnum(rhr)+' <small style="font-size:15px">bpm</small></div>'+gSm("a riposo")+'<div style="margin-top:10px">'+(gF(f,"heartRate.minValue")!=null?gKV(gSm("minima"),fnum(gF(f,"heartRate.minValue"))+" bpm"):"")+(o.maxhr!=null?gKV(gSm("massima"),fnum(o.maxhr)+" bpm"):"")+'</div>'));
  const bl=gF(f,"bodyBattery.latestValue"),bmx=o.bbhi,bmn=o.bblo;
  if(bl!=null||bmx!=null){const ch=gF(f,"bodyBattery.chargedValue"),dr=gF(f,"bodyBattery.drainedValue");cards.push(gCard("🔋","Body Battery",gGauge(o.k===today&&bl!=null?bl:(bmx??bl),GC.bb)+'<div style="text-align:center">'+gSm(o.k===today&&bl!=null?"adesso":"massima del giorno")+'</div><div style="margin-top:8px">'+(ch!=null?gKV(gSm("Carico"),"+"+fnum(ch)):"")+(dr!=null?gKV(gSm("Scarico"),"−"+fnum(dr)):"")+(bmn!=null&&bmx!=null?gKV(gSm("min – max"),fnum(bmn)+" – "+fnum(bmx)):"")+'</div>'))}
  const sl=gSleep(f);if(sl)cards.push(gCard("😴","Sonno",(sl.score!=null?'<div class="gbig">'+fnum(sl.score)+'<small style="font-size:14px;color:var(--mut)"> punteggio</small></div>':"")+(sl.h!=null?'<div style="font-size:18px;margin-top:2px">'+gDur(sl.h)+'</div>':"")+(sl.dp!=null&&sl.li!=null&&sl.re!=null?gStack([{v:sl.dp,c:GC.deep},{v:sl.li,c:GC.light},{v:sl.re,c:GC.rem},{v:sl.aw,c:GC.awake}])+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12px">'+[["Profondo",sl.dp,GC.deep],["Leggero",sl.li,GC.light],["REM",sl.re,GC.rem],["Sveglio",sl.aw,GC.awake]].filter(x=>x[1]!=null).map(x=>'<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+x[2]+';margin-right:4px"></i>'+x[0]+' '+gDur(x[1]/3600)+'</span>').join("")+'</div>':""),1));
- if(o.stress!=null)cards.push(gCard("🧘","Stress",'<div class="gbig">'+fnum(o.stress)+'</div>'+gSm(o.stress<26?"riposo":o.stress<51?"basso":o.stress<76?"medio":"alto")+'<div style="height:8px;border-radius:99px;margin-top:12px;background:linear-gradient(90deg,#3b82d6 0 25%,#e8a33d 25% 50%,#e07b39 50% 75%,#e04848 75%);position:relative"><i style="position:absolute;left:calc('+Math.min(100,o.stress)+'% - 2px);top:-4px;width:4px;height:16px;background:currentColor;border-radius:2px"></i></div>'));
+ if(o.stress!=null){const ms=k=>gF(f,"stress."+k+"DurationInMillis"),parts=[["Riposo",ms("rest"),"#3b82d6"],["Basso",ms("lowStress"),"#f2c57c"],["Medio",ms("mediumStress"),"#e8a33d"],["Alto",ms("highStress"),"#e07b39"]].filter(x=>x[1]!=null);
+  cards.push(gCard("🧘","Stress",'<div class="gbig">'+fnum(o.stress)+'</div>'+gSm("medio"+(gF(f,"stress.maxLevel")!=null?" · massimo "+fnum(gF(f,"stress.maxLevel")):""))+(parts.length?gStack(parts.map(x=>({v:x[1],c:x[2]})))+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12px">'+parts.map(x=>'<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+x[2]+';margin-right:4px"></i>'+x[0]+' '+gDur(x[1]/3600000)+'</span>').join("")+'</div>':"")))}
  const rs=gF(f,"respiration.avgValue"),sp=gF(f,"sonno.averageSpO2Value");if(rs!=null||sp!=null)cards.push(gCard("🫁","Respiro e ossigeno",(rs!=null?'<div class="gbig">'+fnum(rs)+' <small style="font-size:14px">resp/min</small></div>'+gSm("respirazione media"):"")+(sp!=null?'<div style="font-size:20px;margin-top:10px">'+fnum(sp)+'%</div>'+gSm("ossigeno nel sangue (notte)"):"")));
  return cards}
 function gPeriodCards(V,group,today){const cards=[],labs=group?MESI.map(m=>m.slice(0,3)):V.map(o=>GV.mode==="s"?o.d.toLocaleDateString("it-IT",{weekday:"short"}).slice(0,3):String(o.d.getDate()));
