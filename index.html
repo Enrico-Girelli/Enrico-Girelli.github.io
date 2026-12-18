@@ -81,6 +81,7 @@ button{cursor:pointer;border:0;background:none}
    <button role="tab" data-t="piatti" aria-selected="false">Piatti</button>
    <button role="tab" data-t="diario" aria-selected="false" id="tabdia">Diario</button>
    <button role="tab" data-t="ricette" aria-selected="false">Ricette</button>
+   <button role="tab" data-t="garmin" aria-selected="false" id="tabgar" hidden>Garmin</button>
   </nav>
  </div>
 </header>
@@ -227,6 +228,12 @@ button{cursor:pointer;border:0;background:none}
  <div class="bar" style="align-items:center"><button class="btn" id="dprev" aria-label="Indietro">‹</button><input type="date" id="dday" class="srch" style="width:auto;margin:0"><button class="btn" id="dnext" aria-label="Giorno dopo">›</button><button class="btn" id="dtoday">Oggi</button><button class="btn" id="drel">Aggiorna</button></div>
  <div id="dbody"><p class="sub">Leggo il diario…</p></div>
 </section>
+<section class="view" id="v-garmin" hidden>
+ <div class="filt" id="gmode" style="margin-bottom:10px"><button type="button" data-m="g" aria-pressed="true">Giorno</button><button type="button" data-m="s" aria-pressed="false">Settimana</button><button type="button" data-m="m" aria-pressed="false">Mese</button><button type="button" data-m="a" aria-pressed="false">Anno</button></div>
+ <div class="bar" style="align-items:center"><button class="btn" id="gprev" aria-label="Indietro">‹</button><input type="date" id="gday" class="srch" style="width:auto;margin:0"><button class="btn" id="gnext" aria-label="Avanti">›</button><button class="btn" id="gtoday">Oggi</button><button class="btn" id="grefresh">Aggiorna da Garmin</button></div>
+ <p class="sub" id="ginfo" style="margin:0 0 10px"></p>
+ <div id="gbody"></div>
+</section>
 <section class="view" id="v-ricette" hidden>
  <div id="raddw" hidden style="margin-bottom:12px"><button class="btn pri" id="radd" type="button">+ Aggiungi ricetta da link o testo</button></div>
  <input class="srch" id="rs" placeholder="Cerca ricetta" autocomplete="off">
@@ -266,14 +273,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612182123";
+window.APPV="202612182133";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612182123" defer></script>
+<script src="fb.js?v=202612182133" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1492,14 +1499,73 @@ function openEdit(id){
   closeOv();render();toast("Piatto salvato")};
 }
 
+
+/* ---------- Garmin: dati principali per giorno / settimana / mese / anno, e bilancio con il diario ---------- */
+const GV={mode:"g",day:ymd(new Date())};
+// trova un valore nei dati del giorno cercando il nome del campo (i nomi esatti di Garmin possono variare)
+function gPick(f,inc,exc){if(!f)return null;let best=null;for(const[k,v]of Object.entries(f)){const l=k.toLowerCase();if(inc.every(r=>r.test(l))&&!(exc||[]).some(r=>r.test(l))){if(best==null||k.length<best.k.length)best={k,v}}}return best?best.v:null}
+const GMET=[
+ {k:"tot",l:"Calorie bruciate",u:"kcal",sum:true,get:(d,f)=>GARM[d]&&GARM[d].tot},
+ {k:"act",l:"· in movimento",u:"kcal",sum:true,get:(d,f)=>GARM[d]&&GARM[d].act},
+ {k:"bmr",l:"· a riposo",u:"kcal",sum:true,get:(d,f)=>GARM[d]&&GARM[d].bmr},
+ {k:"steps",l:"Passi",u:"",sum:true,get:(d,f)=>gPick(f,[/step/],[/goal|sonno|floor/])},
+ {k:"dist",l:"Distanza",u:"km",sum:true,d:1,get:(d,f)=>{const v=gPick(f,[/distance/],[/goal|sonno/]);return v==null?null:v>300?v/1000:v}},
+ {k:"floors",l:"Piani saliti",u:"",sum:true,get:(d,f)=>gPick(f,[/floor/],[/desc|goal|meter/])},
+ {k:"int",l:"Minuti di attività intensa",u:"min",sum:true,get:(d,f)=>{const m=gPick(f,[/moderate/],[/goal/]),v=gPick(f,[/vigorous/],[/goal/]);return m==null&&v==null?gPick(f,[/intensity/,/minute/],[/goal/]):(m||0)+2*(v||0)}},
+ {k:"rhr",l:"Battito a riposo",u:"bpm",get:(d,f)=>gPick(f,[/resting/,/(heart|hr)/],[/7|seven|avg.*7/])},
+ {k:"maxhr",l:"Battito massimo",u:"bpm",get:(d,f)=>gPick(f,[/max/,/(heart|hr)/],[/resting|sonno/])},
+ {k:"stress",l:"Stress medio",u:"",get:(d,f)=>gPick(f,[/stress/,/(avg|average)/],[/sonno/])},
+ {k:"bbhi",l:"Body Battery massima",u:"",get:(d,f)=>gPick(f,[/battery/,/(high|max|charged|highest)/],[])},
+ {k:"bblo",l:"Body Battery minima",u:"",get:(d,f)=>gPick(f,[/battery/,/(low|min|lowest|drained)/],[])},
+ {k:"sleep",l:"Sonno",u:"ore",d:1,get:(d,f)=>{const v=gPick(f,[/^sonno/,/(sleeptime|totalsleep|sleepduration|duration)/],[/nap|awake|deep|light|rem/]);return v==null?null:v>48?v/3600:v}},
+ {k:"sscore",l:"Punteggio del sonno",u:"",get:(d,f)=>gPick(f,[/^sonno/,/score/],[/qualifier|feedback/])}];
+function gDays(){const d0=parseYmd(GV.day);let days=[],title,group=null;
+ if(GV.mode==="g"){days=[d0];title=d0.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+ else if(GV.mode==="s"){const m=monday(d0);for(let i=0;i<7;i++)days.push(addDays(m,i));title="Settimana "+days[0].toLocaleDateString("it-IT",{day:"numeric",month:"short"})+" – "+days[6].toLocaleDateString("it-IT",{day:"numeric",month:"short",year:"numeric"})}
+ else if(GV.mode==="m"){const y=d0.getFullYear(),mo=d0.getMonth(),n=new Date(y,mo+1,0).getDate();for(let i=1;i<=n;i++)days.push(new Date(y,mo,i));title=d0.toLocaleDateString("it-IT",{month:"long",year:"numeric"})}
+ else{const y=d0.getFullYear();for(let x=new Date(y,0,1);x.getFullYear()===y;x=addDays(x,1))days.push(x);title="Anno "+y;group="mese"}
+ return{days,title,group}}
+function gEat(d){if(!DIA.rows)return null;const t=dayTot(dmy(d));return t.n?t.T.kcal:null}
+function renderGarmin(){
+ if(!FBM||!window.FB||!window.FB.garminHas()){$("#gbody").innerHTML='<p class="sub">Collega Garmin da ⚙ Impostazioni → Garmin.</p>';return}
+ if(!DIA.rows&&OWNER!==false){loadDiario().then(()=>{if(tab==="garmin")renderGarmin()}).catch(()=>{})}
+ if(!Object.keys(GARM).length&&!Object.keys(GDATI).length&&!gBusy){loadGarmin().then(()=>{if(Object.keys(GDATI).length||Object.keys(GARM).length)renderGarmin()});garminMaybeSync()}
+ else garminMaybeSync();
+ [...document.querySelectorAll("#gmode button")].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===GV.mode)));$("#gday").value=GV.day;
+ let last=0;try{last=+localStorage.getItem("gsync")||0}catch(e){}
+ $("#ginfo").textContent=(gBusy?"Leggo i dati da Garmin… ":last?"Ultimo aggiornamento da Garmin: "+new Date(last).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+". ":"")+(gBackMsg||"")+" I dati di oggi sono quelli che l'orologio ha già sincronizzato con Garmin Connect.";
+ const{days,title,group}=gDays(),today=ymd(new Date());
+ const V=days.map(d=>{const k=ymd(d),f=GDATI[k]||null,o={d,k,f};GMET.forEach(m=>{const v=m.get(k,f);o[m.k]=v==null||v===""||!isFinite(v)?null:+v});o.eat=gEat(d);return o});
+ const has=V.filter(o=>o.tot!=null||o.steps!=null);
+ let h='<div class="dtot"><div><span class="dkc" style="font-size:22px;text-transform:capitalize">'+esc(title)+'</span></div>';
+ if(!has.length){h+='<p class="sub">Nessun dato di Garmin per questo periodo'+(gBusy||gBackMsg?" (sto ancora leggendo)":"")+'.</p></div>';$("#gbody").innerHTML=h;return}
+ const fmt=(m,v)=>v==null?"–":fnum(v,m.d||0)+(m.u?" "+m.u:"");
+ if(GV.mode==="g"){const o=V[0];h+='<div class="tiles" style="margin:8px 0">'+GMET.filter(m=>o[m.k]!=null).map(m=>'<div class="tile"><b>'+fmt(m,o[m.k])+'</b><small>'+esc(m.l.replace(/^· /,""))+'</small></div>').join("")+'</div>'}
+ else{h+='<p class="sub" style="margin:4px 0 8px">'+has.length+(has.length===1?" giorno":" giorni")+' con dati. Totale del periodo e media al giorno:</p><div style="display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;font-size:15px"><b>Dato</b><b style="text-align:right">Totale</b><b style="text-align:right">Media/giorno</b>'+
+  GMET.map(m=>{const xs=V.map(o=>o[m.k]).filter(v=>v!=null);if(!xs.length)return"";const t=xs.reduce((a,b)=>a+b,0),avg=t/xs.length;return'<span>'+esc(m.l)+'</span><span style="text-align:right">'+(m.sum?fmt(m,t):"")+'</span><span style="text-align:right">'+fmt(m,avg)+'</span>'}).join("")+'</div>';
+  // grafico: calorie bruciate per giorno (per mese nell'anno)
+  const bars=group?Array.from({length:12},(_,mo)=>{const xs=V.filter(o=>o.d.getMonth()===mo&&o.tot!=null);return{lab:MESI[mo].slice(0,3),v:xs.length?xs.reduce((a,o)=>a+o.tot,0)/xs.length:null,e:(()=>{const ys=V.filter(o=>o.d.getMonth()===mo&&o.eat!=null);return ys.length?ys.reduce((a,o)=>a+o.eat,0)/ys.length:null})(),k:null}}):V.map(o=>({lab:o.d.toLocaleDateString("it-IT",{weekday:"short",day:"numeric"}),v:o.tot,e:o.eat,k:o.k}));
+  const mx=Math.max(1,...bars.map(b=>Math.max(b.v||0,b.e||0)));
+  h+='<p style="margin:14px 0 6px;font-weight:600">'+(group?"Media al giorno per mese":"Per giorno")+': 🔥 bruciate e 🍽 mangiate</p><div style="display:grid;gap:4px">'+bars.map(b=>'<button type="button" class="pc"'+(b.k?' data-gday="'+b.k+'"':"")+' style="display:grid;grid-template-columns:5em 1fr auto;gap:8px;align-items:center;padding:6px 10px"><b style="text-transform:capitalize;font-size:13px">'+esc(b.lab)+'</b><span class="nb" style="display:block"><span class="bar2" style="display:block;margin-bottom:4px"><i style="width:'+(b.v?b.v/mx*100:0)+'%;background:#e07b39"></i></span><span class="bar2" style="display:block"><i style="width:'+(b.e?b.e/mx*100:0)+'%"></i></span></span><small>'+(b.v?"🔥 "+fnum(b.v):"")+(b.e?"<br>🍽 "+fnum(b.e):"")+'</small></button>').join("")+'</div>'}
+ h+='</div>';
+ // bilancio con il diario
+ const B=V.filter(o=>o.tot!=null&&o.eat!=null&&o.k<today);
+ if(OWNER!==false){h+='<div class="dtot"><b style="font-size:18px">Bilancio: mangiate e bruciate</b>';
+  if(!B.length)h+='<p class="sub">'+(GV.mode==="g"&&V[0].k===today?"Il bilancio si fa a giornata conclusa. Per ora: mangiate "+fnum(V[0].eat||0)+" kcal, bruciate "+fnum(V[0].tot||0)+" kcal.":"Nessun giorno di questo periodo ha sia i pasti nel diario sia i dati di Garmin.")+'</p>';
+  else{const eat=B.reduce((a,o)=>a+o.eat,0),burn=B.reduce((a,o)=>a+o.tot,0),bil=eat-burn,kg=bil/7700;
+   h+='<div class="tiles" style="margin:8px 0"><div class="tile"><b>'+fnum(eat)+'</b><small>kcal mangiate</small></div><div class="tile"><b>'+fnum(burn)+'</b><small>kcal bruciate</small></div><div class="tile"><b style="color:'+(bil>0?"var(--tom)":"var(--leafd)")+'">'+(bil>0?"+":"−")+fnum(Math.abs(bil))+'</b><small>bilancio kcal'+(B.length>1?" · "+(bil>0?"+":"−")+fnum(Math.abs(bil/B.length))+" al giorno":"")+'</small></div><div class="tile"><b>'+(kg>0?"+":"−")+fnum(Math.abs(kg),2)+' kg</b><small>peso stimato</small></div></div><small style="color:var(--mut)">Calcolato sui '+B.length+(B.length===1?" giorno concluso":" giorni conclusi")+' che hanno sia i pasti nel diario sia i dati di Garmin. 7.700 kcal ≈ 1 kg: è una stima, confrontala con la bilancia.</small>'}
+  h+='</div>'}
+ if(GV.mode==="g"&&V[0].f){const f=V[0].f;h+='<details class="dtot"><summary style="cursor:pointer;color:var(--leafd);font-weight:600">Tutti i dati di Garmin di questo giorno</summary><div style="display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:13px;margin-top:8px">'+Object.keys(f).sort().map(k=>'<span style="color:var(--mut);word-break:break-all">'+esc(k)+'</span><span style="text-align:right">'+esc(String(f[k]))+'</span>').join("")+'</div></details>'}
+ $("#gbody").innerHTML=h}
 /* ---------- Generale ---------- */
 function openOv(){$("#ov").hidden=false;document.body.style.overflow="hidden"}
 function closeOv(){$("#ov").hidden=true;document.body.style.overflow=""}
 function render(){if(tab==="sett")renderWeek();else{const d0=parseYmd(wk),d6=addDays(d0,6);$("#wklabel").textContent=d0.getDate()+" – "+d6.getDate()+" "+MESI[d6.getMonth()]+" "+d6.getFullYear()}
- if(tab==="spesa")renderShop();if(tab==="frutta")renderFrutta();if(tab==="piatti")renderPiatti();if(tab==="diario")renderDiario();if(tab==="ricette")renderRicette();
+ if(tab==="spesa")renderShop();if(tab==="frutta")renderFrutta();if(tab==="piatti")renderPiatti();if(tab==="diario")renderDiario();if(tab==="ricette")renderRicette();if(tab==="garmin")renderGarmin();
  const td=$("#tabdia");if(td)td.hidden=OWNER===false;if(tab==="diario"&&OWNER===false)tab="sett";
- document.body.classList.toggle("hidewk",tab==="spesa"||tab==="frutta"||tab==="diario"||tab==="ricette");document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
- ["sett","spesa","frutta","piatti","diario","ricette"].forEach(t=>$("#v-"+t).hidden=t!==tab)}
+ document.body.classList.toggle("hidewk",tab==="spesa"||tab==="frutta"||tab==="diario"||tab==="ricette"||tab==="garmin");document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
+ ["sett","spesa","frutta","piatti","diario","ricette","garmin"].forEach(t=>$("#v-"+t).hidden=t!==tab);
+ const tg=$("#tabgar");if(tg)tg.hidden=!(FBM&&window.FB&&window.FB.garminHas&&window.FB.garminHas())}
 
 /* ---------- Diario ---------- */
 const DK=["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","vitC","vitD","b12"];
@@ -1509,9 +1575,13 @@ function parseRef(v){const o={};v.forEach(r=>{if(!r[0])return;const n=String(r[0
 function loadDiario(force){if(DIA.busy)return DIA.busy;if(!force&&DIA.rows&&Date.now()-DIA.t<60000)return Promise.resolve();return DIA.busy=loadDiario0().finally(()=>{DIA.busy=null})}
 // calorie bruciate (Garmin): mappa data ISO -> {tot,act,bmr}; sincronizza al massimo ogni 2 ore
 let GARM={};let gBusy=false;
-async function loadGarmin(){try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"Garmin!A1:D3000"});const m={};(r.values||[]).slice(1).forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x[0]||""))m[x[0]]={tot:num(x[1]),act:x[2]===""?null:num(x[2]),bmr:x[3]===""?null:num(x[3])}});GARM=m}catch(e){}}
-function garminMaybeSync(){if(!FBM||gBusy||!window.FB||!window.FB.garminHas||!window.FB.garminHas())return;let last=0;try{last=+localStorage.getItem("gsync")||0}catch(e){}
- if(Date.now()-last<2*3600e3)return;gBusy=true;window.FB.garminSync(last?10:90).then(loadGarmin).then(()=>{if(tab==="diario")drawDiario()}).catch(e=>{if(e&&e.code==="CHIAVE_GARMIN")toast("Garmin: la chiave è scaduta o non valida. Ricollegalo dalle impostazioni.")}).finally(()=>{gBusy=false})}
+let GDATI={};
+async function loadGarmin(){try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"Garmin!A1:D9000"});const m={};(r.values||[]).slice(1).forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x[0]||""))m[x[0]]={tot:num(x[1]),act:x[2]===""?null:num(x[2]),bmr:x[3]===""?null:num(x[3])}});GARM=m}catch(e){}
+ try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"GarminDati!A1:B9000"});const m={};(r.values||[]).slice(1).forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x[0]||"")){try{m[x[0]]=JSON.parse(x[1]||"{}")}catch(e){}}});GDATI=m}catch(e){}}
+let gBackMsg="";
+function garminBack(){if(!window.FB.garminDone||window.FB.garminDone())return;window.FB.garminBackfill(d=>{gBackMsg="Sto leggendo lo storico di Garmin: arrivato al "+parseYmd(d).toLocaleDateString("it-IT",{month:"long",year:"numeric"})+"…";loadGarmin().then(()=>{if(tab==="garmin")renderGarmin()})}).then(()=>{gBackMsg="";loadGarmin().then(()=>{if(tab==="garmin")renderGarmin()})}).catch(()=>{gBackMsg=""})}
+function garminMaybeSync(force){if(!FBM||gBusy||!window.FB||!window.FB.garminHas||!window.FB.garminHas())return Promise.resolve();let last=0;try{last=+localStorage.getItem("gsync")||0}catch(e){}
+ if(!force&&Date.now()-last<15*60e3){garminBack();return Promise.resolve()}gBusy=true;if(tab==="garmin")renderGarmin();return window.FB.garminSync().then(loadGarmin).then(()=>{if(tab==="diario")drawDiario();if(tab==="garmin")renderGarmin();garminBack()}).catch(e=>{if(e&&e.code==="CHIAVE_GARMIN")toast("Garmin: la chiave è scaduta o non valida. Ricollegalo dalle impostazioni.")}).finally(()=>{gBusy=false;if(tab==="garmin")renderGarmin()})}
 const fabMid=()=>{const en=(DIA.ref||{})["energia"]||{};return en.min&&en.min.v&&en.max&&en.max.v?(en.min.v+en.max.v)/2:null};
 function burnOf(d){const k=ymd(d),g=GARM[k];if(g&&g.tot)return{v:g.tot,src:"garmin",act:g.act,bmr:g.bmr};const f=fabMid();return f?{v:f,src:"stima"}:null}
 async function loadDiario0(){
@@ -1736,6 +1806,12 @@ $("#addf").onsubmit=e=>{e.preventDefault();const v=$("#addn").value.trim();if(!v
  $("#addf").querySelector(".sugg")?.remove();S.spesa.push({wk:SK(),voce:v,q:"",u:"",r:$("#addr").value,preso:false,man:true});$("#addn").value="";save("Spesa");renderShop()};
 $("#shop").onchange=e=>{const c=e.target;if(c.type==="checkbox")toggleItem(c.dataset.v,c.dataset.m==="1",c.checked)};
 $("#shop").onclick=e=>{const d=e.target.dataset.del;if(d){S.spesa=S.spesa.filter(s=>!(s.wk===SK()&&s.man&&s.voce===d));save("Spesa");renderShop()}};
+$("#gmode").onclick=e=>{const b=e.target.closest("[data-m]");if(b){GV.mode=b.dataset.m;renderGarmin()}};
+$("#gday").onchange=e=>{if(e.target.value){GV.day=e.target.value;renderGarmin()}};
+const gStep=k=>{const d=parseYmd(GV.day);if(GV.mode==="g")d.setDate(d.getDate()+k);else if(GV.mode==="s")d.setDate(d.getDate()+7*k);else if(GV.mode==="m")d.setMonth(d.getMonth()+k,1);else d.setFullYear(d.getFullYear()+k);GV.day=ymd(d);renderGarmin()};
+$("#gprev").onclick=()=>gStep(-1);$("#gnext").onclick=()=>gStep(1);$("#gtoday").onclick=()=>{GV.day=ymd(new Date());renderGarmin()};
+$("#grefresh").onclick=()=>{garminMaybeSync(true)};
+$("#gbody").onclick=e=>{const b=e.target.closest("[data-gday]");if(b){GV.day=b.dataset.gday;GV.mode="g";renderGarmin()}};
 $("#copys").onclick=copyShop;$("#bring").onclick=()=>sendBring();
 $("#fbring").onclick=()=>{if(!S.ordine.length){toast("L'ordine è vuoto: spunta prima i prodotti");return}
  sendBring(false,{tit:"Frutta e verdura "+dmy(new Date()).slice(0,5),voci:S.ordine.map(o=>(num(o.q)>0?String(o.q).replace(".",",")+" "+o.u+" ":"")+o.n)})};
