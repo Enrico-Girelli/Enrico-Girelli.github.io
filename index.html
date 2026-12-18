@@ -266,14 +266,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612170721";
+window.APPV="202612182108";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612170721" defer></script>
+<script src="fb.js?v=202612182108" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -698,7 +698,8 @@ async function aiFillMissing(btn){const box=btn.closest("#sh,#dwrap,form,.card")
  if(ok){ensureList();save("Alimenti");links.forEach(a=>{const row=a.closest(".ing,.ingb,[data-row]");const inp=row&&row.querySelector('[data-k="n"],[data-k=n]');if(inp){inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
  if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali toccando l'ingrediente in Piatti → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
  btn.disabled=false}
-document.addEventListener("click",e=>{const b=e.target.closest(".aifill");if(b)aiFillMissing(b);const di=e.target.closest(".dinteg");if(di&&window.__openInteg){e.preventDefault();window.__openInteg()}});
+document.addEventListener("click",e=>{const gl=e.target.closest(".glink");if(gl&&window.FB){e.preventDefault();window.FB.garminGuide(()=>{loadGarmin().then(()=>{if(tab==="diario")drawDiario()})})}const gn=e.target.closest(".gno");if(gn){e.preventDefault();try{localStorage.setItem("gnohint","1")}catch(err){}drawDiario()}
+ const b=e.target.closest(".aifill");if(b)aiFillMissing(b);const di=e.target.closest(".dinteg");if(di&&window.__openInteg){e.preventDefault();window.__openInteg()}});
 const AIFILL='<button type="button" class="btn aifill">✨ Completa i valori mancanti (IA + web)</button>';
 
 // peso di un pezzo / monoporzione e della confezione: prima sul web, poi stima; un numero c'è sempre
@@ -1506,7 +1507,15 @@ let DIA={rows:null,t:0,day:ymd(new Date()),ref:null,busy:false,mode:"g"};
 const fnum=(x,d)=>{const v=Math.round((+x||0)*Math.pow(10,d||0))/Math.pow(10,d||0);return v.toLocaleString("it-IT",{maximumFractionDigits:d||0})};
 function parseRef(v){const o={};v.forEach(r=>{if(!r[0])return;const n=String(r[0]).trim().toLowerCase(),pc=x=>{x=String(x||"").trim();if(!x)return null;return/%$/.test(x)?{pct:num(x)/100}:{v:num(x)}};o[n]={min:pc(r[1]),max:pc(r[2]),unit:r[3]||"",integ:num(r[5])||0,integRaw:r[5]}});return o}
 function loadDiario(force){if(DIA.busy)return DIA.busy;if(!force&&DIA.rows&&Date.now()-DIA.t<60000)return Promise.resolve();return DIA.busy=loadDiario0().finally(()=>{DIA.busy=null})}
+// calorie bruciate (Garmin): mappa data ISO -> {tot,act,bmr}; sincronizza al massimo ogni 2 ore
+let GARM={};let gBusy=false;
+async function loadGarmin(){try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"Garmin!A1:D3000"});const m={};(r.values||[]).slice(1).forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x[0]||""))m[x[0]]={tot:num(x[1]),act:x[2]===""?null:num(x[2]),bmr:x[3]===""?null:num(x[3])}});GARM=m}catch(e){}}
+function garminMaybeSync(){if(!FBM||gBusy||!window.FB||!window.FB.garminHas||!window.FB.garminHas())return;let last=0;try{last=+localStorage.getItem("gsync")||0}catch(e){}
+ if(Date.now()-last<2*3600e3)return;gBusy=true;window.FB.garminSync(last?10:90).then(loadGarmin).then(()=>{if(tab==="diario")drawDiario()}).catch(e=>{if(e&&e.code==="CHIAVE_GARMIN")toast("Garmin: la chiave è scaduta o non valida. Ricollegalo dalle impostazioni.")}).finally(()=>{gBusy=false})}
+const fabMid=()=>{const en=(DIA.ref||{})["energia"]||{};return en.min&&en.min.v&&en.max&&en.max.v?(en.min.v+en.max.v)/2:null};
+function burnOf(d){const k=ymd(d),g=GARM[k];if(g&&g.tot)return{v:g.tot,src:"garmin",act:g.act,bmr:g.bmr};const f=fabMid();return f?{v:f,src:"stima"}:null}
 async function loadDiario0(){
+ loadGarmin().then(()=>{garminMaybeSync()});
  try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"Pasti!A1:S5000"});DIA.rows=(r.values||[]).slice(1).filter(x=>x[0]&&x[1]);DIA.t=Date.now();
   if(!DIA.ref){try{const q=await call("get_values",{spreadsheetId:DIARIO,range:"Riferimenti!A4:F40"});DIA.ref=parseRef(q.values||[])}catch(e){DIA.ref={}}}}
  finally{}}
@@ -1546,10 +1555,13 @@ function drawPeriod(){const d0=parseYmd(DIA.day);let days=[],title;
  const A={};DK.forEach(k=>A[k]=full.length?full.reduce((a,x)=>a+x.T[k],0)/full.length:0);
  const mx=Math.max(1,...D.map(x=>x.T.kcal));
  let h='<div class="dtot"><div><span class="dkc">'+(full.length?fnum(A.kcal)+' kcal':'—')+'</span> <small style="color:var(--mut)">media al giorno · '+esc(title)+' · '+full.length+(full.length===1?" giorno":" giorni")+' con pasti</small></div>';
+ const past=D.filter(x=>x.n&&ymd(x.d)<today),bur=past.map(x=>({x,b:burnOf(x.d)})).filter(o=>o.b);
+ if(bur.length){const eat=bur.reduce((a,o)=>a+o.x.T.kcal,0),burn=bur.reduce((a,o)=>a+o.b.v,0),bil=eat-burn,ng=bur.filter(o=>o.b.src==="garmin").length,kg=bil/7700;
+  h+='<div class="tiles" style="margin:0 0 6px"><div class="tile"><b>'+fnum(eat)+'</b><small>kcal mangiate</small></div><div class="tile"><b>'+fnum(burn)+'</b><small>kcal bruciate'+(ng===bur.length?" (Garmin)":ng?" ("+ng+" giorni Garmin)":" (stima)")+'</small></div><div class="tile"><b style="color:'+(bil>0?"var(--tom)":"var(--leafd)")+'">'+(bil>0?"+":"−")+fnum(Math.abs(bil))+'</b><small>bilancio kcal</small></div><div class="tile"><b>'+(kg>0?"+":"−")+fnum(Math.abs(kg),2)+' kg</b><small>peso stimato</small></div></div><small style="color:var(--mut)">Bilancio dei '+bur.length+' giorni completi con pasti nel diario'+(ng<bur.length?"; dove manca Garmin uso il tuo fabbisogno":"")+'. 7.700 kcal ≈ 1 kg: è una stima, confrontala con la bilancia.</small>'}
  if(full.length)h+='<div class="tiles" style="margin:0"><div class="tile"><b>'+fnum(full.reduce((a,x)=>a+x.T.kcal,0))+'</b><small>kcal in tutto</small></div><div class="tile"><b>'+fnum(Math.min(...full.map(x=>x.T.kcal)))+'–'+fnum(Math.max(...full.map(x=>x.T.kcal)))+'</b><small>kcal min–max</small></div></div><small style="color:var(--mut)">Le barre qui sotto confrontano la media dei giorni con pasti con i tuoi obiettivi giornalieri.</small>'+nutriBars(A);
  h+='</div><div style="display:grid;gap:6px">';
  h+=D.map(x=>{const ds=ymd(x.d),lab=x.d.toLocaleDateString("it-IT",{weekday:"short",day:"numeric"}),fut=ds>today;
-  return'<button type="button" class="pc" data-day="'+ds+'" style="display:grid;grid-template-columns:5.5em 1fr auto;gap:10px;align-items:center;padding:8px 12px'+(fut?";opacity:.5":"")+'"><b style="text-transform:capitalize">'+esc(lab)+'</b><span class="nb" style="display:block"><span class="bar2" style="display:block"><i style="width:'+(x.n?Math.max(2,x.T.kcal/mx*100):0)+'%"></i></span></span><span style="font-size:14px">'+(x.n?'<b>'+fnum(x.T.kcal)+'</b> kcal · P '+fnum(x.T.prot)+' g':'<small style="color:var(--mut)">'+(fut?"":"niente")+'</small>')+'</span></button>'}).join("")+'</div>';
+  return'<button type="button" class="pc" data-day="'+ds+'" style="display:grid;grid-template-columns:5.5em 1fr auto;gap:10px;align-items:center;padding:8px 12px'+(fut?";opacity:.5":"")+'"><b style="text-transform:capitalize">'+esc(lab)+'</b><span class="nb" style="display:block"><span class="bar2" style="display:block"><i style="width:'+(x.n?Math.max(2,x.T.kcal/mx*100):0)+'%"></i></span></span><span style="font-size:14px">'+(x.n?'<b>'+fnum(x.T.kcal)+'</b> kcal'+(()=>{const g=GARM[ds];if(!g||!g.tot)return' · P '+fnum(x.T.prot)+' g';const bl=x.T.kcal-g.tot;return' · 🔥 '+fnum(g.tot)+(ds<today?' · <b style="color:'+(bl>0?"var(--tom)":"var(--leafd)")+'">'+(bl>0?"+":"−")+fnum(Math.abs(bl))+'</b>':"")})():'<small style="color:var(--mut)">'+(fut?"":"niente")+'</small>')+'</span></button>'}).join("")+'</div>';
  $("#dbody").innerHTML=h;$("#dbody").onclick=e=>{const b=e.target.closest("[data-day]");if(!b)return;DIA.day=b.dataset.day;DIA.mode="g";renderDiario()}}
 function drawDiario(){[...document.querySelectorAll("#dmode button")].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===DIA.mode)));$("#dtoday").textContent=DIA.mode==="g"?"Oggi":DIA.mode==="s"?"Questa settimana":"Questo mese";
  if(DIA.mode!=="g")return drawPeriod();
@@ -1559,6 +1571,8 @@ function drawDiario(){[...document.querySelectorAll("#dmode button")].forEach(b=
  const pctR=(k,grams,kcalPerG)=>{const x=g(k);return[x.min&&x.min.pct!=null?x.min.pct*kc/kcalPerG:null,x.max&&x.max.pct!=null?x.max.pct*kc/kcalPerG:null]};
  const ab=(k)=>{const x=g(k);return[x.min&&x.min.v!=null?x.min.v:null,x.max&&x.max.v!=null?x.max.v:null]};
  let h='<div class="dtot"><div><span class="dkc">'+fnum(kc)+' kcal</span> <small style="color:var(--mut)">'+(rows.length?rows.length+(rows.length===1?" pasto":" pasti"):"nessun pasto")+' · '+esc(new Date(parseYmd(DIA.day)).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"}))+'</small></div>';
+ {const b=burnOf(parseYmd(DIA.day)),isT=DIA.day===ymd(new Date());if(b&&b.src==="garmin"){const bil=kc-b.v;h+='<div style="margin:6px 0 2px;font-size:15px">🔥 Bruciate (Garmin'+(isT?", fino ad ora":"")+'): <b>'+fnum(b.v)+' kcal</b>'+(b.act!=null?' <small style="color:var(--mut)">di cui '+fnum(b.act)+' in movimento</small>':"")+(rows.length?'<br>Bilancio: <b style="color:'+(bil>0?"var(--tom)":"var(--leafd)")+'">'+(bil>0?"+":"−")+fnum(Math.abs(bil))+' kcal</b> <small style="color:var(--mut)">'+(bil>0?"più di quanto bruciato":"meno di quanto bruciato")+'</small>':"")+'</div>'}
+  else if(FBM&&window.FB&&window.FB.garminHas&&!window.FB.garminHas()&&!localStorage.getItem("gnohint"))h+='<div style="margin:6px 0 2px"><small style="color:var(--mut)">Hai un orologio Garmin? <a href="#" class="glink">Collegalo</a> per vedere le calorie bruciate. <a href="#" class="gno">Non mi interessa</a></small></div>'}
  if(rows.length)h+=nutriBars(T);
  h+='</div>';
  if(OWNER!==false){const have=new Set(rows.map(r=>r[1]));h+='<div style="margin:0 0 12px"><small style="color:var(--mut)">Aggiungi un pasto, anche se hai mangiato fuori:</small><div class="filt" style="margin-top:6px">'+PORD.map(pp=>'<button type="button" data-free="'+esc(pp)+'">+ '+esc(pp)+(have.has(pp)?" (aggiungi)":"")+'</button>').join("")+'</div></div>'}
