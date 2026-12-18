@@ -198,6 +198,13 @@ button{cursor:pointer;border:0;background:none}
  </div>
 </section>
 <style>
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:10px}
+.ggrid.g1{grid-template-columns:1fr}
+@media (min-width:700px){.ggrid.g1{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}.ggrid:not(.g1){grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}}
+.gcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
+.gcard.wide{grid-column:1/-1}
+.gct{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;margin-bottom:6px}
+.gbig{font-size:28px;font-weight:600;line-height:1.15;margin-top:6px}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
 .pc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;display:grid;gap:4px;background:var(--bg)}
 .pc:hover{background:var(--card)}
@@ -273,14 +280,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612182150";
+window.APPV="202612182159";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612182150" defer></script>
+<script src="fb.js?v=202612182159" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1504,21 +1511,22 @@ function openEdit(id){
 const GV={mode:"g",day:ymd(new Date())};
 // trova un valore nei dati del giorno cercando il nome del campo (i nomi esatti di Garmin possono variare)
 function gPick(f,inc,exc){if(!f)return null;let best=null;for(const[k,v]of Object.entries(f)){const l=k.toLowerCase();if(inc.every(r=>r.test(l))&&!(exc||[]).some(r=>r.test(l))){if(best==null||k.length<best.k.length)best={k,v}}}return best?best.v:null}
+// solo campi con nome esatto visto nei dati di Garmin: se un campo non c'è, il dato non si mostra (niente valori indovinati)
 const GMET=[
  {k:"tot",l:"Calorie bruciate",u:"kcal",sum:true,get:(d,f)=>GARM[d]&&GARM[d].tot},
  {k:"act",l:"· in movimento",u:"kcal",sum:true,get:(d,f)=>GARM[d]&&GARM[d].act},
  {k:"bmr",l:"· a riposo",u:"kcal",sum:true,get:(d,f)=>GARM[d]&&GARM[d].bmr},
- {k:"steps",l:"Passi",u:"",sum:true,get:(d,f)=>f&&f["movement.steps.value"]!=null?f["movement.steps.value"]:gPick(f,[/step/],[/goal|sonno|floor|distance/])},
- {k:"dist",l:"Distanza",u:"km",sum:true,d:1,get:(d,f)=>{const v=f&&f["movement.steps.distanceInMeters"]!=null?f["movement.steps.distanceInMeters"]:gPick(f,[/distance/],[/goal|sonno|floor/]);return v==null?null:v>300?v/1000:v}},
- {k:"floors",l:"Piani saliti",u:"",sum:true,get:(d,f)=>f&&f["movement.floorsAscended.value"]!=null?f["movement.floorsAscended.value"]:gPick(f,[/floor/],[/desc|goal|meter/])},
- {k:"int",l:"Minuti di attività intensa",u:"min",sum:true,get:(d,f)=>{const m=gPick(f,[/moderate/],[/goal/]),v=gPick(f,[/vigorous/],[/goal/]);return m==null&&v==null?gPick(f,[/intensity/,/minute/],[/goal/]):(m||0)+2*(v||0)}},
- {k:"rhr",l:"Battito a riposo",u:"bpm",get:(d,f)=>gPick(f,[/resting/,/(heart|hr)/],[/7|seven|avg.*7/])},
- {k:"maxhr",l:"Battito massimo",u:"bpm",get:(d,f)=>gPick(f,[/max/,/(heart|hr)/],[/resting|sonno/])},
- {k:"stress",l:"Stress medio",u:"",get:(d,f)=>gPick(f,[/stress/,/(avg|average)/],[/sonno/])},
- {k:"bbhi",l:"Body Battery massima",u:"",get:(d,f)=>gPick(f,[/battery/,/(high|max|charged|highest)/],[])},
- {k:"bblo",l:"Body Battery minima",u:"",get:(d,f)=>gPick(f,[/battery/,/(low|min|lowest|drained)/],[])},
- {k:"sleep",l:"Sonno",u:"ore",d:1,get:(d,f)=>{const v=gPick(f,[/^sonno/,/(sleeptime|totalsleep|sleepduration|duration)/],[/nap|awake|deep|light|rem/]);return v==null?null:v>48?v/3600:v}},
- {k:"sscore",l:"Punteggio del sonno",u:"",get:(d,f)=>gPick(f,[/^sonno/,/score/],[/qualifier|feedback/])}];
+ {k:"steps",l:"Passi",u:"",sum:true,get:(d,f)=>gF(f,"movement.steps.value")},
+ {k:"dist",l:"Distanza",u:"km",sum:true,d:1,get:(d,f)=>{const v=gF(f,"movement.steps.distanceInMeters");return v==null?null:v/1000}},
+ {k:"floors",l:"Piani saliti",u:"",sum:true,get:(d,f)=>gF(f,"movement.floorsAscended.value")},
+ {k:"int",l:"Minuti di attività intensa",u:"min",sum:true,get:(d,f)=>{const m=gF(f,"intensityMinutes.moderate"),v=gF(f,"intensityMinutes.vigorous");return m==null&&v==null?null:(m||0)+2*(v||0)}},
+ {k:"rhr",l:"Battito a riposo",u:"bpm",get:(d,f)=>gF(f,"heartRate.restingValue")},
+ {k:"maxhr",l:"Battito massimo",u:"bpm",get:(d,f)=>gF(f,"heartRate.maxValue")},
+ {k:"stress",l:"Stress medio",u:"",get:(d,f)=>gF(f,"stress.avgValue")??gF(f,"stress.averageValue")??gF(f,"stress.averageStressLevel")},
+ {k:"bbhi",l:"Body Battery massima",u:"",get:(d,f)=>gF(f,"bodyBattery.maxValue")},
+ {k:"bblo",l:"Body Battery minima",u:"",get:(d,f)=>gF(f,"bodyBattery.minValue")},
+ {k:"sleep",l:"Sonno",u:"ore",d:1,get:(d,f)=>{const x=gSleep(f);return x?x.h:null}},
+ {k:"sscore",l:"Punteggio del sonno",u:"",get:(d,f)=>{const x=gSleep(f);return x?x.score:null}}];
 function gDays(){const d0=parseYmd(GV.day);let days=[],title,group=null;
  if(GV.mode==="g"){days=[d0];title=d0.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
  else if(GV.mode==="s"){const m=monday(d0);for(let i=0;i<7;i++)days.push(addDays(m,i));title="Settimana "+days[0].toLocaleDateString("it-IT",{day:"numeric",month:"short"})+" – "+days[6].toLocaleDateString("it-IT",{day:"numeric",month:"short",year:"numeric"})}
@@ -1526,6 +1534,47 @@ function gDays(){const d0=parseYmd(GV.day);let days=[],title,group=null;
  else{const y=d0.getFullYear();for(let x=new Date(y,0,1);x.getFullYear()===y;x=addDays(x,1))days.push(x);title="Anno "+y;group="mese"}
  return{days,title,group}}
 function gEat(d){if(!DIA.rows)return null;const t=dayTot(dmy(d));return t.n?t.T.kcal:null}
+// ---- grafica delle schede Garmin ----
+const GC={tot:"#e07b39",act:"#e04848",bmr:"#3b82d6",steps:"#2f9e55",sleep:"#7b61d1",deep:"#3d3aa8",light:"#6f8fe8",rem:"#c065d9",awake:"#e889b5",hr:"#e04848",bb:"#3b82d6",stress:"#e8a33d",resp:"#2bb3a8"};
+const gF=(f,k)=>f&&f[k]!=null&&isFinite(f[k])?+f[k]:null;
+function gRing(v,goal,col,center,sub){const p=goal?Math.min(1,v/goal):0,r=42,c=2*Math.PI*r;return'<svg viewBox="0 0 110 110" style="width:118px;height:118px;display:block;margin:6px auto 0" role="img" aria-label="'+esc(center)+'"><circle cx="55" cy="55" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="9"/><circle cx="55" cy="55" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(p*c)+' '+c+'" transform="rotate(-90 55 55)"/><text x="55" y="62" text-anchor="middle" font-size="'+(center.length>5?18:center.length>3?21:24)+'" font-weight="600" fill="currentColor">'+esc(center)+'</text></svg>'+(sub?'<div style="text-align:center;margin-top:4px"><small style="color:var(--mut)">'+esc(sub)+'</small></div>':"")}
+function gGauge(v,col){const p=Math.max(0,Math.min(1,v/100)),r=40,c=Math.PI*1.5*r;return'<svg viewBox="0 0 110 96" style="width:118px;height:104px;display:block;margin:6px auto 0" role="img" aria-label="'+v+'"><circle cx="55" cy="55" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+c+' 999" transform="rotate(135 55 55)"/><circle cx="55" cy="55" r="'+r+'" fill="none" stroke="'+col+'" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+(p*c)+' 999" transform="rotate(135 55 55)"/><text x="55" y="62" text-anchor="middle" font-size="24" font-weight="600" fill="currentColor">'+Math.round(v)+'</text></svg>'}
+const gStack=parts=>{const t=parts.reduce((a,p)=>a+(p.v||0),0)||1;return'<div style="display:flex;gap:3px;height:9px;margin:12px 0 6px">'+parts.filter(p=>p.v>0).map(p=>'<span style="flex:'+(p.v/t)+';background:'+p.c+';border-radius:99px"></span>').join("")+'</div>'};
+const gDur=h=>{const m=Math.round(h*60);return Math.floor(m/60)+"h "+String(m%60).padStart(2,"0")+"m"};
+const gCard=(icon,title,body,wide)=>'<div class="gcard'+(wide?" wide":"")+'"><div class="gct"><span aria-hidden="true">'+icon+'</span>'+esc(title)+'</div>'+body+'</div>';
+const gKV=(a,b)=>'<div style="display:flex;justify-content:space-between;gap:8px;margin-top:2px"><span>'+a+'</span><span style="text-align:right">'+b+'</span></div>';
+const gSm=t=>'<small style="color:var(--mut)">'+t+'</small>';
+function gBars(vals,labs,col,fmt){const mx=Math.max(1,...vals.filter(v=>v!=null));return'<div style="display:flex;align-items:flex-end;gap:3px;height:64px;margin:10px 0 2px">'+vals.map((v,i)=>'<span title="'+esc(labs[i]+": "+(v==null?"–":fmt(v)))+'" style="flex:1;height:'+(v?Math.max(4,v/mx*100):3)+'%;background:'+(v?col:"var(--line)")+';border-radius:4px 4px 1px 1px"></span>').join("")+'</div>'+(labs.length<=12?'<div style="display:flex;gap:3px;font-size:10px;color:var(--mut)">'+labs.map(l=>'<span style="flex:1;text-align:center;overflow:hidden">'+esc(l)+'</span>').join("")+'</div>':'<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--mut)"><span>'+esc(labs[0])+'</span><span>'+esc(labs[labs.length-1])+'</span></div>')}
+function gSleep(f){const sec=k=>gF(f,"sonno."+k);const dp=sec("deepSleepSeconds"),li=sec("lightSleepSeconds"),re=sec("remSleepSeconds"),aw=sec("awakeSleepSeconds");
+ let tot=sec("sleepTimeSeconds");if(tot==null&&dp!=null&&li!=null&&re!=null)tot=dp+li+re;
+ const score=sec("sleepScores.overall.value")??sec("overallSleepScore.value")??sec("sleepScore.value");
+ return tot==null&&score==null?null:{h:tot==null?null:tot/3600,dp,li,re,aw,score}}
+function gIntWeek(d){const m=monday(parseYmd(d));let t=0,n=0;for(let x=new Date(m);ymd(x)<=d;x=addDays(x,1)){const f=GDATI[ymd(x)];if(!f)continue;const a=gF(f,"intensityMinutes.moderate"),b=gF(f,"intensityMinutes.vigorous");if(a!=null||b!=null){t+=(a||0)+2*(b||0);n++}}return n?t:null}
+function gDayCards(o,today){const f=o.f||{},g=GARM[o.k]||{},cards=[];
+ if(g.tot){cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(g.tot)+'</div>'+(g.act!=null&&g.bmr!=null?gStack([{v:g.act,c:GC.act},{v:g.bmr,c:GC.bmr}])+gKV('<b>'+fnum(g.act)+'</b>','<b>'+fnum(g.bmr)+'</b>')+gKV(gSm("Attive"),gSm(o.k===today?"A riposo, fino a ora":"A riposo")):"")+(o.k===today?'<div style="margin-top:6px">'+gSm("Oggi Garmin manda i dati fino all\'ultima sincronizzazione dell\'orologio.")+'</div>':""),1))}
+ const st=o.steps,sg=gF(f,"movement.steps.goal");if(st!=null)cards.push(gCard("👟","Passi",gRing(st,sg||8000,GC.steps,fnum(st),sg?"obiettivo "+fnum(sg):"")+(o.dist!=null?'<div style="text-align:center;margin-top:4px">'+gSm(fnum(o.dist,1)+" km")+'</div>':"")));
+ const fl=o.floors,fg=gF(f,"movement.floorsAscended.goal");if(fl!=null)cards.push(gCard("🪜","Piani saliti",gRing(fl,fg||10,GC.steps,fnum(fl),fg?"obiettivo "+fnum(fg):"")));
+ const iw=gIntWeek(o.k);if(o.int!=null||iw!=null)cards.push(gCard("⚡","Minuti di intensità",gRing(iw||0,150,GC.tot,fnum(iw||0),"su 150 a settimana")+'<div style="text-align:center;margin-top:4px">'+gSm("oggi "+fnum(o.int||0)+" min")+'</div>'));
+ const rhr=o.rhr;if(rhr!=null)cards.push(gCard("❤️","Frequenza cardiaca",'<div class="gbig">'+fnum(rhr)+' <small style="font-size:15px">bpm</small></div>'+gSm("a riposo")+'<div style="margin-top:10px">'+(gF(f,"heartRate.minValue")!=null?gKV(gSm("minima"),fnum(gF(f,"heartRate.minValue"))+" bpm"):"")+(o.maxhr!=null?gKV(gSm("massima"),fnum(o.maxhr)+" bpm"):"")+'</div>'));
+ const bl=gF(f,"bodyBattery.latestValue"),bmx=o.bbhi,bmn=o.bblo;
+ if(bl!=null||bmx!=null){const ch=gF(f,"bodyBattery.chargedValue"),dr=gF(f,"bodyBattery.drainedValue");cards.push(gCard("🔋","Body Battery",gGauge(o.k===today&&bl!=null?bl:(bmx??bl),GC.bb)+'<div style="text-align:center">'+gSm(o.k===today&&bl!=null?"adesso":"massima del giorno")+'</div><div style="margin-top:8px">'+(ch!=null?gKV(gSm("Carico"),"+"+fnum(ch)):"")+(dr!=null?gKV(gSm("Scarico"),"−"+fnum(dr)):"")+(bmn!=null&&bmx!=null?gKV(gSm("min – max"),fnum(bmn)+" – "+fnum(bmx)):"")+'</div>'))}
+ const sl=gSleep(f);if(sl)cards.push(gCard("😴","Sonno",(sl.score!=null?'<div class="gbig">'+fnum(sl.score)+'<small style="font-size:14px;color:var(--mut)"> punteggio</small></div>':"")+(sl.h!=null?'<div style="font-size:18px;margin-top:2px">'+gDur(sl.h)+'</div>':"")+(sl.dp!=null&&sl.li!=null&&sl.re!=null?gStack([{v:sl.dp,c:GC.deep},{v:sl.li,c:GC.light},{v:sl.re,c:GC.rem},{v:sl.aw,c:GC.awake}])+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:12px">'+[["Profondo",sl.dp,GC.deep],["Leggero",sl.li,GC.light],["REM",sl.re,GC.rem],["Sveglio",sl.aw,GC.awake]].filter(x=>x[1]!=null).map(x=>'<span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+x[2]+';margin-right:4px"></i>'+x[0]+' '+gDur(x[1]/3600)+'</span>').join("")+'</div>':""),1));
+ if(o.stress!=null)cards.push(gCard("🧘","Stress",'<div class="gbig">'+fnum(o.stress)+'</div>'+gSm(o.stress<26?"riposo":o.stress<51?"basso":o.stress<76?"medio":"alto")+'<div style="height:8px;border-radius:99px;margin-top:12px;background:linear-gradient(90deg,#3b82d6 0 25%,#e8a33d 25% 50%,#e07b39 50% 75%,#e04848 75%);position:relative"><i style="position:absolute;left:calc('+Math.min(100,o.stress)+'% - 2px);top:-4px;width:4px;height:16px;background:currentColor;border-radius:2px"></i></div>'));
+ const rs=gF(f,"respiration.avgValue"),sp=gF(f,"sonno.averageSpO2Value");if(rs!=null||sp!=null)cards.push(gCard("🫁","Respiro e ossigeno",(rs!=null?'<div class="gbig">'+fnum(rs)+' <small style="font-size:14px">resp/min</small></div>'+gSm("respirazione media"):"")+(sp!=null?'<div style="font-size:20px;margin-top:10px">'+fnum(sp)+'%</div>'+gSm("ossigeno nel sangue (notte)"):"")));
+ return cards}
+function gPeriodCards(V,group,today){const cards=[],labs=group?MESI.map(m=>m.slice(0,3)):V.map(o=>GV.mode==="s"?o.d.toLocaleDateString("it-IT",{weekday:"short"}).slice(0,3):String(o.d.getDate()));
+ const ser=fn=>group?Array.from({length:12},(_,mo)=>{const xs=V.filter(o=>o.d.getMonth()===mo).map(fn).filter(v=>v!=null);return xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null}):V.map(fn);
+ const stat=fn=>{const xs=V.map(fn).filter(v=>v!=null);return xs.length?{t:xs.reduce((a,b)=>a+b,0),n:xs.length,avg:xs.reduce((a,b)=>a+b,0)/xs.length}:null};
+ const per=group?"media al giorno, per mese":"per giorno";
+ let s=stat(o=>GARM[o.k]&&GARM[o.k].tot);if(s){const a=stat(o=>GARM[o.k]&&GARM[o.k].act),b=stat(o=>GARM[o.k]&&GARM[o.k].bmr);cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(s.avg)+' <small style="font-size:14px">al giorno</small></div>'+gSm("totale "+fnum(s.t)+" kcal")+gBars(ser(o=>GARM[o.k]&&GARM[o.k].tot),labs,GC.tot,v=>fnum(v)+" kcal")+(a&&b?gStack([{v:a.avg,c:GC.act},{v:b.avg,c:GC.bmr}])+gKV('<b>'+fnum(a.avg)+'</b> '+gSm("attive"),'<b>'+fnum(b.avg)+'</b> '+gSm("a riposo")):"")))}
+ s=stat(o=>o.steps);if(s)cards.push(gCard("👟","Passi",'<div class="gbig">'+fnum(s.avg)+' <small style="font-size:14px">al giorno</small></div>'+gSm("totale "+fnum(s.t)+(stat(o=>o.dist)?" · "+fnum(stat(o=>o.dist).t)+" km":""))+gBars(ser(o=>o.steps),labs,GC.steps,v=>fnum(v)+" passi")));
+ s=stat(o=>o.int);if(s)cards.push(gCard("⚡","Minuti di intensità",'<div class="gbig">'+fnum(s.t)+' <small style="font-size:14px">min</small></div>'+gSm(GV.mode==="s"?"obiettivo 150 a settimana":"media "+fnum(s.avg*7)+" a settimana")+gBars(ser(o=>o.int),labs,GC.tot,v=>fnum(v)+" min")));
+ s=stat(o=>o.sleep);if(s)cards.push(gCard("😴","Sonno",'<div class="gbig">'+gDur(s.avg)+'</div>'+gSm("media a notte"+(stat(o=>o.sscore)?" · punteggio "+fnum(stat(o=>o.sscore).avg):""))+gBars(ser(o=>o.sleep),labs,GC.sleep,v=>gDur(v))));
+ s=stat(o=>o.rhr);if(s)cards.push(gCard("❤️","Battito a riposo",'<div class="gbig">'+fnum(s.avg)+' <small style="font-size:14px">bpm</small></div>'+gSm("media")+gBars(ser(o=>o.rhr),labs,GC.hr,v=>fnum(v)+" bpm")));
+ s=stat(o=>o.stress);if(s)cards.push(gCard("🧘","Stress",'<div class="gbig">'+fnum(s.avg)+'</div>'+gSm("medio")+gBars(ser(o=>o.stress),labs,GC.stress,v=>fnum(v))));
+ s=stat(o=>o.bbhi);if(s)cards.push(gCard("🔋","Body Battery",'<div class="gbig">'+fnum(s.avg)+'</div>'+gSm("massima media del giorno")+gBars(ser(o=>o.bbhi),labs,GC.bb,v=>fnum(v))));
+ s=stat(o=>o.floors);if(s)cards.push(gCard("🪜","Piani saliti",'<div class="gbig">'+fnum(s.t)+'</div>'+gSm("media "+fnum(s.avg)+" al giorno")+gBars(ser(o=>o.floors),labs,GC.steps,v=>fnum(v))));
+ return cards}
 function renderGarmin(){
  if(!FBM||!window.FB||!window.FB.garminHas()){$("#gbody").innerHTML='<p class="sub">Collega Garmin da ⚙ Impostazioni → Garmin.</p>';return}
  if(!DIA.rows&&OWNER!==false){loadDiario().then(()=>{if(tab==="garmin")renderGarmin()}).catch(()=>{})}
@@ -1533,30 +1582,20 @@ function renderGarmin(){
  else garminMaybeSync();
  [...document.querySelectorAll("#gmode button")].forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.m===GV.mode)));$("#gday").value=GV.day;
  let last=0;try{last=+localStorage.getItem("gsync")||0}catch(e){}
- $("#ginfo").textContent=(gBusy?"Leggo i dati da Garmin… ":last?"Ultimo aggiornamento da Garmin: "+new Date(last).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+". ":"")+(gBackMsg||"")+" I dati di oggi sono quelli che l'orologio ha già sincronizzato con Garmin Connect.";
+ $("#ginfo").textContent=(gBusy?"Leggo i dati da Garmin… ":last?"Aggiornato da Garmin alle "+new Date(last).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})+(ymd(new Date(last))!==ymd(new Date())?" del "+new Date(last).toLocaleDateString("it-IT"):"")+". ":"")+(gBackMsg||"");
  const{days,title,group}=gDays(),today=ymd(new Date());
  const V=days.map(d=>{const k=ymd(d),f=GDATI[k]||null,o={d,k,f};GMET.forEach(m=>{const v=m.get(k,f);o[m.k]=v==null||v===""||!isFinite(v)?null:+v});o.eat=gEat(d);return o});
  const has=V.filter(o=>o.tot!=null||o.steps!=null);
- let h='<div class="dtot"><div><span class="dkc" style="font-size:22px;text-transform:capitalize">'+esc(title)+'</span></div>';
- if(!has.length){h+='<p class="sub">Nessun dato di Garmin per questo periodo'+(gBusy||gBackMsg?" (sto ancora leggendo)":"")+'.</p></div>';$("#gbody").innerHTML=h;return}
- const fmt=(m,v)=>v==null?"–":fnum(v,m.d||0)+(m.u?" "+m.u:"");
- if(GV.mode==="g"){const o=V[0];h+='<div class="tiles" style="margin:8px 0">'+GMET.filter(m=>o[m.k]!=null).map(m=>'<div class="tile"><b>'+fmt(m,o[m.k])+'</b><small>'+esc(m.l.replace(/^· /,""))+'</small></div>').join("")+'</div>'}
- else{h+='<p class="sub" style="margin:4px 0 8px">'+has.length+(has.length===1?" giorno":" giorni")+' con dati. Totale del periodo e media al giorno:</p><div style="display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;font-size:15px"><b>Dato</b><b style="text-align:right">Totale</b><b style="text-align:right">Media/giorno</b>'+
-  GMET.map(m=>{const xs=V.map(o=>o[m.k]).filter(v=>v!=null);if(!xs.length)return"";const t=xs.reduce((a,b)=>a+b,0),avg=t/xs.length;return'<span>'+esc(m.l)+'</span><span style="text-align:right">'+(m.sum?fmt(m,t):"")+'</span><span style="text-align:right">'+fmt(m,avg)+'</span>'}).join("")+'</div>';
-  // grafico: calorie bruciate per giorno (per mese nell'anno)
-  const bars=group?Array.from({length:12},(_,mo)=>{const xs=V.filter(o=>o.d.getMonth()===mo&&o.tot!=null);return{lab:MESI[mo].slice(0,3),v:xs.length?xs.reduce((a,o)=>a+o.tot,0)/xs.length:null,e:(()=>{const ys=V.filter(o=>o.d.getMonth()===mo&&o.eat!=null);return ys.length?ys.reduce((a,o)=>a+o.eat,0)/ys.length:null})(),k:null}}):V.map(o=>({lab:o.d.toLocaleDateString("it-IT",{weekday:"short",day:"numeric"}),v:o.tot,e:o.eat,k:o.k}));
-  const mx=Math.max(1,...bars.map(b=>Math.max(b.v||0,b.e||0)));
-  h+='<p style="margin:14px 0 6px;font-weight:600">'+(group?"Media al giorno per mese":"Per giorno")+': 🔥 bruciate e 🍽 mangiate</p><div style="display:grid;gap:4px">'+bars.map(b=>'<button type="button" class="pc"'+(b.k?' data-gday="'+b.k+'"':"")+' style="display:grid;grid-template-columns:5em 1fr auto;gap:8px;align-items:center;padding:6px 10px"><b style="text-transform:capitalize;font-size:13px">'+esc(b.lab)+'</b><span class="nb" style="display:block"><span class="bar2" style="display:block;margin-bottom:4px"><i style="width:'+(b.v?b.v/mx*100:0)+'%;background:#e07b39"></i></span><span class="bar2" style="display:block"><i style="width:'+(b.e?b.e/mx*100:0)+'%"></i></span></span><small>'+(b.v?"🔥 "+fnum(b.v):"")+(b.e?"<br>🍽 "+fnum(b.e):"")+'</small></button>').join("")+'</div>'}
- h+='</div>';
+ let h='<h2 style="margin:4px 0 10px;text-transform:capitalize;font-size:20px">'+esc(title)+'</h2>';
+ if(!has.length){$("#gbody").innerHTML=h+'<p class="sub">Nessun dato di Garmin per questo periodo'+(gBusy||gBackMsg?" (sto ancora leggendo)":"")+'.</p>';return}
+ const cards=GV.mode==="g"?gDayCards(V[0],today):gPeriodCards(V,group,today);
  // bilancio con il diario
- const B=V.filter(o=>o.tot!=null&&o.eat!=null&&o.k<today);
- if(OWNER!==false){h+='<div class="dtot"><b style="font-size:18px">Bilancio: mangiate e bruciate</b>';
-  if(!B.length)h+='<p class="sub">'+(GV.mode==="g"&&V[0].k===today?"Il bilancio si fa a giornata conclusa. Per ora: mangiate "+fnum(V[0].eat||0)+" kcal, bruciate "+fnum(V[0].tot||0)+" kcal.":"Nessun giorno di questo periodo ha sia i pasti nel diario sia i dati di Garmin.")+'</p>';
-  else{const eat=B.reduce((a,o)=>a+o.eat,0),burn=B.reduce((a,o)=>a+o.tot,0),bil=eat-burn,kg=bil/7700;
-   h+='<div class="tiles" style="margin:8px 0"><div class="tile"><b>'+fnum(eat)+'</b><small>kcal mangiate</small></div><div class="tile"><b>'+fnum(burn)+'</b><small>kcal bruciate</small></div><div class="tile"><b style="color:'+(bil>0?"var(--tom)":"var(--leafd)")+'">'+(bil>0?"+":"−")+fnum(Math.abs(bil))+'</b><small>bilancio kcal'+(B.length>1?" · "+(bil>0?"+":"−")+fnum(Math.abs(bil/B.length))+" al giorno":"")+'</small></div><div class="tile"><b>'+(kg>0?"+":"−")+fnum(Math.abs(kg),2)+' kg</b><small>peso stimato</small></div></div><small style="color:var(--mut)">Calcolato sui '+B.length+(B.length===1?" giorno concluso":" giorni conclusi")+' che hanno sia i pasti nel diario sia i dati di Garmin. 7.700 kcal ≈ 1 kg: è una stima, confrontala con la bilancia.</small>'}
-  h+='</div>'}
- if(GV.mode==="g"&&V[0].f){const f=V[0].f;h+='<details class="dtot"><summary style="cursor:pointer;color:var(--leafd);font-weight:600">Tutti i dati di Garmin di questo giorno</summary><div style="display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:13px;margin-top:8px">'+Object.keys(f).sort().map(k=>'<span style="color:var(--mut);word-break:break-all">'+esc(k)+'</span><span style="text-align:right">'+esc(String(f[k]))+'</span>').join("")+'</div></details>'}
- $("#gbody").innerHTML=h}
+ if(OWNER!==false){const B=V.filter(o=>o.tot!=null&&o.eat!=null&&o.k<today);let b="";
+  if(!B.length){const o=V[0];b=GV.mode==="g"&&o.k===today&&o.tot?'<div class="gbig" style="font-size:22px">🍽 '+fnum(o.eat||0)+' · 🔥 '+fnum(o.tot)+'</div>'+gSm("Il bilancio si fa a giornata conclusa: per ora mangiate "+fnum(o.eat||0)+" e bruciate "+fnum(o.tot)+" kcal."):gSm("Nessun giorno con sia i pasti nel diario sia i dati di Garmin.")}
+  else{const eat=B.reduce((a,o)=>a+o.eat,0),burn=B.reduce((a,o)=>a+o.tot,0),bil=eat-burn,kg=bil/7700,col=bil>0?"var(--tom)":"var(--leafd)";
+   b='<div class="gbig" style="color:'+col+'">'+(bil>0?"+":"−")+fnum(Math.abs(bil))+' <small style="font-size:14px">kcal</small></div>'+gSm(bil>0?"hai mangiato più di quanto bruciato":"hai bruciato più di quanto mangiato")+gStack([{v:eat,c:"var(--leafd)"},{v:burn,c:GC.tot}])+gKV('🍽 <b>'+fnum(eat)+'</b>','🔥 <b>'+fnum(burn)+'</b>')+gKV(gSm("mangiate"),gSm("bruciate"))+(B.length>1?'<div style="margin-top:8px">'+gKV(gSm("al giorno"),(bil>0?"+":"−")+fnum(Math.abs(bil/B.length))+" kcal")+'</div>':"")+gKV(gSm("peso stimato"),(kg>0?"+":"−")+fnum(Math.abs(kg),2)+" kg")+'<div style="margin-top:6px">'+gSm(B.length+(B.length===1?" giorno concluso":" giorni conclusi")+" con diario e Garmin · 7.700 kcal ≈ 1 kg")+'</div>'}
+  cards.push(gCard("⚖️","Bilancio calorico",b,1))}
+ $("#gbody").innerHTML=h+'<div class="ggrid'+(GV.mode==="m"||GV.mode==="a"?" g1":"")+'">'+cards.join("")+'</div>'+(GV.mode!=="g"?'<p class="sub" style="margin-top:10px">Tocca le frecce o «Giorno» per vedere il dettaglio di un giorno.</p>':(V[0].f?'<details style="margin-top:24px;opacity:.6"><summary style="cursor:pointer;font-size:12px">Dati tecnici (per i controlli)</summary><div style="display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:12px;margin-top:6px">'+Object.keys(V[0].f).sort().map(k=>'<span style="word-break:break-all">'+esc(k)+'</span><span>'+esc(String(V[0].f[k]))+'</span>').join("")+'</div></details>':""))}
 /* ---------- Generale ---------- */
 function openOv(){$("#ov").hidden=false;document.body.style.overflow="hidden"}
 function closeOv(){$("#ov").hidden=true;document.body.style.overflow=""}
