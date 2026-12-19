@@ -630,7 +630,7 @@ function gZone(j) {
     if (f.some(x => !isFinite(x) || !x) && Array.isArray(z.zones)) f = z.zones.map(x => Number(x.floor != null ? x.floor : x.min != null ? x.min : x.low));
     if (f.length < 5 || f.some(x => !isFinite(x) || !x)) continue;
     const max = Number(z.maxHeartRateUsed || z.maxHeartRate || z.maxHr) || null;
-    out[sp] = { f: f.slice(0, 5), max, lthr: Number(z.lactateThresholdHeartRateUsed || z.lactateThresholdHeartRate) || null, metodo: z.trainingMethod || "" };
+    out[sp] = { f: f.slice(0, 5), max, riposo: Number(z.restingHeartRateUsed || z.restingHeartRate || z.restingHrUsed) || null, lthr: Number(z.lactateThresholdHeartRateUsed || z.lactateThresholdHeartRate) || null, metodo: z.trainingMethod || "" };
   }
   return out;
 }
@@ -655,6 +655,12 @@ async function gSync(da, a, silenzioso) {
       G.zone = z; G.zoneAgg = Date.now();
       const zr = z.RUNNING || z.DEFAULT;
       if (G.autoZone && zr) { S.atleta.fcManuali = zoneTxt(zr); if (zr.lthr) S.atleta.lthr = String(zr.lthr); if (zr.max) S.atleta.fcMax = String(zr.max); }
+    }
+    // FC a riposo: quella usata per le zone, altrimenti la media degli ultimi 7 giorni di Garmin
+    if (G.autoZone) {
+      let rip = G.zone && ((G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo));
+      if (!rip) { try { const j = await gGet("/wellness-service/wellness/dailyHeartRate?date=" + oggi()); rip = Number(j && (j.lastSevenDaysAvgRestingHeartRate || j.restingHeartRate)) || null; } catch (e) {} }
+      if (rip) S.atleta.fcRiposo = String(Math.round(rip));
     }
     let tutte = [];
     for (let st = 0; st < 500; st += 100) {
@@ -684,7 +690,7 @@ function pGarmin(m) {
     <div class="grid">
       <label class="fl wide"><span>Chiave Personal API</span><input id="gkey" type="password" autocomplete="off" value="${esc(G.key || "")}" placeholder="incolla la chiave"></label>
       <label class="fl wide"><span>Indirizzo dell'app web del ponte (https://script.google.com/macros/s/…/exec)</span><input id="gponte" value="${esc(G.ponte || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-      <label class="fatto wide"><input type="checkbox" id="gauto" ${G.autoZone !== false ? "checked" : ""}> Usa le zone di frequenza di Garmin per la corsa (Ritmi e sedute)</label>
+      <label class="fatto wide"><input type="checkbox" id="gauto" ${G.autoZone !== false ? "checked" : ""}> Usa i dati del cuore di Garmin per la corsa: zone, FC massima, di soglia e a riposo</label>
     </div>
     <div class="bar"><button class="btn pri" id="gprova">Prova il collegamento</button><button class="btn" id="gcopia">Copia il codice del ponte</button>${ok ? `<button class="btn warn" id="gstacca">Scollega</button>` : ""}</div>
   </details></section>`;
