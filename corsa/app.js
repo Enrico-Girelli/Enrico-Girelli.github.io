@@ -644,7 +644,9 @@ function gAtt(a) {
   return { id: String(a.activityId || a.summaryId || a.id || data + st), data, ora: st.slice(11, 16), nome: a.activityName || "", tipo, km: C.rhu(dist / 1000, 2), sec: Math.round(dur), fc: Math.round(Number(a.averageHR || a.averageHeartRateInBeatsPerMinute) || 0) || null, fcMax: Math.round(Number(a.maxHR || a.maxHeartRateInBeatsPerMinute) || 0) || null };
 }
 const isCorsaG = t => /run|trail|treadmill|track/.test(t);
-const SPORT_ATT = t => isCorsaG(t) ? (/treadmill/.test(t) ? "Corsa (tapis)" : /trail/.test(t) ? "Trail" : "Corsa") : /cycl|bik|ride/.test(t) ? "Bici" : /swim/.test(t) ? "Nuoto" : /strength|fitness|hiit|training/.test(t) ? "Forza / palestra" : /walk/.test(t) ? "Camminata" : /hik/.test(t) ? "Escursione" : t || "Altro";
+const isForzaG = t => /strength|hiit|yoga|pilates|fitness_equipment|indoor_cardio|cardio|crossfit|functional|bootcamp|boxing/.test(t);
+const isCamminaG = t => /walk|hik/.test(t);
+const SPORT_ATT = t => /yoga/.test(t) ? "Yoga" : /pilates/.test(t) ? "Pilates" : /hiit/.test(t) ? "HIIT" : isCorsaG(t) ? (/treadmill/.test(t) ? "Corsa (tapis)" : /trail/.test(t) ? "Trail" : "Corsa") : /cycl|bik|ride/.test(t) ? "Bici" : /swim/.test(t) ? "Nuoto" : /strength|fitness|hiit|training/.test(t) ? "Forza / palestra" : /walk/.test(t) ? "Camminata" : /hik/.test(t) ? "Escursione" : t || "Altro";
 async function gSync(da, a, silenzioso) {
   if (gBusy) return; gBusy = true; const G = S.garmin;
   try {
@@ -712,12 +714,13 @@ function renderGZone() {
 }
 function renderGWeek() {
   const G = S.garmin, box = $("#gweek"); if (!box) return;
-  const lun = gSett, c = ctx(); let pk = 0, fk = 0, pn = 0, fn = 0, ft = 0;
+  const lun = gSett, c = ctx(); let pk = 0, fk = 0, pn = 0, fn = 0, tC = 0, tF = 0, tA = 0;
   const righe = [...Array(7)].map((_, i) => {
     const d = C.add(lun, i), s = sed(d), att = G.att[d] || [], fut = d > oggi();
     const pianoKm = (S.piano ? C.kmSeduta(s) : 0) + kmExtra(s), corsa = att.filter(a => isCorsaG(a.tipo)), kmF = corsa.reduce((t, a) => t + a.km, 0);
     const tipo = S.piano ? C.tipoCorsa(s, S.regole) : "", fz = S.piano ? C.forzaDi(s) : "";
-    if (pianoKm > 0) pn++; if (corsa.length) fn++; pk += pianoKm; fk += kmF; ft += att.reduce((t, a) => t + a.sec, 0);
+    if (pianoKm > 0) pn++; if (corsa.length) fn++; pk += pianoKm; fk += kmF;
+    att.forEach(a => { if (isCorsaG(a.tipo)) tC += a.sec; else if (isForzaG(a.tipo)) tF += a.sec; else if (!isCamminaG(a.tipo)) tA += a.sec; });
     const diff = !fut && pianoKm > 0 ? kmF - pianoKm : null, cls = fut || (d === oggi() && !att.length) ? "" : pianoKm > 0 && !corsa.length ? "manca" : diff != null && Math.abs(diff) >= 2 ? "dif" : corsa.length ? "okk" : "";
     return `<div class="gday ${cls}"><div class="gd"><b>${C.GG[i]} ${C.dm(d)}</b></div>
       <div class="gp"><small>Programma</small>${tipo || fz ? [tipo ? esc(tipo) + (pianoKm ? " · " + C.km(pianoKm) + " km" : "") : "", fz ? `<span class="mut">Forza ${fz}</span>` : ""].filter(Boolean).join("<br>") : `<span class="mut">riposo</span>`}</div>
@@ -725,7 +728,8 @@ function renderGWeek() {
       ${diff != null && corsa.length && Math.abs(diff) >= 0.5 ? `<small class="${Math.abs(diff) >= 2 ? "warnt" : ""}">${diff > 0 ? "+" : ""}${C.km(diff)} km rispetto al programma</small>` : ""}</div></div>`;
   }).join("");
   box.innerHTML = `<section class="card"><div class="wk"><button id="gprev" aria-label="Settimana precedente">‹</button><b>Svolto e programma<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b><button id="gnext" aria-label="Settimana successiva" ${C.add(lun, 7) > oggi() ? "disabled" : ""}>›</button></div>
-    <div class="tiles"><div class="tile"><small>Km di corsa</small><b>${C.km(fk)} / ${C.km(pk)}</b><small>svolti / in programma</small></div><div class="tile"><small>Uscite di corsa</small><b>${fn} / ${pn}</b><small>${ft ? "tempo totale " + C.dur(ft) : ""}</small></div></div>
+    <div class="tiles"><div class="tile"><small>Km di corsa</small><b>${C.km(fk)} / ${C.km(pk)}</b><small>svolti / in programma</small></div><div class="tile"><small>Uscite di corsa</small><b>${fn} / ${pn}</b><small>svolte / in programma</small></div></div>
+    <div class="tiles"><div class="tile"><small>Ore di corsa</small><b>${tC ? C.dur(tC) : "0:00"}</b></div><div class="tile"><small>Ore di forza / HIIT / yoga</small><b>${tF ? C.dur(tF) : "0:00"}</b>${tA ? `<small>altri sport ${C.dur(tA)} (camminate escluse)</small>` : `<small>camminate escluse</small>`}</div></div>
     <div class="glist2">${righe}</div>
     <p class="sub">Verde: fatto. Giallo: almeno 2 km di differenza. Rosso: in programma ma non trovato su Garmin.</p>
     <div class="bar"><button class="btn" id="gspunta">Segna come fatti i giorni svolti</button></div></section>`;
