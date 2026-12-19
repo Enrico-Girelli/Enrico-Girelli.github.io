@@ -126,6 +126,10 @@ table.t tr.ora td{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
 .slot.fz .frow{display:flex;gap:14px;align-items:center;margin-top:6px}.slot.fz .fatto{margin:0}
 .frow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.frow .fatto{margin:0}
 .glist .btn.sw{display:flex;justify-content:space-between;gap:8px;text-align:left;width:100%;margin-bottom:6px}.btn.sw span{color:var(--mut);font-weight:400}
+.steps{padding-left:20px}.steps li{margin-bottom:6px}
+.glist2{display:grid;gap:6px;margin:8px 0}.gday{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:8px;font-size:14px}
+.gday small{display:block;color:var(--mut);font-size:11px}.gday.okk{border-left-color:#2f9e55}.gday.dif{border-left-color:var(--pea)}.gday.manca{border-left-color:var(--tom)}.gday .warnt{color:var(--tom)}
+@media (max-width:420px){.gday{grid-template-columns:1fr 1fr}.gday .gd{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -139,9 +143,9 @@ table.t tr.ora td{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
 <script>(function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();</script>
-<script src="calc.js?v=28"></script>
-<script src="app.js?v=28"></script>
-<script src="fb.js?v=28" defer></script>
+<script src="calc.js?v=29"></script>
+<script src="app.js?v=29"></script>
+<script src="fb.js?v=29" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>

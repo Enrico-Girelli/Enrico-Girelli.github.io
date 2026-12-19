@@ -15,6 +15,7 @@ const DEF = () => ({
     rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
   piani: [],
+  garmin: { key: "", ponte: "", zone: null, zoneAgg: 0, att: {}, sync: 0, autoZone: true },
   blocchi: { righe: [] },
   regole: { corsa: [false, true, true, true, true, true, false], nQualita: 2, giornoQ1: 1, giornoQ2: 3, giornoQ3: 4, giornoLungo: 5, domenicaLibera: true, maxFeriale: "15", lungoMax: "21", lungoExtra: "24", defMax: "2", allunghi: "5",
     forzaA: "Forza A: Forza Strutturale (Gambe e Parte Alta)", giornoA: 0,
@@ -79,7 +80,7 @@ function zoneFC() {
 }
 
 // ---------------- navigazione ----------------
-const PAGES = [["piano", "Allenamenti"], ["ia", "IA"], ["blocchi", "Blocchi"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
+const PAGES = [["piano", "Piano"], ["garmin", "Garmin"], ["ia", "IA"], ["blocchi", "Blocchi"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
 let page = localStorage.getItem("corsa-pagina") || "piano";
 function nav(p) { page = p; localStorage.setItem("corsa-pagina", p); render(); window.scrollTo(0, 0); }
 const temaAtt = () => { try { const t = localStorage.getItem("tema"); return t === "light" || t === "dark" ? t : "auto"; } catch (e) { return "auto"; } };
@@ -92,7 +93,7 @@ function render() {
   $("#tabs").innerHTML = PAGES.map(([k, n]) => `<button role="tab" data-p="${k}" aria-selected="${k === page}">${n}</button>`).join("");
   $$("#tabs button").forEach(b => b.onclick = () => nav(b.dataset.p));
   const m = $("#main");
-  (({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA, confronto: pConfronto, blocchi: pBlocchi })[page] || pPiano)(m);
+  (({ dati: pDati, ritmi: pRitmi, piano: pPiano, ia: pIA, confronto: pConfronto, blocchi: pBlocchi, garmin: pGarmin })[page] || pPiano)(m);
   statoCloud();
 }
 
@@ -564,6 +565,166 @@ Rispondi SOLO con JSON: {"totale":"m:ss o h:mm:ss o vuoto","segmenti":[{"nome":"
   $("#tpa").addEventListener("input", e => { B.tPa = e.target.value; const s2 = C.parseTime(e.target.value); B.tKh = s2 && e.target.value.includes(":") ? C.num(3600 / s2, 2) : ""; $("#tkh").value = B.tKh; save(); tcalc(); });
   $("#tkh").addEventListener("input", e => { B.tKh = e.target.value; const v = C.parseNum(e.target.value); B.tPa = v ? C.pace(3600 / v) : ""; $("#tpa").value = B.tPa; save(); tcalc(); });
   tcalc(); tot();
+}
+
+// ---------------- Garmin (Personal API) ----------------
+// Il browser di solito non può chiamare Garmin direttamente (CORS): si passa da un piccolo "ponte",
+// uno script Google che l'atleta pubblica sul suo account. Lo script accetta solo indirizzi Garmin.
+const GHOST = "https://personal.connectapi.garmin.com";
+const PONTE_JS = `// Ponte Garmin per l'app Corsa: inoltra solo richieste a personal.connectapi.garmin.com
+function doPost(e) {
+  var r = JSON.parse(e.postData.contents);
+  if (!/^https:\\/\\/personal\\.connectapi\\.garmin\\.com\\//.test(r.url)) return out({ status: 400, body: "solo Garmin" });
+  var opt = { method: r.method || "get", headers: r.headers || {}, muteHttpExceptions: true };
+  if (r.body) { opt.payload = r.body; opt.contentType = "application/json"; }
+  var res = UrlFetchApp.fetch(r.url, opt);
+  return out({ status: res.getResponseCode(), body: res.getContentText() });
+}
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
+let gTok = null, gBusy = false, gSett = null;
+try { gTok = JSON.parse(localStorage.getItem("corsa-gtok") || "null"); } catch (e) {}
+async function gHttp(url, opt) {
+  const G = S.garmin;
+  // 1) diretto; 2) ponte
+  if (!G.ponte) {
+    try { const r = await fetch(url, { method: opt.method || "GET", headers: opt.headers }); return { status: r.status, body: await r.text() }; }
+    catch (e) { throw new Error("Il browser non può chiamare Garmin direttamente: serve il ponte (vedi sotto)"); }
+  }
+  const r = await fetch(G.ponte, { method: "POST", body: JSON.stringify({ url, method: opt.method || "get", headers: opt.headers || {} }) });
+  if (!r.ok) throw new Error("Il ponte non risponde (" + r.status + "): controlla l'indirizzo e che sia pubblicato per 'Chiunque'");
+  const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error("Risposta del ponte non valida: è pubblicato come app web?"); }
+}
+async function gToken() {
+  if (gTok && gTok.exp > Date.now() + 60000) return gTok.t;
+  const key = String(S.garmin.key || "").trim(); if (!key) throw new Error("Inserisci la chiave Personal API di Garmin");
+  const r = await gHttp(GHOST + "/personalapitoken-service/personal-api/personal-api-key/token", { method: "post", headers: { Authorization: "ApiKey " + key } });
+  if (r.status === 401 || r.status === 403) throw new Error("Garmin rifiuta la chiave: è scaduta o copiata male? Creane una nuova in Garmin Connect");
+  if (r.status !== 200) throw new Error("Garmin risponde " + r.status + " alla richiesta del token");
+  let j = {}; try { j = JSON.parse(r.body); } catch (e) {}
+  const t = j.access_token || j.accessToken || j.token; if (!t) throw new Error("Garmin non ha dato il token");
+  const ttl = Number(j.expires_in || j.expiresIn) || 23 * 3600;
+  gTok = { t, exp: Date.now() + ttl * 1000 }; try { localStorage.setItem("corsa-gtok", JSON.stringify(gTok)); } catch (e) {}
+  return t;
+}
+async function gGet(path) {
+  const t = await gToken();
+  let r = await gHttp(GHOST + path, { headers: { Authorization: "Bearer " + t } });
+  if (r.status === 401) { gTok = null; localStorage.removeItem("corsa-gtok"); r = await gHttp(GHOST + path, { headers: { Authorization: "Bearer " + await gToken() } }); }
+  if (r.status !== 200) throw new Error("Garmin risponde " + r.status + " (" + path.split("?")[0] + ")");
+  try { return JSON.parse(r.body); } catch (e) { throw new Error("Risposta di Garmin non leggibile"); }
+}
+// zone FC per sport: accetta più forme di risposta
+const SPORT_IT = { DEFAULT: "Generale", RUNNING: "Corsa", CYCLING: "Bici", SWIMMING: "Nuoto", LAP_SWIMMING: "Nuoto", OPEN_WATER_SWIMMING: "Nuoto in acque libere", STRENGTH_TRAINING: "Forza", WALKING: "Camminata", HIKING: "Escursione" };
+function gZone(j) {
+  const arr = Array.isArray(j) ? j : (j && (j.heartRateZones || j.zones || j.sportZones)) || [];
+  const out = {};
+  for (const z of arr) {
+    const sp = String(z.sport || z.sportType || z.activityType || "DEFAULT").toUpperCase();
+    let f = [z.zone1Floor, z.zone2Floor, z.zone3Floor, z.zone4Floor, z.zone5Floor].map(Number);
+    if (f.some(x => !isFinite(x) || !x) && Array.isArray(z.zones)) f = z.zones.map(x => Number(x.floor != null ? x.floor : x.min != null ? x.min : x.low));
+    if (f.length < 5 || f.some(x => !isFinite(x) || !x)) continue;
+    const max = Number(z.maxHeartRateUsed || z.maxHeartRate || z.maxHr) || null;
+    out[sp] = { f: f.slice(0, 5), max, lthr: Number(z.lactateThresholdHeartRateUsed || z.lactateThresholdHeartRate) || null, metodo: z.trainingMethod || "" };
+  }
+  return out;
+}
+const zoneTxt = z => z.f.map((a, i) => i < 4 ? a + "-" + (z.f[i + 1] - 1) : a + (z.max ? "-" + z.max : "")).join(", ");
+// attività: forme tipiche di Garmin Connect
+function gAtt(a) {
+  const st = String(a.startTimeLocal || a.startTimeGMT || a.beginTimestamp || "");
+  const data = /^\d{4}-\d\d-\d\d/.test(st) ? st.slice(0, 10) : a.startTimeInSeconds ? C.iso(new Date(a.startTimeInSeconds * 1000)) : "";
+  const tipo = String((a.activityType && (a.activityType.typeKey || a.activityType)) || a.activityTypeDTO && a.activityTypeDTO.typeKey || a.sportType || "").toLowerCase();
+  const dist = Number(a.distance || a.distanceInMeters) || 0, dur = Number(a.duration || a.durationInSeconds || a.movingDuration) || 0;
+  return { id: String(a.activityId || a.summaryId || a.id || data + st), data, ora: st.slice(11, 16), nome: a.activityName || "", tipo, km: C.rhu(dist / 1000, 2), sec: Math.round(dur), fc: Math.round(Number(a.averageHR || a.averageHeartRateInBeatsPerMinute) || 0) || null, fcMax: Math.round(Number(a.maxHR || a.maxHeartRateInBeatsPerMinute) || 0) || null };
+}
+const isCorsaG = t => /run|trail|treadmill|track/.test(t);
+const SPORT_ATT = t => isCorsaG(t) ? (/treadmill/.test(t) ? "Corsa (tapis)" : /trail/.test(t) ? "Trail" : "Corsa") : /cycl|bik|ride/.test(t) ? "Bici" : /swim/.test(t) ? "Nuoto" : /strength|fitness|hiit|training/.test(t) ? "Forza / palestra" : /walk/.test(t) ? "Camminata" : /hik/.test(t) ? "Escursione" : t || "Altro";
+async function gSync(da, a, silenzioso) {
+  if (gBusy) return; gBusy = true; const G = S.garmin;
+  try {
+    const z = gZone(await gGet("/biometric-service/heartRateZones/v2"));
+    if (Object.keys(z).length) {
+      G.zone = z; G.zoneAgg = Date.now();
+      const zr = z.RUNNING || z.DEFAULT;
+      if (G.autoZone && zr) { S.atleta.fcManuali = zoneTxt(zr); if (zr.lthr) S.atleta.lthr = String(zr.lthr); if (zr.max) S.atleta.fcMax = String(zr.max); }
+    }
+    const lst = await gGet("/activitylist-service/activities/search/activities?startDate=" + da + "&endDate=" + a + "&start=0&limit=200");
+    const arr = (Array.isArray(lst) ? lst : lst.activityList || lst.activities || []).map(gAtt).filter(x => x.data && x.data >= da && x.data <= a);
+    for (let x = da; x <= a; x = C.add(x, 1)) G.att[x] = arr.filter(y => y.data === x);
+    G.sync = Date.now(); save(); if (!silenzioso) toast("Garmin aggiornato: " + arr.length + " attività");
+    return arr.length;
+  } finally { gBusy = false; }
+}
+function pGarmin(m) {
+  const G = S.garmin, ok = !!G.key;
+  if (!gSett) gSett = C.monday(oggi());
+  m.innerHTML = `${ok ? `<div class="bar"><button class="btn pri" id="gsync">Aggiorna da Garmin</button><span class="sub" id="ginfo">${G.sync ? "Ultimo aggiornamento: " + new Date(G.sync).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Mai aggiornato"}</span></div>` : ""}
+  <div id="gerr"></div>
+  ${ok ? `<div id="gweek"></div><div id="gzone"></div>` : ""}
+  <section class="card"><details ${ok ? "" : "open"}><summary><h2 style="display:inline">Collegamento Garmin</h2></summary>
+    <ol class="sub steps">
+      <li>Su <b>Garmin Connect dal computer</b> (connect.garmin.com): Impostazioni account → <b>Personal API</b> → crea una chiave e copiala (Garmin la mostra una volta sola; dura fino a un anno).</li>
+      <li>Incollala qui sotto. Resta salvata sul tuo account, solo per te.</li>
+      <li>Il browser di solito non può chiamare Garmin direttamente: serve un <b>ponte</b>. Apri <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> → nuovo progetto → cancella tutto e incolla il codice del ponte (pulsante qui sotto) → <b>Esegui il deployment → Nuovo deployment → App web</b>, "Esegui come: io", "Chi può accedere: chiunque" → autorizza → copia l'indirizzo che finisce con <b>/exec</b> e incollalo qui. Se per l'app Menu hai già fatto un ponte, devi farne uno nuovo: quello serve al Menu.</li>
+      <li>Tocca "Prova il collegamento".</li>
+    </ol>
+    <div class="grid">
+      <label class="fl wide"><span>Chiave Personal API</span><input id="gkey" type="password" autocomplete="off" value="${esc(G.key || "")}" placeholder="incolla la chiave"></label>
+      <label class="fl wide"><span>Indirizzo del ponte (…/exec)</span><input id="gponte" value="${esc(G.ponte || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="fl wide"><span><input type="checkbox" id="gauto" ${G.autoZone !== false ? "checked" : ""}> Usa le zone di frequenza di Garmin per la corsa (Ritmi e sedute)</span></label>
+    </div>
+    <div class="bar"><button class="btn pri" id="gprova">Prova il collegamento</button><button class="btn" id="gcopia">Copia il codice del ponte</button>${ok ? `<button class="btn warn" id="gstacca">Scollega</button>` : ""}</div>
+  </details></section>`;
+  const err = e => { $("#gerr").innerHTML = `<div class="banner">${esc(e.message || String(e))}</div>`; };
+  $("#gkey").addEventListener("input", e => { G.key = e.target.value.trim(); gTok = null; localStorage.removeItem("corsa-gtok"); save(); });
+  $("#gponte").addEventListener("input", e => { G.ponte = e.target.value.trim(); save(); });
+  $("#gauto").onchange = e => { G.autoZone = e.target.checked; save(); };
+  $("#gcopia").onclick = async () => { try { await navigator.clipboard.writeText(PONTE_JS); toast("Codice del ponte copiato"); } catch (e) { modal(`<h2>Codice del ponte</h2><textarea rows="14" style="width:100%">${esc(PONTE_JS)}</textarea><div class="row"><button class="btn" data-close>Chiudi</button></div>`); } };
+  $("#gprova").onclick = async () => { $("#gerr").innerHTML = `<p class="sub">Provo…</p>`; try { const lun = C.monday(oggi()); const n = await gSync(C.add(lun, -7), C.add(lun, 6)); $("#gerr").innerHTML = `<p class="sub ok">Collegato: ${n} attività nelle ultime due settimane.</p>`; pGarmin(m); } catch (e) { err(e); } };
+  if ($("#gstacca")) $("#gstacca").onclick = () => { if (!confirm("Scollegare Garmin? Le attività lette restano.")) return; G.key = ""; gTok = null; localStorage.removeItem("corsa-gtok"); save(); pGarmin(m); };
+  if (!ok) return;
+  $("#gsync").onclick = async () => { $("#gsync").disabled = true; try { await gSync(gSett, C.add(gSett, 6)); pGarmin(m); } catch (e) { err(e); $("#gsync").disabled = false; } };
+  renderGWeek(); renderGZone();
+  const lun = gSett, fine = C.add(lun, 6);
+  const manca = [...Array(7)].some((_, i) => { const x = C.add(lun, i); return x <= oggi() && !G.att[x]; });
+  if ((manca || Date.now() - (G.sync || 0) > 3600e3) && lun <= oggi()) gSync(lun, fine < oggi() ? fine : oggi(), true).then(() => { if (page === "garmin") { renderGWeek(); renderGZone(); const i = $("#ginfo"); if (i) i.textContent = "Aggiornato ora"; } }).catch(e => err(e));
+}
+function renderGZone() {
+  const G = S.garmin, box = $("#gzone"); if (!box) return;
+  if (!G.zone) { box.innerHTML = ""; return; }
+  const ord = ["RUNNING", "DEFAULT", "CYCLING", "SWIMMING", "LAP_SWIMMING"].filter(k => G.zone[k]).concat(Object.keys(G.zone).filter(k => !["RUNNING", "DEFAULT", "CYCLING", "SWIMMING", "LAP_SWIMMING"].includes(k)));
+  box.innerHTML = `<section class="card"><h2>Zone di frequenza da Garmin</h2>
+    <div class="tw"><table class="t"><thead><tr><th>Sport</th><th>Z1</th><th>Z2</th><th>Z3</th><th>Z4</th><th>Z5</th></tr></thead><tbody>
+    ${ord.map(k => { const z = G.zone[k]; return `<tr><td>${esc(SPORT_IT[k] || k)}${z.max ? `<br><small class="sub">max ${z.max}${z.lthr ? " · soglia " + z.lthr : ""}</small>` : ""}</td>${z.f.map((a, i) => `<td>${a}-${i < 4 ? z.f[i + 1] - 1 : z.max || ""}</td>`).join("")}</tr>`; }).join("")}
+    </tbody></table></div>
+    <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Le zone " + (G.zone.RUNNING ? "della corsa" : "generali") + " sono già usate in Ritmi e nelle sedute. Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
+}
+function renderGWeek() {
+  const G = S.garmin, box = $("#gweek"); if (!box) return;
+  const lun = gSett, c = ctx(); let pk = 0, fk = 0, pn = 0, fn = 0, ft = 0;
+  const righe = [...Array(7)].map((_, i) => {
+    const d = C.add(lun, i), s = sed(d), att = G.att[d] || [], fut = d > oggi();
+    const pianoKm = (S.piano ? C.kmSeduta(s) : 0) + kmExtra(s), corsa = att.filter(a => isCorsaG(a.tipo)), kmF = corsa.reduce((t, a) => t + a.km, 0);
+    const tipo = S.piano ? C.tipoCorsa(s, S.regole) : "", fz = S.piano ? C.forzaDi(s) : "";
+    if (pianoKm > 0) pn++; if (corsa.length) fn++; pk += pianoKm; fk += kmF; ft += att.reduce((t, a) => t + a.sec, 0);
+    const diff = !fut && pianoKm > 0 ? kmF - pianoKm : null, cls = fut || (d === oggi() && !att.length) ? "" : pianoKm > 0 && !corsa.length ? "manca" : diff != null && Math.abs(diff) >= 2 ? "dif" : corsa.length ? "okk" : "";
+    return `<div class="gday ${cls}"><div class="gd"><b>${C.GG[i]} ${C.dm(d)}</b></div>
+      <div class="gp"><small>Programma</small>${tipo || fz ? [tipo ? esc(tipo) + (pianoKm ? " · " + C.km(pianoKm) + " km" : "") : "", fz ? `<span class="mut">Forza ${fz}</span>` : ""].filter(Boolean).join("<br>") : `<span class="mut">riposo</span>`}</div>
+      <div class="gf"><small>Svolto</small>${att.length ? att.map(a => `<div>${esc(SPORT_ATT(a.tipo))}${a.km ? " · " + C.num(a.km, 2) + " km" : ""}${a.sec ? " · " + C.dur(a.sec) : ""}${isCorsaG(a.tipo) && a.km && a.sec ? " · " + C.pace(a.sec / a.km) + "/km" : ""}${a.fc ? " · FC " + a.fc : ""}</div>`).join("") : fut ? `<span class="mut">–</span>` : `<span class="mut">niente</span>`}
+      ${diff != null && corsa.length && Math.abs(diff) >= 0.5 ? `<small class="${Math.abs(diff) >= 2 ? "warnt" : ""}">${diff > 0 ? "+" : ""}${C.km(diff)} km rispetto al programma</small>` : ""}</div></div>`;
+  }).join("");
+  box.innerHTML = `<section class="card"><div class="wk"><button id="gprev" aria-label="Settimana precedente">‹</button><b>Svolto e programma<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b><button id="gnext" aria-label="Settimana successiva" ${C.add(lun, 7) > oggi() ? "disabled" : ""}>›</button></div>
+    <div class="tiles"><div class="tile"><small>Km di corsa</small><b>${C.km(fk)} / ${C.km(pk)}</b><small>svolti / in programma</small></div><div class="tile"><small>Uscite di corsa</small><b>${fn} / ${pn}</b><small>${ft ? "tempo totale " + C.dur(ft) : ""}</small></div></div>
+    <div class="glist2">${righe}</div>
+    <p class="sub">Verde: fatto. Giallo: almeno 2 km di differenza. Rosso: in programma ma non trovato su Garmin.</p>
+    <div class="bar"><button class="btn" id="gspunta">Segna come fatti i giorni svolti</button></div></section>`;
+  const vai = l => { gSett = l; renderGWeek(); const fine = C.add(l, 6); if ([...Array(7)].some((_, i) => { const x = C.add(l, i); return x <= oggi() && !S.garmin.att[x]; })) gSync(l, fine < oggi() ? fine : oggi(), true).then(() => { if (page === "garmin") renderGWeek(); }).catch(e => { const g = $("#gerr"); if (g) g.innerHTML = `<div class="banner">${esc(e.message)}</div>`; }); };
+  $("#gprev").onclick = () => vai(C.add(lun, -7)); $("#gnext").onclick = () => vai(C.add(lun, 7));
+  $("#gspunta").onclick = () => {
+    if (!S.piano) return toast("Nessun piano");
+    let n = 0; for (let i = 0; i < 7; i++) { const d = C.add(lun, i), att = (S.garmin.att[d] || []).filter(a => isCorsaG(a.tipo)), s = sed(d); if (att.length && hasRun(s) && !s.fatto) { s.fatto = true; setDay(d, s); n++; } }
+    toast(n ? n + " giorni segnati come fatti" : "Niente da segnare"); renderGWeek();
+  };
 }
 function garaLista() {
   const g = [...S.gare].sort((a, b) => a.data < b.data ? -1 : 1);
