@@ -11,7 +11,7 @@ const LS = "corsa-stato", LSK = "corsa-gkey", LSH = "corsa-storia", LSM = "corsa
 // ---------------- stato ----------------
 const DEF = () => ({
   v: 1, at: 0,
-  atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "",
+  atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "", fcFonte: "",
     rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
   piani: [],
@@ -70,14 +70,33 @@ function modal(html, onopen) {
 }
 const ctx = () => ({ reg: S.regole, ritmi: C.ritmi(S.atleta, S.regole, S.obiettivo), fc: zoneFC(), prog: progPiano() });
 const progPiano = () => S.piano ? C.progressione(S.atleta, S.regole, S.obiettivo, S.piano.inizio > C.monday(oggi()) ? S.piano.inizio : C.monday(oggi()), fineObiettivo(S.obiettivo) || S.piano.fine) : null;
-function zoneFC() {
-  const m = String(S.atleta.fcManuali || "").trim();
-  if (m) { // formato "120-137, 138-155, 156-171, 172-180, 181"
-    const p = m.split(/[;,\n]+/).map(x => x.trim()).filter(Boolean);
-    if (p.length >= 5) { const z = {}; ["z1", "z2", "z3", "z4", "z5"].forEach((k, i) => { const [a, b] = p[i].split("-").map(n => parseInt(n, 10)); z[k] = [a, isNaN(b) ? null : b]; }); return z; }
-  }
-  return C.zoneFC(S.atleta.lthr);
+// zone FC: 4 fonti (a mano, Garmin corsa, Garmin generali, calcolate dall'app); fcFonte sceglie quale usa il piano
+const ZK = ["z1", "z2", "z3", "z4", "z5"];
+const FONTI_FC = [["garminCorsa", "Garmin corsa"], ["garminGen", "Garmin generali"], ["app", "Calcolate dall'app"], ["manuali", "A mano"]];
+function zoneManuali() {
+  const m = String(S.atleta.fcManuali || "").trim(); if (!m) return null;
+  const p = m.split(/[;,\n]+/).map(x => x.trim()).filter(Boolean); if (p.length < 5) return null;
+  const z = {}; ZK.forEach((k, i) => { const [a, b] = p[i].split("-").map(n => parseInt(n, 10)); z[k] = [a, isNaN(b) ? null : b]; });
+  return isNaN(z.z1[0]) ? null : z;
 }
+function zoneGarmin(sp) {
+  const g = S.garmin && S.garmin.zone && S.garmin.zone[sp]; if (!g) return null;
+  const z = {}; ZK.forEach((k, i) => { z[k] = [g.f[i], i < 4 ? g.f[i + 1] - 1 : g.max || null]; }); return z;
+}
+// Karvonen (riserva cardiaca) con limiti pensati per la corsa: la Z4 contiene la soglia, la Z5 è sopra soglia
+const PERC_APP = [0.50, 0.65, 0.77, 0.85, 0.94];
+function zoneApp() {
+  const mx = C.parseNum(S.atleta.fcMax), rp = C.parseNum(S.atleta.fcRiposo); if (!mx || !rp || mx <= rp) return null;
+  const f = PERC_APP.map(x => Math.round(rp + (mx - rp) * x));
+  const z = {}; ZK.forEach((k, i) => { z[k] = [f[i], i < 4 ? f[i + 1] - 1 : mx]; }); return z;
+}
+function zoneDi(k) { return k === "manuali" ? zoneManuali() : k === "garminCorsa" ? zoneGarmin("RUNNING") : k === "garminGen" ? zoneGarmin("DEFAULT") : k === "app" ? zoneApp() : null; }
+function fonteFC() { return S.atleta.fcFonte || (zoneGarmin("RUNNING") ? "garminCorsa" : zoneManuali() ? "manuali" : "app"); }
+function zoneFC() {
+  const k = fonteFC();
+  return zoneDi(k) || zoneManuali() || zoneGarmin("RUNNING") || zoneGarmin("DEFAULT") || zoneApp() || C.zoneFC(S.atleta.lthr);
+}
+const zoneStr = z => z ? ZK.map(k => k.toUpperCase() + " " + z[k][0] + (z[k][1] ? "-" + z[k][1] : "+")).join(" · ") : "";
 
 // ---------------- navigazione ----------------
 const PAGES = [["piano", "Piano"], ["garmin", "Garmin"], ["ia", "IA"], ["blocchi", "Blocchi"], ["ritmi", "Ritmi"], ["dati", "Dati"]];
@@ -164,8 +183,10 @@ function pDati(m) {
   <section class="card"><h2>Cuore</h2><div class="grid">
     ${field(a, "fcMax", "FC massima", { im: "numeric" })}${field(a, "fcRiposo", "FC a riposo", { im: "numeric" })}
     ${field(a, "lthr", "FC di soglia (LTHR)", { im: "numeric", onchange: fcInfo })}
-    ${field(a, "fcManuali", "Zone FC a mano (facoltativo)", { ph: "120-137, 138-155, 156-171, 172-180, 181", hint: "Se le scrivi, valgono queste invece di quelle calcolate dalla soglia", onchange: fcInfo, wide: true })}
-  </div><p id="fcinfo" class="sub"></p></section>
+    ${field(a, "fcManuali", "Zone frequenza cardiaca a mano (facoltativo)", { ph: "120-137, 138-155, 156-171, 172-180, 181-191", onchange: fcInfo, wide: true })}
+  </div><div id="fcinfo"></div>
+  <div class="grid">${field(a, "fcFonte", "Zone da usare nella tabella degli allenamenti", { select: FONTI_FC, onchange: fcInfo, wide: true })}</div>
+  <p class="sub">Le zone dell'app usano FC massima e a riposo (da Garmin) con la riserva cardiaca: Z1 50-65%, Z2 65-77%, Z3 77-85%, Z4 85-94% (comprende la soglia), Z5 oltre il 94%.</p></section>
   <section class="card"><h2>Volume</h2><div class="grid">
     ${field(a, "kmMin", "Km settimanali da", { im: "decimal" })}${field(a, "kmMax", "Km settimanali a", { im: "decimal" })}
     ${field(a, "kmPicco", "Picco occasionale (km)", { im: "decimal" })}
@@ -202,8 +223,10 @@ function rifInfo() {
   el.textContent = rt ? "Ritmi aggiornati: soglia " + rt.zone.soglia.txt + ", ritmo mezza " + rt.zone.mezza.txt + ", lento " + rt.zone.z2.txt + "." : "Inserisci distanza e tempo per calcolare i ritmi.";
 }
 function fcInfo() {
-  const el = $("#fcinfo"); if (!el) return; const z = zoneFC();
-  el.textContent = z ? "Zone FC: " + ["z1", "z2", "z3", "z4", "z5"].map(k => k.toUpperCase() + " " + z[k][0] + (z[k][1] ? "-" + z[k][1] : "+")).join(" · ") : "Inserisci la FC di soglia per avere le zone.";
+  const el = $("#fcinfo"); if (!el) return; const usa = fonteFC();
+  const righe = [["manuali", "A mano", "non inserite"], ["garminCorsa", "Corsa Garmin", "collega Garmin nella scheda Garmin"], ["garminGen", "Generali Garmin", "collega Garmin nella scheda Garmin"], ["app", "APP", "servono FC massima e a riposo"]];
+  el.innerHTML = `<div class="tw"><table class="t"><thead><tr><th>Zone FC</th><th>Z1</th><th>Z2</th><th>Z3</th><th>Z4</th><th>Z5</th></tr></thead><tbody>${righe.map(([k, t, vuoto]) => { const z = zoneDi(k); return `<tr${k === usa ? ' style="font-weight:700"' : ""}><td>${esc(t)}${k === usa ? " ✓" : ""}</td>${z ? ZK.map(q => `<td>${z[q][0]}${z[q][1] ? "-" + z[q][1] : "+"}</td>`).join("") : `<td colspan="5" class="mut">${esc(vuoto)}</td>`}</tr>`; }).join("")}</tbody></table></div>
+  ${zoneDi(usa) ? "" : `<p class="sub">Le zone scelte non sono disponibili: il piano usa ${esc(zoneStr(zoneFC()) || "nessuna zona")}.</p>`}`;
 }
 
 // ---------------- pagina Ritmi ----------------
@@ -654,7 +677,7 @@ async function gSync(da, a, silenzioso) {
     if (Object.keys(z).length) {
       G.zone = z; G.zoneAgg = Date.now();
       const zr = z.RUNNING || z.DEFAULT;
-      if (G.autoZone && zr) { S.atleta.fcManuali = zoneTxt(zr); if (zr.lthr) S.atleta.lthr = String(zr.lthr); if (zr.max) S.atleta.fcMax = String(zr.max); }
+      if (G.autoZone && zr) { if (zr.lthr) S.atleta.lthr = String(zr.lthr); if (zr.max) S.atleta.fcMax = String(zr.max); }
     }
     // FC a riposo: raccoglie tutti i valori che Garmin dà (oggi, media 7 giorni, zone) e usa quello scelto
     if (G.autoZone) {
@@ -742,7 +765,7 @@ function renderGZone() {
     </tbody></table></div>
     ${G.ripDiag ? `<p class="sub">FC a riposo non letta da Garmin (${esc(G.ripDiag)}).</p>` : ""}
     ${G.ripUsata === "zone" ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b>, quella che Garmin calcola e usa nelle zone.</p>` : (G.ripCand || []).length ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b> (Garmin non ha mandato quella delle zone).</p>` : ""}
-    <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Le zone " + (G.zone.RUNNING ? "della corsa" : "generali") + " sono già usate in Ritmi e nelle sedute. Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
+    <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Quali zone usare nella tabella lo scegli in Dati (ora: " + (FONTI_FC.find(x => x[0] === fonteFC()) || ["", ""])[1] + "). Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
 }
 function renderGWeek() {
   const G = S.garmin, box = $("#gweek"); if (!box) return;
@@ -1061,6 +1084,12 @@ function ripDaZone() {
   const rz = (G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo);
   if (!rz || String(Math.round(rz)) === String(S.atleta.fcRiposo)) return false;
   S.atleta.fcRiposo = String(Math.round(rz)); G.ripUsata = "zone"; return true;
+}
+function migraZone() {
+  const a = S.atleta, z = S.garmin && S.garmin.zone; if (a.fcFonte || !z) return false;
+  const m = String(a.fcManuali || "").replace(/\s/g, "");
+  if (m && ["RUNNING", "DEFAULT"].some(k => z[k] && zoneTxt(z[k]).replace(/\s/g, "") === m)) a.fcManuali = "";
+  a.fcFonte = z.RUNNING ? "garminCorsa" : a.fcManuali ? "manuali" : "garminGen"; return true;
 }
 function migraImportate() {
   if (S.regole && typeof S.regole.noteIA === "string" && S.regole.noteIA.indexOf("Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe.") === 0) { S.regole.noteIA = S.regole.noteIA.replace("Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe.", "Qualità: alterna ripetute e tempo run o ripetute lunghe."); setTimeout(save); }
@@ -1503,7 +1532,7 @@ async function onUser(u) {
   $("#main").innerHTML = `<p class="sub center">Carico i tuoi dati...</p>`;
   try {
     const cloud = await window.FBC.load(); modo = window.FBC.mode();
-    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} if (migraImportate() | ripDaZone()) save(); }
+    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} if (migraImportate() | ripDaZone() | migraZone()) save(); }
     else if (S.at && modo !== "local") cloudSave();
     cloudOk = true;
   } catch (e) { cloudOk = false; toast("Cloud non raggiungibile: uso i dati di questo dispositivo"); }
@@ -1513,7 +1542,7 @@ async function onUser(u) {
 
 function start() {
   loadLocal();
-  if (migraImportate() | ripDaZone()) save();
+  if (migraImportate() | ripDaZone() | migraZone()) save();
   gkey = localStorage.getItem(LSK) || null;
   if (localStorage.getItem(LSM) === "locale") render(); else $("#main").innerHTML = `<p class="sub center">Apro l'app...</p>`;
   const go = () => window.FBC.onUser(onUser);
