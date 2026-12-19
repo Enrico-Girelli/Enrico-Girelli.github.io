@@ -600,19 +600,22 @@ async function gHttp(url, opt) {
 async function gToken() {
   if (gTok && gTok.exp > Date.now() + 60000) return gTok.t;
   const key = String(S.garmin.key || "").trim(); if (!key) throw new Error("Inserisci la chiave Personal API di Garmin");
-  const r = await gHttp(GHOST + "/personalapitoken-service/personal-api/personal-api-key/token", { method: "post", headers: { Authorization: "ApiKey " + key } });
+  const r = await gHttp(GHOST + "/personalapitoken-service/personal-api/personal-api-key/token", { method: "post", headers: { Authorization: "ApiKey " + key, Accept: "*/*" } });
   if (r.status === 401 || r.status === 403) throw new Error("Garmin rifiuta la chiave: è scaduta o copiata male? Creane una nuova in Garmin Connect");
   if (r.status !== 200) throw new Error("Garmin risponde " + r.status + " alla richiesta del token");
-  let j = {}; try { j = JSON.parse(r.body); } catch (e) {}
-  const t = j.access_token || j.accessToken || j.token; if (!t) throw new Error("Garmin non ha dato il token");
-  const ttl = Number(j.expires_in || j.expiresIn) || 23 * 3600;
-  gTok = { t, exp: Date.now() + ttl * 1000 }; try { localStorage.setItem("corsa-gtok", JSON.stringify(gTok)); } catch (e) {}
+  // Garmin risponde con il token "nudo" (a volte JSON con il token dentro)
+  const raw = String(r.body || "").trim(); let t = "", j = null;
+  try { j = JSON.parse(raw); } catch (e) {}
+  t = typeof j === "string" ? j : j && typeof j === "object" ? (j.access_token || j.accessToken || j.token || "") : raw.replace(/^"|"$/g, "");
+  if (!t) throw new Error("Garmin non ha dato il token");
+  let exp = 0; try { exp = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000; } catch (e) {}
+  gTok = { t, exp: exp || Date.now() + 3600e3 }; try { localStorage.setItem("corsa-gtok", JSON.stringify(gTok)); } catch (e) {}
   return t;
 }
 async function gGet(path) {
   const t = await gToken();
-  let r = await gHttp(GHOST + path, { headers: { Authorization: "Bearer " + t } });
-  if (r.status === 401) { gTok = null; localStorage.removeItem("corsa-gtok"); r = await gHttp(GHOST + path, { headers: { Authorization: "Bearer " + await gToken() } }); }
+  let r = await gHttp(GHOST + path, { headers: { Authorization: "Bearer " + t, Accept: "application/json" } });
+  if (r.status === 401) { gTok = null; localStorage.removeItem("corsa-gtok"); r = await gHttp(GHOST + path, { headers: { Authorization: "Bearer " + await gToken(), Accept: "application/json" } }); }
   if (r.status !== 200) throw new Error("Garmin risponde " + r.status + " (" + path.split("?")[0] + ")");
   try { return JSON.parse(r.body); } catch (e) { throw new Error("Risposta di Garmin non leggibile"); }
 }
@@ -645,14 +648,19 @@ const SPORT_ATT = t => isCorsaG(t) ? (/treadmill/.test(t) ? "Corsa (tapis)" : /t
 async function gSync(da, a, silenzioso) {
   if (gBusy) return; gBusy = true; const G = S.garmin;
   try {
-    const z = gZone(await gGet("/biometric-service/heartRateZones/v2"));
+    const z = gZone(await gGet("/biometric-service/heartRateZones/v2?generateDefaults=true"));
     if (Object.keys(z).length) {
       G.zone = z; G.zoneAgg = Date.now();
       const zr = z.RUNNING || z.DEFAULT;
       if (G.autoZone && zr) { S.atleta.fcManuali = zoneTxt(zr); if (zr.lthr) S.atleta.lthr = String(zr.lthr); if (zr.max) S.atleta.fcMax = String(zr.max); }
     }
-    const lst = await gGet("/activitylist-service/activities/search/activities?startDate=" + da + "&endDate=" + a + "&start=0&limit=200");
-    const arr = (Array.isArray(lst) ? lst : lst.activityList || lst.activities || []).map(gAtt).filter(x => x.data && x.data >= da && x.data <= a);
+    let tutte = [];
+    for (let st = 0; st < 500; st += 100) {
+      const lst = await gGet("/activitylist-service/activities/search/activities?startDate=" + da + "&endDate=" + a + "&start=" + st + "&limit=100");
+      const pag = Array.isArray(lst) ? lst : (lst && (lst.activityList || lst.activities)) || [];
+      tutte = tutte.concat(pag); if (pag.length < 100) break;
+    }
+    const arr = tutte.map(gAtt).filter(x => x.data && x.data >= da && x.data <= a);
     for (let x = da; x <= a; x = C.add(x, 1)) G.att[x] = arr.filter(y => y.data === x);
     G.sync = Date.now(); save(); if (!silenzioso) toast("Garmin aggiornato: " + arr.length + " attività");
     return arr.length;
