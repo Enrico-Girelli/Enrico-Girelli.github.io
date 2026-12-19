@@ -1056,6 +1056,12 @@ function vivifica(x, d) {
   ["nota", "fatto", "mie", "extra", "quando"].forEach(k => { if (x[k] != null && x[k] !== "") n[k] = x[k]; });
   return n;
 }
+function ripDaZone() {
+  const G = S.garmin; if (!G || G.autoZone === false || !G.zone) return false;
+  const rz = (G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo);
+  if (!rz || String(Math.round(rz)) === String(S.atleta.fcRiposo)) return false;
+  S.atleta.fcRiposo = String(Math.round(rz)); G.ripUsata = "zone"; return true;
+}
 function migraImportate() {
   if (S.regole && typeof S.regole.noteIA === "string" && S.regole.noteIA.indexOf("Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe.") === 0) { S.regole.noteIA = S.regole.noteIA.replace("Due qualità a settimana: una di ripetute e una di tempo run o ripetute lunghe.", "Qualità: alterna ripetute e tempo run o ripetute lunghe."); setTimeout(save); }
   if (!S.piano || !S.piano.giorni) return false;
@@ -1497,7 +1503,7 @@ async function onUser(u) {
   $("#main").innerHTML = `<p class="sub center">Carico i tuoi dati...</p>`;
   try {
     const cloud = await window.FBC.load(); modo = window.FBC.mode();
-    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} if (migraImportate()) save(); }
+    if (cloud && (!S.at || cloud.at >= S.at)) { S = merge(DEF(), cloud); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} if (migraImportate() | ripDaZone()) save(); }
     else if (S.at && modo !== "local") cloudSave();
     cloudOk = true;
   } catch (e) { cloudOk = false; toast("Cloud non raggiungibile: uso i dati di questo dispositivo"); }
@@ -1507,7 +1513,7 @@ async function onUser(u) {
 
 function start() {
   loadLocal();
-  if (migraImportate()) save();
+  if (migraImportate() | ripDaZone()) save();
   gkey = localStorage.getItem(LSK) || null;
   if (localStorage.getItem(LSM) === "locale") render(); else $("#main").innerHTML = `<p class="sub center">Apro l'app...</p>`;
   const go = () => window.FBC.onUser(onUser);
