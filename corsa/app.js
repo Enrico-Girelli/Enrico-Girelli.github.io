@@ -656,21 +656,29 @@ async function gSync(da, a, silenzioso) {
       const zr = z.RUNNING || z.DEFAULT;
       if (G.autoZone && zr) { S.atleta.fcManuali = zoneTxt(zr); if (zr.lthr) S.atleta.lthr = String(zr.lthr); if (zr.max) S.atleta.fcMax = String(zr.max); }
     }
-    // FC a riposo: quella usata per le zone, altrimenti la media degli ultimi 7 giorni di Garmin
+    // FC a riposo: raccoglie tutti i valori che Garmin dà (oggi, media 7 giorni, zone) e usa quello scelto
     if (G.autoZone) {
-      // prima la media degli ultimi 7 giorni calcolata da Garmin (quella che mostra Connect), poi quella delle zone
-      let rip = null, fonte = "", diag = [];
-      // cerca nella risposta un campo "media 7 giorni a riposo", con qualunque nome/posizione
-      const cerca = (o, re, prof = 0) => { if (!o || typeof o !== "object" || prof > 4) return null; for (const [k, v] of Object.entries(o)) { if (re.test(k) && Number(v) > 25 && Number(v) < 120) return Number(v); if (v && typeof v === "object") { const x = cerca(v, re, prof + 1); if (x) return x; } } return null; };
-      const SETTE = /(seven|7).*(rest)|(rest).*(seven|7)/i;
-      for (const [path, nome] of [["/wellness-service/wellness/dailyHeartRate?date=" + oggi(), "dailyHeartRate"], ["/usersummary-service/usersummary/daily?calendarDate=" + oggi(), "usersummary"], ["/wellness-service/wellness/dailyHeartRate?date=" + C.add(oggi(), -1), "dailyHeartRate ieri"]]) {
-        try { const j = await gGet(path); const v = cerca(j, SETTE); if (v) { rip = v; fonte = "media degli ultimi 7 giorni (Garmin)"; break; } diag.push(nome + ": nessun campo 7 giorni"); }
-        catch (e) { diag.push(nome + ": " + e.message); }
+      const ok = v => Number(v) > 25 && Number(v) < 120 ? Math.round(Number(v)) : null;
+      const cerca = (o, re, prof = 0) => { if (!o || typeof o !== "object" || prof > 4) return null; for (const [k, v] of Object.entries(o)) { if (re.test(k) && ok(v)) return ok(v); if (v && typeof v === "object") { const x = cerca(v, re, prof + 1); if (x) return x; } } return null; };
+      const cand = {}, diag = [];
+      const prendi = (j, giorno) => {
+        if (!j || typeof j !== "object") return;
+        const o = ok(j.restingHeartRate) || ok(j.restingHeartRateValue) || (j.heartRate && ok(j.heartRate.restingValue));
+        if (o && !cand[giorno]) cand[giorno] = o;
+        const m = ok(j.lastSevenDaysAvgRestingHeartRate) || cerca(j, /(seven|7).*rest|rest.*(seven|7)/i);
+        if (m && !cand["m7" + giorno]) cand["m7" + giorno] = m;
+      };
+      for (const [path, giorno, nome] of [["/wellness-service/wellness/dailyHeartRate?date=" + oggi(), "oggi", "dailyHeartRate"], ["/usersummary-service/usersummary/daily?calendarDate=" + oggi(), "oggi", "usersummary"], ["/wellness-service/wellness/dailyHeartRate?date=" + C.add(oggi(), -1), "ieri", "dailyHeartRate ieri"]]) {
+        try { prendi(await gGet(path), giorno); } catch (e) { diag.push(nome + ": " + e.message); }
       }
-      G.ripDiag = rip ? "" : diag.join("; ");
       const rz = G.zone && ((G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo));
-      if (!rip && rz) { rip = rz; fonte = "impostata nelle zone di Garmin"; }
-      if (rip) { S.atleta.fcRiposo = String(Math.round(rip)); G.ripFonte = fonte; G.ripZone = rz || null; }
+      const lista = [];
+      if (cand.oggi) lista.push({ k: "oggi", v: cand.oggi, t: "di oggi" });
+      if (cand.ieri) lista.push({ k: "ieri", v: cand.ieri, t: "di ieri" });
+      const m7 = cand.m7oggi || cand.m7ieri; if (m7) lista.push({ k: "m7", v: m7, t: "media ultimi 7 giorni" });
+      if (rz) lista.push({ k: "zone", v: Math.round(rz), t: "impostata nelle zone" });
+      G.ripCand = lista; G.ripDiag = lista.length ? "" : diag.join("; ");
+      applicaRip();
     }
     let tutte = [];
     for (let st = 0; st < 500; st += 100) {
@@ -718,6 +726,12 @@ function pGarmin(m) {
   const manca = [...Array(7)].some((_, i) => { const x = C.add(lun, i); return x <= oggi() && !G.att[x]; });
   if ((manca || Date.now() - (G.sync || 0) > 3600e3) && lun <= oggi()) gSync(lun, fine < oggi() ? fine : oggi(), true).then(() => { if (page === "garmin") { renderGWeek(); renderGZone(); const i = $("#ginfo"); if (i) i.textContent = "Aggiornato ora"; } }).catch(e => err(e));
 }
+function applicaRip() {
+  const G = S.garmin, l = G.ripCand || []; if (!l.length) return;
+  const pref = G.ripScelta || "oggi";
+  const x = l.find(c => c.k === pref) || (pref === "oggi" && l.find(c => c.k === "ieri")) || l[0];
+  S.atleta.fcRiposo = String(x.v); G.ripUsata = x.k;
+}
 function renderGZone() {
   const G = S.garmin, box = $("#gzone"); if (!box) return;
   if (!G.zone) { box.innerHTML = ""; return; }
@@ -726,9 +740,10 @@ function renderGZone() {
     <div class="tw"><table class="t"><thead><tr><th>Sport</th><th>Z1</th><th>Z2</th><th>Z3</th><th>Z4</th><th>Z5</th></tr></thead><tbody>
     ${ord.map(k => { const z = G.zone[k]; return `<tr><td>${esc(SPORT_IT[k] || k)}${z.max ? `<br><small class="sub">max ${z.max}${z.lthr ? " · soglia " + z.lthr : ""}</small>` : ""}</td>${z.f.map((a, i) => `<td>${a}-${i < 4 ? z.f[i + 1] - 1 : z.max || ""}</td>`).join("")}</tr>`; }).join("")}
     </tbody></table></div>
-    ${G.ripDiag ? `<p class="sub">Media 7 giorni della FC a riposo non trovata (${esc(G.ripDiag)}).</p>` : ""}
-    ${G.ripFonte ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b>, ${esc(G.ripFonte)}${G.ripZone && String(G.ripZone) !== String(S.atleta.fcRiposo) ? " (nelle zone di Garmin è impostata " + G.ripZone + ")" : ""}.</p>` : ""}
+    ${G.ripDiag ? `<p class="sub">FC a riposo non letta da Garmin (${esc(G.ripDiag)}).</p>` : ""}
+    ${(G.ripCand || []).length ? `<p class="sub">FC a riposo da Garmin, scegli quale usare nell'app:</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${G.ripCand.map(c => `<label style="border:1px solid var(--line,#ccc);border-radius:10px;padding:6px 10px;display:flex;gap:6px;align-items:center"><input type="radio" name="gripsel" value="${c.k}" ${G.ripUsata === c.k ? "checked" : ""}> <b>${c.v}</b> ${esc(c.t)}</label>`).join(" ")}</div>` : ""}
     <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Le zone " + (G.zone.RUNNING ? "della corsa" : "generali") + " sono già usate in Ritmi e nelle sedute. Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
+  box.querySelectorAll('input[name="gripsel"]').forEach(r => r.onchange = () => { G.ripScelta = r.value; applicaRip(); save(); renderGZone(); });
 }
 function renderGWeek() {
   const G = S.garmin, box = $("#gweek"); if (!box) return;
