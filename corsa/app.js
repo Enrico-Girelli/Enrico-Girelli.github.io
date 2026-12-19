@@ -659,10 +659,15 @@ async function gSync(da, a, silenzioso) {
     // FC a riposo: quella usata per le zone, altrimenti la media degli ultimi 7 giorni di Garmin
     if (G.autoZone) {
       // prima la media degli ultimi 7 giorni calcolata da Garmin (quella che mostra Connect), poi quella delle zone
-      let rip = null, fonte = "";
-      for (const dd of [oggi(), C.add(oggi(), -1)]) {
-        try { const j = await gGet("/wellness-service/wellness/dailyHeartRate?date=" + dd); const v = Number(j && j.lastSevenDaysAvgRestingHeartRate); if (v) { rip = v; fonte = "media degli ultimi 7 giorni (Garmin)"; break; } } catch (e) {}
+      let rip = null, fonte = "", diag = [];
+      // cerca nella risposta un campo "media 7 giorni a riposo", con qualunque nome/posizione
+      const cerca = (o, re, prof = 0) => { if (!o || typeof o !== "object" || prof > 4) return null; for (const [k, v] of Object.entries(o)) { if (re.test(k) && Number(v) > 25 && Number(v) < 120) return Number(v); if (v && typeof v === "object") { const x = cerca(v, re, prof + 1); if (x) return x; } } return null; };
+      const SETTE = /(seven|7).*(rest)|(rest).*(seven|7)/i;
+      for (const [path, nome] of [["/wellness-service/wellness/dailyHeartRate?date=" + oggi(), "dailyHeartRate"], ["/usersummary-service/usersummary/daily?calendarDate=" + oggi(), "usersummary"], ["/wellness-service/wellness/dailyHeartRate?date=" + C.add(oggi(), -1), "dailyHeartRate ieri"]]) {
+        try { const j = await gGet(path); const v = cerca(j, SETTE); if (v) { rip = v; fonte = "media degli ultimi 7 giorni (Garmin)"; break; } diag.push(nome + ": nessun campo 7 giorni"); }
+        catch (e) { diag.push(nome + ": " + e.message); }
       }
+      G.ripDiag = rip ? "" : diag.join("; ");
       const rz = G.zone && ((G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo));
       if (!rip && rz) { rip = rz; fonte = "impostata nelle zone di Garmin"; }
       if (rip) { S.atleta.fcRiposo = String(Math.round(rip)); G.ripFonte = fonte; G.ripZone = rz || null; }
@@ -721,6 +726,7 @@ function renderGZone() {
     <div class="tw"><table class="t"><thead><tr><th>Sport</th><th>Z1</th><th>Z2</th><th>Z3</th><th>Z4</th><th>Z5</th></tr></thead><tbody>
     ${ord.map(k => { const z = G.zone[k]; return `<tr><td>${esc(SPORT_IT[k] || k)}${z.max ? `<br><small class="sub">max ${z.max}${z.lthr ? " · soglia " + z.lthr : ""}</small>` : ""}</td>${z.f.map((a, i) => `<td>${a}-${i < 4 ? z.f[i + 1] - 1 : z.max || ""}</td>`).join("")}</tr>`; }).join("")}
     </tbody></table></div>
+    ${G.ripDiag ? `<p class="sub">Media 7 giorni della FC a riposo non trovata (${esc(G.ripDiag)}).</p>` : ""}
     ${G.ripFonte ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b>, ${esc(G.ripFonte)}${G.ripZone && String(G.ripZone) !== String(S.atleta.fcRiposo) ? " (nelle zone di Garmin è impostata " + G.ripZone + ")" : ""}.</p>` : ""}
     <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Le zone " + (G.zone.RUNNING ? "della corsa" : "generali") + " sono già usate in Ritmi e nelle sedute. Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
 }
