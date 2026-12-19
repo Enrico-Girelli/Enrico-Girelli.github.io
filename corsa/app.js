@@ -658,9 +658,14 @@ async function gSync(da, a, silenzioso) {
     }
     // FC a riposo: quella usata per le zone, altrimenti la media degli ultimi 7 giorni di Garmin
     if (G.autoZone) {
-      let rip = G.zone && ((G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo));
-      if (!rip) { try { const j = await gGet("/wellness-service/wellness/dailyHeartRate?date=" + oggi()); rip = Number(j && (j.lastSevenDaysAvgRestingHeartRate || j.restingHeartRate)) || null; } catch (e) {} }
-      if (rip) S.atleta.fcRiposo = String(Math.round(rip));
+      // prima la media degli ultimi 7 giorni calcolata da Garmin (quella che mostra Connect), poi quella delle zone
+      let rip = null, fonte = "";
+      for (const dd of [oggi(), C.add(oggi(), -1)]) {
+        try { const j = await gGet("/wellness-service/wellness/dailyHeartRate?date=" + dd); const v = Number(j && j.lastSevenDaysAvgRestingHeartRate); if (v) { rip = v; fonte = "media degli ultimi 7 giorni (Garmin)"; break; } } catch (e) {}
+      }
+      const rz = G.zone && ((G.zone.RUNNING && G.zone.RUNNING.riposo) || (G.zone.DEFAULT && G.zone.DEFAULT.riposo));
+      if (!rip && rz) { rip = rz; fonte = "impostata nelle zone di Garmin"; }
+      if (rip) { S.atleta.fcRiposo = String(Math.round(rip)); G.ripFonte = fonte; G.ripZone = rz || null; }
     }
     let tutte = [];
     for (let st = 0; st < 500; st += 100) {
@@ -716,6 +721,7 @@ function renderGZone() {
     <div class="tw"><table class="t"><thead><tr><th>Sport</th><th>Z1</th><th>Z2</th><th>Z3</th><th>Z4</th><th>Z5</th></tr></thead><tbody>
     ${ord.map(k => { const z = G.zone[k]; return `<tr><td>${esc(SPORT_IT[k] || k)}${z.max ? `<br><small class="sub">max ${z.max}${z.lthr ? " · soglia " + z.lthr : ""}</small>` : ""}</td>${z.f.map((a, i) => `<td>${a}-${i < 4 ? z.f[i + 1] - 1 : z.max || ""}</td>`).join("")}</tr>`; }).join("")}
     </tbody></table></div>
+    ${G.ripFonte ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b>, ${esc(G.ripFonte)}${G.ripZone && String(G.ripZone) !== String(S.atleta.fcRiposo) ? " (nelle zone di Garmin è impostata " + G.ripZone + ")" : ""}.</p>` : ""}
     <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Le zone " + (G.zone.RUNNING ? "della corsa" : "generali") + " sono già usate in Ritmi e nelle sedute. Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
 }
 function renderGWeek() {
