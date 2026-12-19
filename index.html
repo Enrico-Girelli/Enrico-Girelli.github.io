@@ -280,14 +280,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612190810";
+window.APPV="202612190812";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612190810" defer></script>
+<script src="fb.js?v=202612190812" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1551,8 +1551,7 @@ function gSleep(f){const sec=k=>gF(f,"sonno."+k);const dp=sec("deepSleepSeconds"
  return tot==null&&score==null?null:{h:tot==null?null:tot/3600,dp,li,re,aw,score}}
 function gIntWeek(d){const m=monday(parseYmd(d));let t=0,n=0;for(let x=new Date(m);ymd(x)<=d;x=addDays(x,1)){const f=GDATI[ymd(x)];if(!f)continue;const a=gF(f,"intensityMinutes.moderate"),b=gF(f,"intensityMinutes.vigorous");if(a!=null||b!=null){t+=(a||0)+2*(b||0);n++}}return n?t:null}
 function gDayCards(o,today){const f=o.f||{},g=GARM[o.k]||{},cards=[];
- if(g.tot){cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(g.tot)+'</div>'+(g.act!=null&&g.bmr!=null?gStack([{v:g.act,c:GC.act},{v:g.bmr,c:GC.bmr}])+gKV('<b>'+fnum(g.act)+'</b>','<b>'+fnum(g.bmr)+'</b>')+gKV(gSm("Attive"),gSm(o.k===today?"A riposo, fino a ora":"A riposo")):"")+(o.k===today&&g.bmrFull?(()=>{const min=Math.round(g.bmrFull+(g.act||0)),prob=Math.round(g.bmrFull+Math.max(g.act||0,g.actTyp||0));
-   return'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div style="font-weight:600">Previsione a fine giornata</div><div class="gbig" style="font-size:24px">≈ '+fnum(prob)+' kcal</div>'+gSm("almeno "+fnum(min)+" kcal anche se non ti muovi più: "+fnum(g.bmrFull)+" a riposo per tutta la giornata + "+fnum(g.act||0)+" attive già fatte"+(g.actTyp>(g.act||0)?". La stima usa le tue calorie attive tipiche ("+fnum(g.actTyp)+", mediana degli ultimi 7 giorni)":""))+'</div>'})():"")+(o.k===today?'<div style="margin-top:6px">'+gSm("Oggi Garmin manda i dati fino all\'ultima sincronizzazione dell\'orologio.")+'</div>':""),1))}
+ if(g.tot){cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(g.tot)+'</div>'+(g.act!=null&&g.bmr!=null?gStack([{v:g.act,c:GC.act},{v:g.bmr,c:GC.bmr}])+gKV('<b>'+fnum(g.act)+'</b>','<b>'+fnum(g.bmr)+'</b>')+gKV(gSm("Attive"),gSm(o.k===today?"A riposo, fino a ora":"A riposo")):"")+(o.k===today&&g.bmrFull?'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div style="font-weight:600">Previsione a fine giornata</div><div class="gbig" style="font-size:24px">≈ '+fnum(Math.round(g.bmrFull+(g.act||0)))+' kcal</div>'+gSm(fnum(g.bmrFull)+" a riposo per tutta la giornata (media dei tuoi ultimi giorni) + "+fnum(g.act||0)+" attive fatte finora. Sale man mano che ti muovi.")+'</div>':"")+(o.k===today?'<div style="margin-top:6px">'+gSm("Oggi Garmin manda i dati fino all\'ultima sincronizzazione dell\'orologio.")+'</div>':""),1))}
  const st=o.steps,sg=gF(f,"movement.steps.goal");if(st!=null)cards.push(gCard("👟","Passi",(sg?gRing(st,sg,GC.steps,fnum(st),"obiettivo "+fnum(sg)):'<div class="gbig">'+fnum(st)+'</div>')+(o.dist!=null?'<div style="text-align:'+(sg?"center":"left")+';margin-top:4px">'+gSm(fnum(o.dist,1)+" km")+'</div>':"")));
  const fl=o.floors,fg=gF(f,"movement.floorsAscended.goal");if(fl!=null)cards.push(gCard("🪜","Piani saliti",(fg?gRing(fl,fg,GC.steps,fnum(fl),"obiettivo "+fnum(fg)):'<div class="gbig">'+fnum(fl)+'</div>')+(gF(f,"movement.floorsDescended.value")!=null?gSm("scesi "+fnum(gF(f,"movement.floorsDescended.value"))):"")));
  const iw=gIntWeek(o.k);if(o.int!=null||iw!=null)cards.push(gCard("⚡","Minuti di intensità",gRing(iw||0,150,GC.tot,fnum(iw||0),"da lunedì, su 150 (OMS)")+'<div style="text-align:center;margin-top:4px">'+gSm("oggi "+fnum(o.int||0)+" min")+'</div>'));
