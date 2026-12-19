@@ -728,7 +728,7 @@ function pGarmin(m) {
 }
 function applicaRip() {
   const G = S.garmin, l = G.ripCand || []; if (!l.length) return;
-  const pref = G.ripScelta || "oggi";
+  const pref = "zone";
   const x = l.find(c => c.k === pref) || (pref === "oggi" && l.find(c => c.k === "ieri")) || l[0];
   S.atleta.fcRiposo = String(x.v); G.ripUsata = x.k;
 }
@@ -741,9 +741,8 @@ function renderGZone() {
     ${ord.map(k => { const z = G.zone[k]; return `<tr><td>${esc(SPORT_IT[k] || k)}${z.max ? `<br><small class="sub">max ${z.max}${z.lthr ? " · soglia " + z.lthr : ""}</small>` : ""}</td>${z.f.map((a, i) => `<td>${a}-${i < 4 ? z.f[i + 1] - 1 : z.max || ""}</td>`).join("")}</tr>`; }).join("")}
     </tbody></table></div>
     ${G.ripDiag ? `<p class="sub">FC a riposo non letta da Garmin (${esc(G.ripDiag)}).</p>` : ""}
-    ${(G.ripCand || []).length ? `<p class="sub">FC a riposo da Garmin, scegli quale usare nell'app:</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${G.ripCand.map(c => `<label style="border:1px solid var(--line,#ccc);border-radius:10px;padding:6px 10px;display:flex;gap:6px;align-items:center"><input type="radio" name="gripsel" value="${c.k}" ${G.ripUsata === c.k ? "checked" : ""}> <b>${c.v}</b> ${esc(c.t)}</label>`).join(" ")}</div>` : ""}
+    ${G.ripUsata === "zone" ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b>, quella che Garmin calcola e usa nelle zone.</p>` : (G.ripCand || []).length ? `<p class="sub">FC a riposo: <b>${esc(S.atleta.fcRiposo)}</b> (Garmin non ha mandato quella delle zone).</p>` : ""}
     <p class="sub">${G.autoZone !== false && (G.zone.RUNNING || G.zone.DEFAULT) ? "Le zone " + (G.zone.RUNNING ? "della corsa" : "generali") + " sono già usate in Ritmi e nelle sedute. Se le cambi su Garmin, qui si aggiornano da sole." : "Le zone di Garmin non sono usate nell'app: attivalo in Collegamento Garmin."}</p></section>`;
-  box.querySelectorAll('input[name="gripsel"]').forEach(r => r.onchange = () => { G.ripScelta = r.value; applicaRip(); save(); renderGZone(); });
 }
 function renderGWeek() {
   const G = S.garmin, box = $("#gweek"); if (!box) return;
