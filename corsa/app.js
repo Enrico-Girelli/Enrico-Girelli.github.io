@@ -590,7 +590,10 @@ async function gHttp(url, opt) {
     try { const r = await fetch(url, { method: opt.method || "GET", headers: opt.headers }); return { status: r.status, body: await r.text() }; }
     catch (e) { throw new Error("Il browser non può chiamare Garmin direttamente: serve il ponte (vedi sotto)"); }
   }
-  const r = await fetch(G.ponte, { method: "POST", body: JSON.stringify({ url, method: opt.method || "get", headers: opt.headers || {} }) });
+  if (/script\.google\.com\/home\/projects|\/edit\b/.test(G.ponte) || !/\/macros\/s\/[^/]+\/exec/.test(G.ponte)) throw new Error("L'indirizzo del ponte non è giusto: hai incollato l'indirizzo dell'editor dello script. Serve quello del deployment: nello script tocca Esegui il deployment → Nuovo deployment → App web, poi copia l'URL dell'app web, che inizia con https://script.google.com/macros/s/ e finisce con /exec");
+  let r;
+  try { r = await fetch(G.ponte, { method: "POST", body: JSON.stringify({ url, method: opt.method || "get", headers: opt.headers || {} }) }); }
+  catch (e) { throw new Error("Non riesco a raggiungere il ponte. Controlla che nel deployment \"Chi può accedere\" sia \"Chiunque\" e di aver copiato l'URL dell'app web (…/exec)"); }
   if (!r.ok) throw new Error("Il ponte non risponde (" + r.status + "): controlla l'indirizzo e che sia pubblicato per 'Chiunque'");
   const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error("Risposta del ponte non valida: è pubblicato come app web?"); }
 }
@@ -670,8 +673,8 @@ function pGarmin(m) {
     </ol>
     <div class="grid">
       <label class="fl wide"><span>Chiave Personal API</span><input id="gkey" type="password" autocomplete="off" value="${esc(G.key || "")}" placeholder="incolla la chiave"></label>
-      <label class="fl wide"><span>Indirizzo del ponte (…/exec)</span><input id="gponte" value="${esc(G.ponte || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
-      <label class="fl wide"><span><input type="checkbox" id="gauto" ${G.autoZone !== false ? "checked" : ""}> Usa le zone di frequenza di Garmin per la corsa (Ritmi e sedute)</span></label>
+      <label class="fl wide"><span>Indirizzo dell'app web del ponte (https://script.google.com/macros/s/…/exec)</span><input id="gponte" value="${esc(G.ponte || "")}" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label class="fatto wide"><input type="checkbox" id="gauto" ${G.autoZone !== false ? "checked" : ""}> Usa le zone di frequenza di Garmin per la corsa (Ritmi e sedute)</label>
     </div>
     <div class="bar"><button class="btn pri" id="gprova">Prova il collegamento</button><button class="btn" id="gcopia">Copia il codice del ponte</button>${ok ? `<button class="btn warn" id="gstacca">Scollega</button>` : ""}</div>
   </details></section>`;
