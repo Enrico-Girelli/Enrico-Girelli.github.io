@@ -190,15 +190,15 @@ button{cursor:pointer;border:0;background:none}
 </style>
 <section class="view" id="v-frutta" hidden>
  <div class="ftop"><p class="hint" id="finfo" style="margin:0"></p>
-  <span style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Carica listino PDF<input type="file" id="fpdf" accept="application/pdf,image/*" hidden></label><button class="btn" id="fedit">Modifica listino</button></span></div>
+</div>
+ <div class="bar tbar"><label class="btn pri" id="fpdfl" title="Carica listino PDF" style="cursor:pointer">Carica PDF<input type="file" id="fpdf" accept="application/pdf,image/*" hidden></label><button class="btn" id="fedit" title="Modifica listino">Modifica</button><button class="btn" id="ffromshop" title="Aggiungi dalla lista della spesa">Da spesa</button></div>
  <div class="banner" id="fban" hidden></div>
- <div class="bar"><button class="btn" id="ffromshop">Aggiungi dalla lista della spesa</button></div>
  <input class="srch" id="fs" placeholder="Cerca nel listino" autocomplete="off">
  <div class="flist" id="flist"></div>
  <div class="fbar" id="fbar">
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><b id="ftot"></b><span class="hint" style="margin:0">Prezzi del listino, totale indicativo</span></div>
   <div class="add" style="grid-template-columns:minmax(0,1fr);margin:0"><input id="ftel" inputmode="tel" placeholder="Numero WhatsApp del fruttivendolo (facoltativo)"></div>
-  <div class="bar" style="margin:0"><a class="btn pri" id="fwa" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Invia su WhatsApp</a><button class="btn" id="fcopy">Copia messaggio</button><button class="btn" id="fbring">Manda a Bring!</button><button class="btn warn" id="fclear">Svuota ordine</button></div>
+  <div class="bar tbar" style="margin:0"><a class="btn pri" id="fwa" href="#" target="_blank" rel="noopener" title="Invia su WhatsApp" style="text-decoration:none">WhatsApp</a><button class="btn" id="fcopy" title="Copia messaggio">Copia</button><button class="btn" id="fbring" title="Manda a Bring!">Bring!</button><button class="btn warn" id="fclear" title="Svuota ordine">Svuota</button></div>
   <details id="fmsgset" style="margin-top:4px"><summary style="cursor:pointer;color:var(--mut)">Personalizza il messaggio WhatsApp</summary>
    <div class="fld" style="margin-top:8px"><label for="fpre">Testo prima della lista</label><textarea id="fpre" rows="2" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Buongiorno, vorrei ordinare:"></textarea></div>
    <div class="fld"><label for="fpost">Testo dopo la lista</label><textarea id="fpost" rows="2" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit" placeholder="Grazie!"></textarea></div>
@@ -240,12 +240,12 @@ button{cursor:pointer;border:0;background:none}
 </section>
 <section class="view" id="v-diario" hidden>
  <div class="filt" id="dmode" style="margin-bottom:10px"><button type="button" data-m="g" aria-pressed="true">Giorno</button><button type="button" data-m="s" aria-pressed="false">Settimana</button><button type="button" data-m="m" aria-pressed="false">Mese</button></div>
- <div class="bar" style="align-items:center"><button class="btn" id="dprev" aria-label="Indietro">‹</button><input type="date" id="dday" class="srch" style="width:auto;margin:0"><button class="btn" id="dnext" aria-label="Giorno dopo">›</button><button class="btn" id="dtoday">Oggi</button><button class="btn" id="drel">Aggiorna</button></div>
+ <div class="bar dnav" style="align-items:center"><button class="btn" id="dprev" aria-label="Indietro">‹</button><input type="date" id="dday" class="srch" style="width:auto;margin:0"><button class="btn" id="dnext" aria-label="Giorno dopo">›</button><button class="btn" id="dtoday">Oggi</button><button class="btn ico" id="drel" aria-label="Aggiorna" title="Aggiorna">Aggiorna</button></div>
  <div id="dbody"><p class="sub">Leggo il diario…</p></div>
 </section>
 <section class="view" id="v-garmin" hidden>
  <div class="filt" id="gmode" style="margin-bottom:10px"><button type="button" data-m="g" aria-pressed="true">Giorno</button><button type="button" data-m="s" aria-pressed="false">Settimana</button><button type="button" data-m="m" aria-pressed="false">Mese</button><button type="button" data-m="a" aria-pressed="false">Anno</button></div>
- <div class="bar" style="align-items:center"><button class="btn" id="gprev" aria-label="Indietro">‹</button><input type="date" id="gday" class="srch" style="width:auto;margin:0"><button class="btn" id="gnext" aria-label="Avanti">›</button><button class="btn" id="gtoday">Oggi</button><button class="btn" id="grefresh">Aggiorna da Garmin</button></div>
+ <div class="bar dnav" style="align-items:center"><button class="btn" id="gprev" aria-label="Indietro">‹</button><input type="date" id="gday" class="srch" style="width:auto;margin:0"><button class="btn" id="gnext" aria-label="Avanti">›</button><button class="btn" id="gtoday">Oggi</button><button class="btn ico" id="grefresh" aria-label="Aggiorna da Garmin" title="Aggiorna da Garmin">Aggiorna</button></div>
  <p class="sub" id="ginfo" style="margin:0 0 10px"></p>
  <div id="gbody"></div>
 </section>
@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612200553";
+window.APPV="202612200601";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612200553" defer></script>
+<script src="fb.js?v=202612200601" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1297,7 +1297,7 @@ function ordText(){const items=S.ordine;if(!items.length)return"";const pre=waTx
 function ordTot(){return S.ordine.reduce((t,o)=>{const l=S.listino.find(x=>okey(x.n)===okey(o.n));const p=l?l.p:num(o.p);let q=num(o.q);if(l&&l.u==="hg"&&o.u==="kg")q*=10;return t+(p*q||0)},0)}
 function renderFrutta(){
  const d=S.listino[0]&&S.listino[0].d;$("#finfo").textContent=S.listino.length?"Listino del "+(d?parseYmd(d).toLocaleDateString("it-IT"):"?")+" · "+S.listino.length+" prodotti":"Carica il PDF del listino del fruttivendolo per iniziare.";
- $("#fedit").textContent=fEdit?"Fine modifica":"Modifica listino";
+ $("#fedit").textContent=fEdit?"Fine":"Modifica";
  const q=$("#fs").value.toLowerCase();
  const L=S.listino.filter(x=>!q||x.n.toLowerCase().includes(q));
  if(fEdit){$("#flist").innerHTML=L.map(x=>{const i=S.listino.indexOf(x);return'<div class="fr ed" data-i="'+i+'"><input data-k="n" value="'+esc(x.n)+'"><input data-k="p" inputmode="decimal" value="'+esc(String(x.p).replace(".",","))+'"><select data-k="u">'+opts(FU.includes(x.u)?FU:[x.u,...FU],x.u)+'</select><button class="x" data-del="'+i+'" aria-label="Elimina" style="font-size:20px;color:var(--mut)">×</button></div>'}).join("")+'<div class="fr" style="grid-template-columns:1fr"><button class="btn" id="fadd">+ Aggiungi prodotto</button></div>'}
@@ -1700,7 +1700,7 @@ function drawDiario(){[...document.querySelectorAll("#dmode button")].forEach(b=
   else if(FBM&&window.FB&&window.FB.garminHas&&!window.FB.garminHas()&&!localStorage.getItem("gnohint"))h+='<div style="margin:6px 0 2px"><small style="color:var(--mut)">Hai un orologio Garmin? <a href="#" class="glink">Collegalo</a> per vedere le calorie bruciate. <a href="#" class="gno">Non mi interessa</a></small></div>'}
  if(rows.length)h+=nutriBars(T);
  h+='</div>';
- if(OWNER!==false){const have=new Set(rows.map(r=>r[1]));h+='<div style="margin:0 0 12px"><small style="color:var(--mut)">Aggiungi un pasto, anche se hai mangiato fuori:</small><div class="filt" style="margin-top:6px">'+PORD.map(pp=>'<button type="button" data-free="'+esc(pp)+'">+ '+esc(pp)+(have.has(pp)?" (aggiungi)":"")+'</button>').join("")+'</div></div>'}
+ if(OWNER!==false){const have=new Set(rows.map(r=>r[1]));h+='<div style="margin:0 0 12px"><small style="color:var(--mut)">Aggiungi un pasto, anche se hai mangiato fuori:</small><div class="filt dfree" style="margin-top:6px">'+PORD.map(pp=>'<button type="button" data-free="'+esc(pp)+'"'+(have.has(pp)?' class="has" title="Già nel diario: tocca per aggiungere altro"':'')+'>'+esc(pp)+'</button>').join("")+'</div></div>'}
  h+=rows.length?rows.map((r,i)=>'<div class="mcard"><h3><span>'+esc(r[1])+'</span><span>'+fnum(num(r[3]))+' kcal</span></h3><div style="font-size:14px">'+esc(r[2]||"")+'</div><small style="color:var(--mut)">P '+fnum(num(r[4]),1)+' g · C '+fnum(num(r[5]),1)+' g · G '+fnum(num(r[7]),1)+' g · Fibre '+fnum(num(r[9]),1)+' g</small>'+(r[18]?'<small style="color:var(--mut)">Note: '+esc(r[18])+'</small>':"")+(OWNER!==false?'<div style="margin-top:6px"><button type="button" class="btn" data-dm="'+i+'">Modifica ingredienti e quantità</button></div>':"")+'</div>').join(""):'<p class="sub">Per questo giorno non c\'è ancora niente nel diario. Usa i pulsanti qui sopra per aggiungere un pasto, oppure da Settimana › tocca il pasto › Invia al diario.</p>';
  $("#dbody").innerHTML=h;
  $("#dbody").onclick=async e=>{const b=e.target.closest("[data-dm]");if(!b){const fb=e.target.closest("[data-free]");if(fb){const gg=GIORNI[(parseYmd(DIA.day).getDay()+6)%7];openDiario(gg,fb.dataset.free,{nome:"",pid:"",free:true,date:DIA.day})}return}const r=rows[+b.dataset.dm];b.disabled=true;b.textContent="Carico…";let rec=null;
@@ -1912,7 +1912,7 @@ $("#flist").addEventListener("click",e=>{const d=e.target.dataset&&e.target.data
 $("#ftel").onchange=e=>{try{localStorage.setItem("menuveg_tel",e.target.value.trim())}catch(_){}renderFrutta()};
 $("#fcopy").onclick=()=>{const t=ordText();if(t)copyText(t,"Messaggio copiato")};
 $("#fwa").onclick=e=>{if(!ordText()){e.preventDefault();toast("Spunta i prodotti e scrivi le quantità")}};
-$("#fclear").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.ordine=[];save("Ordine");renderFrutta();delete b.dataset.ok;b.textContent="Svuota ordine"}else{b.dataset.ok=1;b.textContent="Conferma?";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota ordine"},3000)}};
+$("#fclear").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.ordine=[];save("Ordine");renderFrutta();delete b.dataset.ok;b.textContent="Svuota"}else{b.dataset.ok=1;b.textContent="Conferma?";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota"},3000)}};
 $("#ffromshop").onclick=()=>{if(!S.listino.length){toast("Carica prima il listino");return}
  const need=shopItems().filter(i=>i.r==="Frutta e verdura"&&!i.preso);let added=0,miss=[];
  need.forEach(i=>{const k=nkey(i.voce),cand=S.listino.filter(x=>{const lk=nkey(x.n);return lk.includes(k)||k.includes(lk.split(" ")[0])});if(cand.length){if(!ordOf(cand[0].n)){ordSet(cand[0].n,{});added++}}else miss.push(i.voce)});
@@ -2073,6 +2073,43 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 #dsel button[aria-pressed=true]{background:var(--grad)!important;color:#fff!important;box-shadow:0 4px 12px color-mix(in srgb,var(--acc) 35%,transparent)!important}
 #mealsel:empty{display:none}
 #exmt{min-height:0!important;padding:6px 12px!important;margin:0!important;font-size:13px!important;background:transparent!important;box-shadow:none!important;color:var(--acc)!important;border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent)!important;border-radius:999px!important}
+
+/* ===== tutto su una riga ===== */
+.tbar #fpdfl::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%203H7a2%202%200%200%200-2%202v14a2%202%200%200%200%202%202h10a2%202%200%200%200%202-2V8z%22/%3E%3Cpath%20d%3D%22M14%203v5h5M12%2018v-6M9%2014.5l3-3%203%203%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%203H7a2%202%200%200%200-2%202v14a2%202%200%200%200%202%202h10a2%202%200%200%200%202-2V8z%22/%3E%3Cpath%20d%3D%22M14%203v5h5M12%2018v-6M9%2014.5l3-3%203%203%22/%3E%3C/svg%3E")}
+.tbar #fedit::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020h4L19%209l-4-4L4%2016z%22/%3E%3Cpath%20d%3D%22M13.5%206.5l4%204%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020h4L19%209l-4-4L4%2016z%22/%3E%3Cpath%20d%3D%22M13.5%206.5l4%204%22/%3E%3C/svg%3E")}
+.tbar #ffromshop::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%204h2l2.4%2011.2a2%202%200%200%200%202%201.6h7.7a2%202%200%200%200%202-1.5L21%208H6.2%22/%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2220.5%22%20r%3D%221.3%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2220.5%22%20r%3D%221.3%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%204h2l2.4%2011.2a2%202%200%200%200%202%201.6h7.7a2%202%200%200%200%202-1.5L21%208H6.2%22/%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%2220.5%22%20r%3D%221.3%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%2220.5%22%20r%3D%221.3%22/%3E%3C/svg%3E")}
+.tbar #fwa::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020l1.3-4A8%208%200%201%201%208.5%2019z%22/%3E%3Cpath%20d%3D%22M9%209.5c0%203%202.5%205.5%205.5%205.5l1-1.5-2-1-1%20.8a4%204%200%200%201-1.8-1.8l.8-1-1-2z%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020l1.3-4A8%208%200%201%201%208.5%2019z%22/%3E%3Cpath%20d%3D%22M9%209.5c0%203%202.5%205.5%205.5%205.5l1-1.5-2-1-1%20.8a4%204%200%200%201-1.8-1.8l.8-1-1-2z%22/%3E%3C/svg%3E")}
+.tbar #fcopy::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M16%208V6a2%202%200%200%200-2-2H6a2%202%200%200%200-2%202v8a2%202%200%200%200%202%202h2%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M16%208V6a2%202%200%200%200-2-2H6a2%202%200%200%200-2%202v8a2%202%200%200%200%202%202h2%22/%3E%3C/svg%3E")}
+.tbar #fbring::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h12M13%206l6%206-6%206%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h12M13%206l6%206-6%206%22/%3E%3C/svg%3E")}
+.tbar #fclear::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13M10%2011v6M14%2011v6%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13M10%2011v6M14%2011v6%22/%3E%3C/svg%3E")}
+.dnav .ico::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2011a8%208%200%201%200-2.3%205.7M20%204v7h-7%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%2011a8%208%200%201%200-2.3%205.7M20%204v7h-7%22/%3E%3C/svg%3E")}
+
+/* selettori a scelta singola: segmentato su una riga */
+#pview,#dmode,#gmode{display:flex!important;flex-wrap:nowrap!important;gap:3px!important;padding:4px;background:var(--card);border-radius:999px;box-shadow:var(--sh);margin-bottom:12px!important}
+#pview button,#dmode button,#gmode button{flex:1 1 0;min-width:0;min-height:38px!important;padding:0 6px!important;font-size:14px;font-weight:600;border-radius:999px!important;background:transparent!important;box-shadow:none!important;border:0!important;color:var(--mut)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pview button[aria-pressed=true],#dmode button[aria-pressed=true],#gmode button[aria-pressed=true]{background:var(--grad)!important;color:#fff!important;box-shadow:0 3px 10px color-mix(in srgb,var(--acc) 35%,transparent)!important}
+/* filtri: una riga che scorre */
+#pf,#rf,#aaf,#comd,#comk{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:6px!important;padding:2px 2px 6px;margin-left:-2px;margin-right:-2px;
+ -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+#pf::-webkit-scrollbar,#rf::-webkit-scrollbar,#aaf::-webkit-scrollbar,#comd::-webkit-scrollbar,#comk::-webkit-scrollbar{display:none}
+#pf button,#rf button,#aaf button,#comd button,#comk button{flex:0 0 auto;min-height:34px!important;padding:0 14px!important;font-size:14px;white-space:nowrap;box-shadow:none!important;border:1px solid var(--line)!important;background:var(--card)!important}
+#pf button[aria-pressed=true],#rf button[aria-pressed=true],#aaf button[aria-pressed=true],#comd button[aria-pressed=true],#comk button[aria-pressed=true]{border-color:transparent!important;background:var(--grad)!important;color:#fff!important}
+/* barra data di Diario e Garmin */
+.dnav{display:flex!important;flex-wrap:nowrap!important;gap:6px!important;align-items:center;background:var(--card);border-radius:999px;padding:4px;box-shadow:var(--sh)}
+.dnav>.btn{flex:0 0 auto;min-height:38px!important;min-width:38px;padding:0 12px!important;margin:0!important;border:0!important;box-shadow:none!important;background:var(--bg)!important;border-radius:999px!important;font-size:14px}
+.dnav input{flex:1 1 auto;min-width:0;width:auto!important;min-height:38px!important;border:0!important;background:transparent!important;text-align:center;font-weight:700;color:var(--ink);padding:0 4px!important}
+.dnav .ico{font-size:0!important;width:38px;padding:0!important;display:flex;align-items:center;justify-content:center;background:var(--accs)!important}
+.dnav .ico::before{content:"";width:20px;height:20px;background-color:var(--acc);-webkit-mask-size:20px;mask-size:20px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+/* frutta */
+.ftop{margin-bottom:8px!important}
+.fbar{bottom:calc(68px + env(safe-area-inset-bottom))!important;background:var(--card)!important;border:0!important;border-radius:20px;padding:12px!important;box-shadow:0 -4px 24px rgba(0,0,0,.25)!important;z-index:5}
+.fbar .tbar{box-shadow:none;background:transparent;padding:0!important}
+.fbar input{min-height:40px}
+
+.dfree{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px!important;background:var(--card);border-radius:20px;padding:8px 4px;box-shadow:var(--sh)}
+.dfree button{min-height:0!important;padding:4px 2px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:14px!important;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px!important;font-weight:600;line-height:1.15;text-align:center;color:var(--ink)!important;position:relative}
+.dfree button::before{content:"+";display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:999px;background:var(--accs);color:var(--acc);font-size:22px;font-weight:500;line-height:1}
+.dfree button.has::before{content:"✓";background:var(--grad);color:#fff;font-size:17px}
 </style>
 </body>
 </html>
