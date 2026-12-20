@@ -743,7 +743,7 @@ function pGarmin(m) {
   $("#gprova").onclick = async () => { $("#gerr").innerHTML = `<p class="sub">Provo…</p>`; try { const lun = C.monday(oggi()); const n = await gSync(C.add(lun, -7), C.add(lun, 6)); $("#gerr").innerHTML = `<p class="sub ok">Collegato: ${n} attività nelle ultime due settimane.</p>`; pGarmin(m); } catch (e) { err(e); } };
   if ($("#gstacca")) $("#gstacca").onclick = () => { if (!confirm("Scollegare Garmin? Le attività lette restano.")) return; G.key = ""; gTok = null; localStorage.removeItem("corsa-gtok"); save(); pGarmin(m); };
   if (!ok) return;
-  $("#gsync").onclick = async () => { $("#gsync").disabled = true; try { await gSync(gSett, C.add(gSett, 6)); pGarmin(m); } catch (e) { err(e); $("#gsync").disabled = false; } };
+  $("#gsync").onclick = async () => { $("#gsync").disabled = true; try { if (gSett <= oggi()) await gSync(gSett, C.add(gSett, 6) < oggi() ? C.add(gSett, 6) : oggi()); pGarmin(m); } catch (e) { err(e); $("#gsync").disabled = false; } };
   renderGWeek(); renderGZone();
   const lun = gSett, fine = C.add(lun, 6);
   const manca = [...Array(7)].some((_, i) => { const x = C.add(lun, i); return x <= oggi() && !G.att[x]; });
@@ -782,7 +782,7 @@ function renderGWeek() {
       <div class="gf"><small>Svolto</small>${att.length ? att.map(a => `<div>${esc(SPORT_ATT(a.tipo))}${a.km ? " · " + C.num(a.km, 2) + " km" : ""}${a.sec ? " · " + C.dur(a.sec) : ""}${isCorsaG(a.tipo) && a.km && a.sec ? " · " + C.pace(a.sec / a.km) + "/km" : ""}${a.fc ? " · FC " + a.fc : ""}</div>`).join("") : fut ? `<span class="mut">–</span>` : `<span class="mut">niente</span>`}
       ${diff != null && corsa.length && Math.abs(diff) >= 0.5 ? `<small class="${Math.abs(diff) >= 2 ? "warnt" : ""}">${diff > 0 ? "+" : ""}${C.km(diff)} km rispetto al programma</small>` : ""}</div></div>`;
   }).join("");
-  box.innerHTML = `<section class="card"><div class="wk"><button id="gprev" aria-label="Settimana precedente">‹</button><b>Svolto e programma<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b><button id="gnext" aria-label="Settimana successiva" ${C.add(lun, 7) > oggi() ? "disabled" : ""}>›</button></div>
+  box.innerHTML = `<section class="card"><div class="wk"><button id="gprev" aria-label="Settimana precedente">‹</button><b>Svolto e programma<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b><button id="gnext" aria-label="Settimana successiva" ${S.piano && C.add(lun, 7) > S.piano.fine ? "disabled" : !S.piano && C.add(lun, 7) > oggi() ? "disabled" : ""}>›</button></div>
     <div class="tiles"><div class="tile"><small>Km di corsa</small><b>${C.km(fk)} / ${C.km(pk)}</b><small>svolti / in programma</small></div><div class="tile"><small>Uscite di corsa</small><b>${fn} / ${pn}</b><small>svolte / in programma</small></div></div>
     <div class="tiles"><div class="tile"><small>Ore di corsa</small><b>${tC ? C.dur(tC) : "0:00"}</b></div><div class="tile"><small>Ore di forza / HIIT / yoga</small><b>${tF ? C.dur(tF) : "0:00"}</b>${tA ? `<small>altri sport ${C.dur(tA)} (camminate escluse)</small>` : `<small>camminate escluse</small>`}</div></div>
     <div class="glist2">${righe}</div>
