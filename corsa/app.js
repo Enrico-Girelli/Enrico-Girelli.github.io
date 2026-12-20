@@ -1509,13 +1509,20 @@ function showProposta() {
 // ---------------- accesso ----------------
 function loginScreen(force) {
   $("#main").innerHTML = `<section class="card login"><h2>Accedi</h2>
-    <p class="sub">Usa lo stesso account dell'app Menu di casa: piano e dati restano salvati e la chiave Gemini è già pronta.</p>
+    <p class="sub">Entra con lo stesso account Google dell'app Menu di casa: piano e dati restano salvati e la chiave Gemini è già pronta.</p>
+    <button class="btn pri gbtn" id="lgoo"><svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Accedi con Google</button>
+    <p id="lerr" class="err"></p>
+    <details class="altro"><summary>Accedi con email e password</summary>
     <label class="fl wide"><span>Email</span><input id="le" type="email" autocomplete="username"></label>
     <label class="fl wide"><span>Password</span><input id="lp" type="password" autocomplete="current-password"></label>
-    <p id="lerr" class="err"></p>
-    <div class="row wrap"><button class="btn pri" id="lok">Entra</button><button class="lnk" id="lres">Password dimenticata</button></div>
+    <div class="row wrap"><button class="btn" id="lok">Entra</button><button class="lnk" id="lres">Password dimenticata</button></div></details>
     <hr><button class="btn" id="lloc">Usa senza account (solo su questo dispositivo)</button></section>`;
   $("#tabs").innerHTML = "";
+  $("#lgoo").onclick = async () => {
+    $("#lerr").textContent = "";
+    try { await window.FBC.google(); }
+    catch (e) { const c = e.code || e.message || ""; if (/popup-closed|cancelled-popup/i.test(c)) return; $("#lerr").textContent = /unauthorized-domain/i.test(c) ? "Questo indirizzo non è autorizzato per l'accesso Google (" + c + ")" : "Accesso con Google non riuscito (" + c + ")"; }
+  };
   $("#lok").onclick = async () => {
     $("#lerr").textContent = "";
     try { await window.FBC.login($("#le").value.trim(), $("#lp").value); }

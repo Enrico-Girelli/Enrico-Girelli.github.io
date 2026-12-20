@@ -231,6 +231,8 @@ pre{background:var(--bg);border-radius:14px}
 .tbar>.btn.pri::after{background:var(--grad);box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 45%,transparent)}
 .tbar>.btn:active::after{transform:scale(.92)}
 .tbar>.btn:disabled{opacity:.45}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;font-size:17px}.gbtn svg{background:#fff;border-radius:50%;padding:3px;width:28px;height:28px}
+.altro{margin-top:6px}.altro summary{cursor:pointer;color:var(--mut);font-size:14px;padding:6px 0}
 </style>
 </head>
 <body>
@@ -244,9 +246,9 @@ pre{background:var(--bg);border-radius:14px}
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
 <script>(function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();</script>
-<script src="calc.js?v=42"></script>
-<script src="app.js?v=42"></script>
-<script src="fb.js?v=42" defer></script>
+<script src="calc.js?v=43"></script>
+<script src="app.js?v=43"></script>
+<script src="fb.js?v=43" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
