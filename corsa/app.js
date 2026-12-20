@@ -12,7 +12,7 @@ const LS = "corsa-stato", LSK = "corsa-gkey", LSH = "corsa-storia", LSM = "corsa
 const DEF = () => ({
   v: 1, at: 0,
   atleta: { nome: "", nascita: "", sesso: "M", peso: "", altezza: "", fcMax: "", fcRiposo: "", lthr: "", fcManuali: "", fcFonte: "",
-    rifKm: "10", rifTempo: "", rifData: "", rifGara: "", obMaratona: "", riegel: "1,06",
+    rifKm: "10", rifTempo: "", rifData: "", rifGara: "", rif2Km: "", rif2Tempo: "", rif2Gara: "", rif2Data: "", obMaratona: "", riegel: "1,06",
     pb5: "", pb10: "", pbHM: "", pbM: "", kmMin: "63", kmMax: "70", kmPicco: "90", note: "" },
   piani: [],
   garmin: { key: "", ponte: "", zone: null, zoneAgg: 0, att: {}, sync: 0, autoZone: true },
@@ -174,6 +174,11 @@ function pDati(m) {
     ${field(a, "rifKm", "Distanza (km)", { select: [["5", "5 km"], ["10", "10 km"], ["15", "15 km"], ["21.0975", "Mezza maratona"], ["42.195", "Maratona"]], onchange: rifInfo })}
     ${field(a, "rifTempo", "Tempo (h:mm:ss o mm:ss)", { ph: "41:50", onchange: rifInfo })}
     ${field(a, "rifGara", "Gara", { ph: "Es. 10 di Malo" })}${field(a, "rifData", "Data", { type: "date" })}
+    </div><h3>Secondo tempo recente (facoltativo)</h3>
+    <p class="sub">Un altro risultato recente su una distanza diversa, per esempio un 10 km se il riferimento è una mezza. Ogni ritmo si calcola dal risultato con la distanza più vicina: il ritmo 10 km e le ripetute dal 10 km, il ritmo mezza, il medio e i lenti dalla mezza, la soglia da una media dei due.</p><div class="grid">
+    ${field(a, "rif2Km", "Distanza", { select: [["", "nessuno"], ["5", "5 km"], ["10", "10 km"], ["15", "15 km"], ["21.0975", "Mezza maratona"], ["42.195", "Maratona"]], onchange: rifInfo })}
+    ${field(a, "rif2Tempo", "Tempo", { ph: "41:50", onchange: rifInfo })}
+    ${field(a, "rif2Gara", "Gara", { ph: "Es. 10 di Malo" })}${field(a, "rif2Data", "Data", { type: "date" })}
     ${field(a, "obMaratona", "Obiettivo maratona (facoltativo)", { ph: "3:25:00", hint: "Serve solo per il ritmo medio dei lunghi progressivi" })}
     ${field(a, "riegel", "Esponente di Riegel", { im: "decimal", hint: "1,06 standard; più alto = previsioni più prudenti", onchange: rifInfo })}
     </div><p id="rifinfo" class="ok"></p></section>
@@ -251,7 +256,7 @@ function pRitmi(m) {
   const rt = C.ritmi(S.atleta, S.regole, S.obiettivo), z = zoneFC();
   m.innerHTML = `
   <section class="card"><h2>Ritmi di riferimento</h2>
-  ${rt ? `<p class="sub">Da ${esc(S.atleta.rifGara || "gara di riferimento")}: ${C.km(C.parseNum(S.atleta.rifKm))} km in ${C.durH(C.parseTime(S.atleta.rifTempo))}. Cambia il tempo nella pagina Dati e tutto si ricalcola, piano compreso.</p>
+  ${rt ? `<p class="sub">Da ${esc(S.atleta.rifGara || "gara di riferimento")}: ${C.km(C.parseNum(S.atleta.rifKm))} km in ${C.durH(C.parseTime(S.atleta.rifTempo))}${C.parseNum(S.atleta.rif2Km) && C.parseTime(S.atleta.rif2Tempo) ? ", e da " + esc(S.atleta.rif2Gara || "un altro tempo recente") + ": " + C.km(C.parseNum(S.atleta.rif2Km)) + " km in " + C.durH(C.parseTime(S.atleta.rif2Tempo)) + " (ogni ritmo dal risultato con la distanza più vicina)" : ""}. Cambia il tempo nella pagina Dati e tutto si ricalcola, piano compreso.</p>
   <div class="tw"><table class="t"><thead><tr><th>Zona</th><th>Da</th><th>A</th><th>Tapis</th><th>Come è calcolata</th></tr></thead><tbody>
   ${C.ZONE.map(([k, n, how]) => `<tr><td>${esc(n)}</td><td>${C.pace(rt.zone[k].lo)}</td><td>${C.pace(rt.zone[k].hi)}</td><td>${C.num1(rt.zone[k].kmh)}${rt.zone[k].cap ? "*" : ""}</td><td class="sub">${esc(how)}</td></tr>`).join("")}
   <tr><td>Trotto nei recuperi</td><td></td><td></td><td>${C.num1(C.parseNum(S.regole.trotto) || 10.5)}</td><td class="sub">Velocità fissa dei recuperi sul tapis</td></tr>
@@ -869,6 +874,8 @@ function renderWeeks() {
 }
 const QUANDO = ["Mattina", "Pomeriggio"];
 const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomeriggio" : "Mattina";
+// le note importate dal foglio contengono ritmi fissi (es. "(4:09-4:14)"): li tolgo, il ritmo aggiornato è nella riga Ritmo
+const notaPulita = n => String(n || "").replace(/(?:\s+a)?\s*\(?(?:\b\d:[0-5]\d\s*[-–]\s*\d:[0-5]\d(?:\s*\/\s*km)?|\b\d:[0-5]\d\s*\/\s*km)\)?/g, "").replace(/\s+([.,;:])/g, "$1").replace(/\(\s*\)/g, "").trim();
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
   const ta = C.tapis(s, c), tg = C.target(s, c), pv = C.previsto(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
@@ -879,7 +886,7 @@ function dayHtml(s, c) {
   const piano = !haCorsa ? (fz ? "" : `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipoC || tipo || "Riposo")}${s.nota ? `<em>${esc(s.nota)}</em>` : ""}</span></div>`) : `<div class="slot"><span class="lab">Corsa</span><span class="dish">${esc(tipoC || tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(descrC || C.descr(s, c))}</em></span></div>
     ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}${run && pv ? `<div class="slot prev"><span class="lab">A questo punto del piano</span><span>${esc(pv)}<small>Dove dovresti essere se migliori come da obiettivo: usalo solo se ti senti bene, se no resta sul ritmo sopra (nei lenti conta la FC).</small></span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
-    ${s.nota ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(s.nota)}</span></div>` : ""}
+    ${notaPulita(s.nota) ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(notaPulita(s.nota))}</span></div>` : ""}
     <div class="slot"><span class="lab"></span><span class="frow"><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-cmod>modifica</button><button class="lnk warn" data-cdel>elimina</button></span></div>`;
   const extra = q => (s.extra || []).map((x, k) => qExtra(x) !== q ? "" : `<div class="slot"><span class="lab">In più</span><span><b>${esc(x.tipo)}</b>${x.km ? " · " + C.km(Number(x.km)) + " km" : ""}${x.durata ? " · " + esc(x.durata) : ""}${x.note ? `<br><span class="mut">${esc(x.note)}</span>` : ""}<span class="frow"><label class="fatto"><input type="checkbox" data-xfatto="${k}" ${x.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-xmod="${k}">modifica o sposta</button><button class="lnk warn" data-xdel="${k}">elimina</button></span></span></div>`).join("");
   const parte = q => { const dentro = (qPiano === q ? piano : "") + (qForza === q ? forzaSlot : "") + extra(q);
@@ -1248,7 +1255,7 @@ function atletaTxt() {
   const eta = a.nascita ? (new Date().getFullYear() - Number(a.nascita)) + " anni" : "";
   return `ATLETA: ${[a.nome, eta, a.sesso === "F" ? "donna" : "uomo", a.peso && a.peso + " kg"].filter(Boolean).join(", ")}.
 Record: 5 km ${a.pb5 || "-"}, 10 km ${a.pb10 || "-"}, mezza ${a.pbHM || "-"}, maratona ${a.pbM || "-"}.
-Riferimento attuale: ${a.rifGara || "gara"} ${C.km(C.parseNum(a.rifKm))} km in ${a.rifTempo || "?"}${a.rifData ? " (" + C.dmy(a.rifData) + ")" : ""}.
+Riferimento attuale: ${a.rifGara || "gara"} ${C.km(C.parseNum(a.rifKm))} km in ${a.rifTempo || "?"}${a.rifData ? " (" + C.dmy(a.rifData) + ")" : ""}.${C.parseNum(a.rif2Km) && a.rif2Tempo ? " Altro tempo recente: " + (a.rif2Gara || "gara") + " " + C.km(C.parseNum(a.rif2Km)) + " km in " + a.rif2Tempo + (a.rif2Data ? " (" + C.dmy(a.rif2Data) + ")" : "") + "." : ""}
 ${rt ? "Ritmi (min/km): " + C.ZONE.map(([k]) => C.BREVI[k] + " " + rt.zone[k].txt).join(", ") + ". Previsioni: " + rt.equiv.map(([n, , t]) => n + " " + C.durH(t)).join(", ") + "." : ""}
 ${z ? "Zone FC: " + ["z1", "z2", "z3", "z4", "z5"].map(k => k.toUpperCase() + " " + z[k][0] + (z[k][1] ? "-" + z[k][1] : "+")).join(", ") + "." : ""}
 ${a.note ? "Note: " + a.note : ""}`;

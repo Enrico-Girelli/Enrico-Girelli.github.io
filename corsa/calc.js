@@ -68,7 +68,14 @@ R.ritmi = function (a, reg, ob) {
   const D = R.parseNum(a.rifKm), T = R.parseTime(a.rifTempo);
   if (!D || !T) return null;
   const ex = R.parseNum(a.riegel) || 1.06, tmax = R.parseNum(reg && reg.tapisMax) || 16, trotto = R.parseNum(reg && reg.trotto) || 10.5;
-  const eq = (km, e = ex) => R.equiv(D, T, km, e);
+  // più tempi recenti: ogni distanza si prevede dal risultato più vicino (in scala logaritmica), fondendo i due più vicini
+  const refs = [[D, T]], D2 = R.parseNum(a.rif2Km), T2 = R.parseTime(a.rif2Tempo);
+  if (D2 && T2 && Math.abs(D2 - D) > 0.5) refs.push([D2, T2 * (a._scala || 1)]);
+  const eq = (km, e = ex) => {
+    const c = refs.map(([d, t]) => [Math.abs(Math.log(km / d)), R.equiv(d, t, km, e)]).sort((x, y) => x[0] - y[0]);
+    if (c.length < 2 || c[0][0] < 1e-6) return c[0][1];
+    const w0 = 1 / c[0][0], w1 = 1 / c[1][0]; return (c[0][1] * w0 + c[1][1] * w1) / (w0 + w1);
+  };
   const p5 = eq(5) / 5, p10 = eq(10) / 10, p15 = eq(15) / 15, pHM = eq(21.0975) / 21.0975, pMpred = eq(42.195, ex + 0.02) / 42.195;
   const og = R.obiettiviGara(ob);
   const goal = og.m || R.parseTime(a.obMaratona);
@@ -103,7 +110,7 @@ R.progressione = function (a, reg, ob, inizio, fine) {
   const arrivo = R.add(fine, -14), tot = Math.max(7, R.days(inizio, arrivo));
   const tempoAl = data => { const f = Math.min(1, Math.max(0, R.days(inizio, data) / tot)); return T0 + (T1 - T0) * f; };
   const cache = {};
-  const al = data => { const k = R.monday(data); if (!cache[k]) cache[k] = R.ritmi(Object.assign({}, a, { rifTempo: R.dur(tempoAl(k)) }), reg, ob); return cache[k]; };
+  const al = data => { const k = R.monday(data); if (!cache[k]) cache[k] = R.ritmi(Object.assign({}, a, { rifTempo: R.dur(tempoAl(k)), _scala: tempoAl(k) / T0 }), reg, ob); return cache[k]; };
   return { D, T0, T1, inizio, arrivo, fine, tempoAl, al };
 };
 // zone di qualità di una seduta (ripetute e blocchi non lenti)
