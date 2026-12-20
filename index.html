@@ -153,12 +153,15 @@ button{cursor:pointer;border:0;background:none}
 @media(max-width:600px){.add{grid-template-columns:1fr 1fr}.add input{grid-column:1/-1}}
 </style>
 <section class="view" id="v-spesa" hidden>
+ <div class="spcard">
+ <div class="sphead"><b>Periodo della spesa</b></div>
  <div class="range">
   <div class="fld"><label for="rdal">Dal</label><input type="date" id="rdal"></div>
   <div class="fld"><label for="ral">Al</label><input type="date" id="ral"></div>
  </div>
- <div class="filt" id="rpre" style="margin-bottom:10px"><button data-p="7">Prossimi 7 giorni</button><button data-p="sett">Questa settimana</button><button data-p="we">Sab e Dom + settimana dopo</button></div>
- <div class="filt" id="dsel" style="margin-bottom:8px" aria-label="Giorni della spesa"></div><div id="mealsel"></div>
+ <div class="filt" id="rpre"><button data-p="7" title="Prossimi 7 giorni">7 giorni</button><button data-p="sett" title="Questa settimana">Questa sett.</button><button data-p="we" title="Sab e Dom + settimana dopo">Da sabato</button></div>
+ <div class="filt" id="dsel" aria-label="Giorni della spesa"></div><div id="mealsel"></div>
+ </div>
  <p class="hint" id="shopinfo"></p>
  <form class="add" id="addf">
   <input id="addn" placeholder="Aggiungi alla lista (es. verdure, frutta, pane)" autocomplete="off">
@@ -285,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612200547";
+window.APPV="202612200553";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612200547" defer></script>
+<script src="fb.js?v=202612200553" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1159,7 +1162,7 @@ function setRange(dal,al){R=getR();R.dal=dal;R.al=al<dal?dal:al;R.ex=new Set();R
 function renderShop(){
  const r=getR(),days=rangeDays();
  $("#rdal").value=r.dal;$("#ral").value=r.al;
- $("#dsel").innerHTML=days.map(d=>{const k=ymd(d);return'<button data-d="'+k+'" aria-pressed="'+!r.ex.has(k)+'">'+GG3[(d.getDay()+6)%7]+" "+d.getDate()+"</button>"}).join("");
+ $("#dsel").innerHTML=days.map(d=>{const k=ymd(d);return'<button data-d="'+k+'" aria-pressed="'+!r.ex.has(k)+'" aria-label="'+GG3[(d.getDay()+6)%7]+" "+d.getDate()+'"><small>'+GG3[(d.getDay()+6)%7]+"</small><b>"+d.getDate()+"</b></button>"}).join("");
  {const act=days.filter(d=>!r.ex.has(ymd(d))),nx=act.reduce((a,d)=>a+mealsOfDay(d).filter(m=>r.exm.has(ymd(d)+"|"+m.pasto)).length,0);
   let h='<button type="button" class="btn" id="exmt" style="margin-bottom:8px">'+(showExm?"Chiudi":"Escludi singoli pasti")+(nx?" ("+nx+(nx===1?" escluso":" esclusi")+")":"")+'</button>';
   if(showExm)h+='<div style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px"><small style="color:var(--mut)">Tocca un pasto per escluderlo: i suoi ingredienti restano in lista ma già spuntati (se servono anche per un altro pasto restano da comprare). Toccalo di nuovo per rimetterlo.</small>'+act.map(d=>{const L=mealsOfDay(d);if(!L.length)return"";return'<div style="margin-top:10px"><b style="text-transform:capitalize">'+esc(d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric"}))+'</b><div class="filt" style="margin-top:4px">'+L.map(m=>{const k=ymd(d)+"|"+m.pasto,on=!r.exm.has(k);return'<button type="button" data-xm="'+esc(k)+'" aria-pressed="'+on+'" style="text-align:left'+(on?"":";text-decoration:line-through;opacity:.6")+'">'+esc(m.pasto)+': '+esc(String(m.nome).split("\n")[0])+'</button>'}).join("")+'</div></div>'}).join("")+(nx?'<div class="bar" style="margin:10px 0 0"><button type="button" class="btn" id="exmall">Rimetti tutti</button></div>':"")+'</div>';
@@ -2050,6 +2053,26 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .tbar>.btn.warn::after{background:light-dark(#fde8e6,#3a1d22)}
 .tbar>.btn:active::after{transform:scale(.92)}
 .tbar>.btn[aria-pressed=false]::after{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+
+/* ===== spesa: periodo in una scheda ===== */
+.spcard{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:14px;margin-bottom:14px;display:grid;gap:12px}
+.sphead{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.spcard .range{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0!important}
+.spcard .range .fld{margin:0}
+.spcard .range label{font-size:12px;color:var(--mut);font-weight:600;margin-bottom:4px;display:block}
+.spcard .range input{min-height:40px!important;font-size:15px!important;border-radius:12px!important;border:0!important;background:var(--bg)!important;color:var(--ink)}
+#rpre{display:flex!important;flex-wrap:nowrap!important;gap:3px!important;padding:3px;background:var(--bg);border-radius:999px}
+#rpre button{flex:1 1 0;min-width:0;min-height:34px!important;padding:0 6px!important;font-size:13px;font-weight:600;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rpre button:active{background:var(--accs)!important}
+#dsel{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:6px!important;margin:0!important}
+#dsel button{min-height:0!important;padding:7px 0 8px!important;border-radius:14px!important;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.1;
+ background:var(--bg)!important;box-shadow:none!important;color:var(--mut)!important}
+#dsel button small{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+#dsel button b{font-size:17px;font-weight:800}
+#dsel button[aria-pressed=false] b{text-decoration:line-through;opacity:.55}
+#dsel button[aria-pressed=true]{background:var(--grad)!important;color:#fff!important;box-shadow:0 4px 12px color-mix(in srgb,var(--acc) 35%,transparent)!important}
+#mealsel:empty{display:none}
+#exmt{min-height:0!important;padding:6px 12px!important;margin:0!important;font-size:13px!important;background:transparent!important;box-shadow:none!important;color:var(--acc)!important;border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent)!important;border-radius:999px!important}
 </style>
 </body>
 </html>
