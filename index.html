@@ -121,11 +121,11 @@ button{cursor:pointer;border:0;background:none}
 </style>
 <main class="wrap">
 <section class="view" id="v-sett">
- <div class="bar">
-  <button class="btn pri" id="fill">Riempi la settimana</button>
-  <button class="btn" id="copyx">Copia per Excel</button>
-  <button class="btn warn" id="clearw">Svuota settimana</button>
-  <button class="btn" id="togx" aria-pressed="true">Nascondi colazione e spuntini</button>
+ <div class="bar tbar">
+  <button class="btn pri" id="fill" title="Riempi la settimana">Riempi</button>
+  <button class="btn" id="copyx" title="Copia per Excel">Copia Excel</button>
+  <button class="btn warn" id="clearw" title="Svuota settimana">Svuota</button>
+  <button class="btn" id="togx" aria-pressed="true" title="Nascondi colazione e spuntini">Nascondi spuntini</button>
  </div>
  <div class="banner" id="draftban" hidden></div>
  <div class="days" id="days"></div>
@@ -165,7 +165,7 @@ button{cursor:pointer;border:0;background:none}
   <select id="addr"></select>
   <button class="btn pri">Aggiungi</button>
  </form>
- <div class="bar"><button class="btn pri" id="bring">Manda a Bring!</button><button class="btn" id="copys">Copia lista</button><button class="btn" id="uncheck">Togli le spunte</button></div>
+ <div class="bar tbar"><button class="btn pri" id="bring" title="Manda a Bring!">Bring!</button><button class="btn" id="copys">Copia lista</button><button class="btn" id="uncheck" title="Togli le spunte">Togli spunte</button></div>
  <div class="shop" id="shop"></div>
 </section>
 
@@ -229,7 +229,7 @@ button{cursor:pointer;border:0;background:none}
  <div id="alview" hidden><div class="bar" style="margin:0 0 10px"><button type="button" class="btn pri" id="aanew">+ Aggiungi alimento</button></div><div class="card" id="aafood" hidden style="margin-bottom:12px"></div><input class="srch" id="aaq" placeholder="Cerca alimento" autocomplete="off"><div class="filt" id="aaf" style="margin-bottom:10px"></div><p class="sub" id="aainfo" style="margin:0 0 10px"></p><div id="aalist"></div></div>
  <div id="pview-p">
  <div class="banner" id="ricban" hidden></div>
- <div class="bar"><button class="btn pri" id="newp">Nuovo piatto</button><button class="btn" id="ricall">Importa dal ricettario</button><button class="btn" id="pdeleted">Piatti eliminati</button><button class="btn" id="palim">Alimenti salvati</button><button class="btn" id="pcheck">Controlla i dati</button></div>
+ <div class="bar tbar"><button class="btn pri" id="newp" title="Nuovo piatto">Nuovo</button><button class="btn" id="ricall" title="Importa dal ricettario">Ricettario</button><button class="btn" id="pdeleted" title="Piatti eliminati">Eliminati</button><button class="btn" id="palim" title="Alimenti salvati">Alimenti</button><button class="btn" id="pcheck" title="Controlla i dati">Controlla</button></div>
  <input class="srch" id="ps" placeholder="Cerca piatto o ingrediente" autocomplete="off">
  <div class="filt" id="pf" style="margin-bottom:14px"></div>
  <div class="plist" id="plist"></div>
@@ -285,14 +285,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612200543";
+window.APPV="202612200547";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612200543" defer></script>
+<script src="fb.js?v=202612200547" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1850,7 +1850,7 @@ $("#next").onclick=()=>{wk=ymd(addDays(parseYmd(wk),7));render()};
 if($("#pcheck"))$("#pcheck").onclick=dataCheck;
 $("#days").onclick=e=>{const b=e.target.closest(".slot");if(!b)return;const m=slot(wk,b.dataset.g,b.dataset.pa);if(m&&m.pid&&byId(m.pid))openDish(b.dataset.g,b.dataset.pa);else openPick(b.dataset.g,b.dataset.pa)};
 $("#fill").onclick=autoFill;if($("#bkall"))$("#bkall").onclick=()=>exportAll().catch(e=>{$("#bkmsg").textContent="Errore: "+(e&&e.message||e);$("#bkall").disabled=false});$("#copyx").onclick=copyExcel;
-$("#clearw").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.menu=S.menu.filter(m=>m.wk!==wk);save("Menu");render();toast("Settimana svuotata");delete b.dataset.ok;b.textContent="Svuota settimana"}else{b.dataset.ok=1;b.textContent="Tocca di nuovo per svuotare";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota settimana"},3000)}};
+$("#clearw").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.menu=S.menu.filter(m=>m.wk!==wk);save("Menu");render();toast("Settimana svuotata");delete b.dataset.ok;b.textContent="Svuota"}else{b.dataset.ok=1;b.textContent="Conferma?";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota"},3000)}};
 $("#addr").innerHTML=opts(REP,"Frutta e verdura");
 {let tm;const h=()=>{clearTimeout(tm);tm=setTimeout(()=>suggestBox($("#addf"),$("#addn"),x=>{if(REP.includes(x.r))$("#addr").value=x.r}),350)};$("#addn").addEventListener("input",h);$("#addn").addEventListener("change",h)}
 $("#addf").onsubmit=e=>{e.preventDefault();const v=$("#addn").value.trim();if(!v)return;
@@ -1909,7 +1909,7 @@ $("#flist").addEventListener("click",e=>{const d=e.target.dataset&&e.target.data
 $("#ftel").onchange=e=>{try{localStorage.setItem("menuveg_tel",e.target.value.trim())}catch(_){}renderFrutta()};
 $("#fcopy").onclick=()=>{const t=ordText();if(t)copyText(t,"Messaggio copiato")};
 $("#fwa").onclick=e=>{if(!ordText()){e.preventDefault();toast("Spunta i prodotti e scrivi le quantità")}};
-$("#fclear").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.ordine=[];save("Ordine");renderFrutta();delete b.dataset.ok;b.textContent="Svuota ordine"}else{b.dataset.ok=1;b.textContent="Tocca di nuovo per svuotare";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota ordine"},3000)}};
+$("#fclear").onclick=e=>{const b=e.currentTarget;if(b.dataset.ok){S.ordine=[];save("Ordine");renderFrutta();delete b.dataset.ok;b.textContent="Svuota ordine"}else{b.dataset.ok=1;b.textContent="Conferma?";setTimeout(()=>{delete b.dataset.ok;b.textContent="Svuota ordine"},3000)}};
 $("#ffromshop").onclick=()=>{if(!S.listino.length){toast("Carica prima il listino");return}
  const need=shopItems().filter(i=>i.r==="Frutta e verdura"&&!i.preso);let added=0,miss=[];
  need.forEach(i=>{const k=nkey(i.voce),cand=S.listino.filter(x=>{const lk=nkey(x.n);return lk.includes(k)||k.includes(lk.split(" ")[0])});if(cand.length){if(!ordOf(cand[0].n)){ordSet(cand[0].n,{});added++}}else miss.push(i.voce)});
@@ -1918,8 +1918,8 @@ $("#chi").value=CHI();renderChi();$("#chi").onchange=e=>{try{localStorage.setIte
 $("#draftban").onclick=e=>{const d=getDraft();if(!d)return;if(e.target.id==="drdel"){dropDraft();return}
  if(e.target.id==="drres"){wk=d.wk;tab="sett";render();openDiario(d.g,d.pa,slot(d.wk,d.g,d.pa)||{pid:d.pid,nome:d.nome})}};
 $("#ricall").onclick=openImport;$("#ricban").onclick=e=>{if(e.target.id==="ricimp")openImport()};
-$("#togx").onclick=e=>{showX=!showX;try{localStorage.setItem("menuveg_x",showX?"1":"0")}catch(_){}e.currentTarget.textContent=showX?"Nascondi colazione e spuntini":"Mostra colazione e spuntini";renderWeek()};
-try{showX=localStorage.getItem("menuveg_x")!=="0";$("#togx").textContent=showX?"Nascondi colazione e spuntini":"Mostra colazione e spuntini"}catch(_){}
+$("#togx").onclick=e=>{showX=!showX;try{localStorage.setItem("menuveg_x",showX?"1":"0")}catch(_){}e.currentTarget.textContent=showX?"Nascondi spuntini":"Mostra spuntini";renderWeek()};
+try{showX=localStorage.getItem("menuveg_x")!=="0";$("#togx").textContent=showX?"Nascondi spuntini":"Mostra spuntini"}catch(_){}
 $("#ps").oninput=renderPiatti;
 $("#pf").onclick=e=>{const b=e.target.closest("button");if(b){pfilt=b.dataset.f;renderPiatti()}};
 $("#plist").onclick=e=>{const b=e.target.closest(".pc");if(b)openEdit(b.dataset.id)};
@@ -2022,6 +2022,34 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .gcard{position:relative;overflow:hidden}
 .gcard::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--grad)}
 #fbinst{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+
+/* ===== barra azioni compatta ===== */
+.tbar #fill::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203l1.8%204.7L18.5%209.5%2013.8%2011.3%2012%2016l-1.8-4.7L5.5%209.5l4.7-1.8z%22/%3E%3Cpath%20d%3D%22M19%2015l.8%202.2L22%2018l-2.2.8L19%2021l-.8-2.2L16%2018l2.2-.8z%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203l1.8%204.7L18.5%209.5%2013.8%2011.3%2012%2016l-1.8-4.7L5.5%209.5l4.7-1.8z%22/%3E%3Cpath%20d%3D%22M19%2015l.8%202.2L22%2018l-2.2.8L19%2021l-.8-2.2L16%2018l2.2-.8z%22/%3E%3C/svg%3E")}
+.tbar #copyx::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M3%209h18M3%2014h18M9%204v16M15%204v16%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%224%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M3%209h18M3%2014h18M9%204v16M15%204v16%22/%3E%3C/svg%3E")}
+.tbar #clearw::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13M10%2011v6M14%2011v6%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3M6%207l1%2013h10l1-13M10%2011v6M14%2011v6%22/%3E%3C/svg%3E")}
+.tbar #togx::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%207a5%205%200%200%200-5%205M3%2012s3.5-6%209-6%209%206%209%206-3.5%206-9%206-9-6-9-6z%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.5%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%207a5%205%200%200%200-5%205M3%2012s3.5-6%209-6%209%206%209%206-3.5%206-9%206-9-6-9-6z%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.5%22/%3E%3C/svg%3E")}
+.tbar #bring::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h12M13%206l6%206-6%206%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h12M13%206l6%206-6%206%22/%3E%3C/svg%3E")}
+.tbar #copys::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M16%208V6a2%202%200%200%200-2-2H6a2%202%200%200%200-2%202v8a2%202%200%200%200%202%202h2%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222.5%22/%3E%3Cpath%20d%3D%22M16%208V6a2%202%200%200%200-2-2H6a2%202%200%200%200-2%202v8a2%202%200%200%200%202%202h2%22/%3E%3C/svg%3E")}
+.tbar #uncheck::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%224%22/%3E%3Cpath%20d%3D%22M8%2012l3%203%205-6%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%224%22/%3E%3Cpath%20d%3D%22M8%2012l3%203%205-6%22/%3E%3C/svg%3E")}
+.tbar #newp::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14M5%2012h14%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14M5%2012h14%22/%3E%3C/svg%3E")}
+.tbar #ricall::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%205a2%202%200%200%201%202-2h12v16H6a2%202%200%200%200-2%202z%22/%3E%3Cpath%20d%3D%22M4%2021V5M12%207v6M9%2010l3%203%203-3%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%205a2%202%200%200%201%202-2h12v16H6a2%202%200%200%200-2%202z%22/%3E%3Cpath%20d%3D%22M4%2021V5M12%207v6M9%2010l3%203%203-3%22/%3E%3C/svg%3E")}
+.tbar #pdeleted::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012a9%209%200%201%200%203-6.7L3%208M3%203v5h5%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012a9%209%200%201%200%203-6.7L3%208M3%203v5h5%22/%3E%3C/svg%3E")}
+.tbar #palim::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%208c-2.5-1.6-7-1.2-7%204.5C5%2017%208%2021%2010.5%2021c.8%200%201-.4%201.5-.4s.7.4%201.5.4C16%2021%2019%2017%2019%2012.5%2019%206.8%2014.5%206.4%2012%208z%22/%3E%3Cpath%20d%3D%22M12%208c0-2%20.8-3.6%202.5-4.8%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%208c-2.5-1.6-7-1.2-7%204.5C5%2017%208%2021%2010.5%2021c.8%200%201-.4%201.5-.4s.7.4%201.5.4C16%2021%2019%2017%2019%2012.5%2019%206.8%2014.5%206.4%2012%208z%22/%3E%3Cpath%20d%3D%22M12%208c0-2%20.8-3.6%202.5-4.8%22/%3E%3C/svg%3E")}
+.tbar #pcheck::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%226.5%22/%3E%3Cpath%20d%3D%22M16%2016l5%205M8.5%2011l2%202%203.5-4%22/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%2211%22%20r%3D%226.5%22/%3E%3Cpath%20d%3D%22M16%2016l5%205M8.5%2011l2%202%203.5-4%22/%3E%3C/svg%3E")}
+.tbar{display:flex!important;flex-wrap:nowrap!important;gap:2px!important;padding:6px!important;margin-bottom:14px!important;background:var(--card);border-radius:20px;box-shadow:var(--sh)}
+.tbar>.btn{flex:1 1 0!important;min-width:0;min-height:0!important;display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;
+ padding:6px 2px 6px!important;margin:0!important;border:0!important;border-radius:14px!important;background:transparent!important;box-shadow:none!important;
+ color:var(--ink)!important;font-size:12px!important;font-weight:600!important;line-height:1.15;text-align:center;white-space:normal;position:relative;isolation:isolate}
+.tbar>.btn[hidden]{display:none!important}
+.tbar>.btn::before{content:"";width:40px;height:40px;border-radius:999px;background-color:var(--acc);-webkit-mask-size:21px 21px;mask-size:21px 21px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center}
+.tbar>.btn::after{content:"";position:absolute;top:6px;left:50%;width:40px;height:40px;margin-left:-20px;border-radius:999px;background:var(--accs);z-index:-1}
+.tbar>.btn.pri::before{background-color:#fff}
+.tbar>.btn.pri::after{background:var(--grad);box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 45%,transparent)}
+.tbar>.btn.warn{color:light-dark(#d92d20,#ff7a6e)!important}
+.tbar>.btn.warn::before{background-color:light-dark(#d92d20,#ff7a6e)}
+.tbar>.btn.warn::after{background:light-dark(#fde8e6,#3a1d22)}
+.tbar>.btn:active::after{transform:scale(.92)}
+.tbar>.btn[aria-pressed=false]::after{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
 </style>
 </body>
 </html>
