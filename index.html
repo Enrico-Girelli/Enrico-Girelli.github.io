@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-<meta name="theme-color" content="#2f7d4f">
+<meta name="theme-color" content="#0c111c" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f2f4f9" media="(prefers-color-scheme: light)">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Menu di casa</title>
@@ -51,6 +51,11 @@ button{cursor:pointer;border:0;background:none}
 #fbinst>div{flex:1}#fbinst .fbbtn{margin:0;background:#fff;color:#1d4a30;border-color:#fff}.fbinstx{background:transparent;border:0;color:#fff;font-size:20px;min-width:40px;min-height:40px;cursor:pointer}
 .fbseg{display:flex;gap:6px;flex-wrap:wrap}.fbseg button{min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;font:inherit;cursor:pointer}.fbseg button[aria-pressed=true]{background:var(--ink,#222);color:var(--bg,#fff);border-color:var(--ink,#222)}
 #fbgear{margin-left:8px;min-width:40px;min-height:40px;border-radius:10px;border:1px solid var(--line,#ccc);background:transparent;color:inherit;font-size:20px;cursor:pointer}
+/* stile 2: pillole e accento blu anche nelle schermate di accesso e impostazioni */
+.fbbtn{border-radius:999px;border:0;box-shadow:0 2px 10px rgba(20,30,60,.12)}.fbbtn.pri{background:var(--acc,#2563eb);border-color:var(--acc,#2563eb)}
+.fbseg button{border:0;box-shadow:0 2px 10px rgba(20,30,60,.12)}.fbseg button[aria-pressed=true]{background:var(--acc,#2563eb);color:#fff}
+#fbinst{background:#1c2a4a}#fbinst .fbbtn{color:#1c2a4a}
+#fbgear{border:0;border-radius:999px;background:var(--card,#fff);box-shadow:0 2px 10px rgba(20,30,60,.12)}
 </style>
 </head>
 <body>
@@ -280,14 +285,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612191508";
+window.APPV="202612200540";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612191508" defer></script>
+<script src="fb.js?v=202612200540" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1943,5 +1948,42 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("pagehide",saveLocal);
 }
 </script>
+<style id="stile2">
+/* STILE 2: schede morbide, pillole, accento blu; struttura invariata. Per tornare indietro basta togliere questo blocco. */
+:root{--bg:light-dark(#f2f4f9,#0c111c);--card:light-dark(#ffffff,#161d2b);--line:light-dark(#e2e7f0,#243046);--ink:light-dark(#141a26,#e8edf7);--mut:light-dark(#65708a,#93a0b8);
+ --acc:light-dark(#2563eb,#5b8cff);--accs:light-dark(#e6eeff,#1c2a4a);--leafd:light-dark(#18a058,#4cc47e);--sh:light-dark(0 2px 10px rgba(20,30,60,.07),0 2px 10px rgba(0,0,0,.35))}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+/* intestazione: niente fascia verde, titolo sul fondo e sezioni a pillole */
+.top{background:var(--bg);color:var(--ink);padding-top:14px}
+.top h1{color:var(--ink)}
+.sync,.sync a{color:var(--mut)}
+.wk button{background:var(--card);color:var(--ink);box-shadow:var(--sh);border-radius:14px}
+.tabs{gap:8px;padding:6px 2px 10px;margin-top:2px}
+.tabs button{flex:0 0 auto;border-radius:999px;background:var(--card);color:var(--ink);box-shadow:var(--sh);padding:10px 18px;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--acc);color:#fff}
+.top .gear,.top button[aria-label*="mpostazioni"]{background:var(--card)!important;color:var(--ink)!important;border:0!important;box-shadow:var(--sh)}
+/* pulsanti e filtri a pillola */
+.btn{border-radius:999px;background:var(--card);border:0;box-shadow:var(--sh)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.filt button{border:0;background:var(--card);box-shadow:var(--sh)}
+.filt button[aria-pressed=true]{background:var(--acc);color:#fff}
+.lnk{color:var(--acc)}
+/* schede: bianche (scure nel tema scuro), angoli tondi, ombra leggera al posto del bordo */
+.day,.grp,.dtot,.mcard,.pc,.gcard,.tile,.banner,.fr,details.dtot{border:0!important;border-radius:20px;background:var(--card);box-shadow:var(--sh)}
+.pc:hover,.slot:hover{background:color-mix(in srgb,var(--acc) 6%,var(--card))}
+.day{overflow:hidden}
+.day.today{box-shadow:0 0 0 3px var(--acc),var(--sh)}
+.slot{border-top:1px solid var(--line)}
+.slot .empty{color:var(--acc)}
+.tile{padding:10px 12px}
+.it{border-radius:14px}
+/* campi */
+.add input,.add select,.fld input,.fld select,.fld textarea,.ing input,.ing select,.srch,input[type=date]{border-radius:14px!important;background:var(--card)!important;border:1px solid var(--line)!important}
+/* finestre */
+.sheet{border-radius:24px;background:var(--bg)}
+/* barre dei nutrienti */
+.nb .bar2{height:9px}
+.nb .bar2 i{border-radius:99px}
+</style>
 </body>
 </html>
