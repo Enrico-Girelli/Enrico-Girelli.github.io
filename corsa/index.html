@@ -191,6 +191,8 @@ h1,h2,h3{font-family:Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-
 .tsel button{box-shadow:none;background:transparent;min-height:40px}
 .tsel button.on{background:var(--grad);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--acc) 35%,transparent)}
 .dsel span{border:0;background:var(--bg);border-radius:14px}
+.dsel label{position:relative}.dsel input{width:1px!important;height:1px!important;min-height:0!important;left:0;top:0}
+html{overflow-x:clip}
 /* navigazione settimana come nel Menu */
 .wk button{background:var(--card);color:var(--ink);border-radius:16px;box-shadow:var(--sh)}
 .card .blk .bn{background:transparent;border:0}
@@ -242,9 +244,9 @@ pre{background:var(--bg);border-radius:14px}
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
 <script>(function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();</script>
-<script src="calc.js?v=40"></script>
-<script src="app.js?v=40"></script>
-<script src="fb.js?v=40" defer></script>
+<script src="calc.js?v=41"></script>
+<script src="app.js?v=41"></script>
+<script src="fb.js?v=41" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>
