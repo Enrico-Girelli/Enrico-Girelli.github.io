@@ -37,7 +37,7 @@ button{cursor:pointer;border:0;background:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(7em,1fr));gap:8px;margin:8px 0}
 .tile{border:1px solid var(--line);border-radius:12px;padding:8px 10px}.tile b{display:block;font-size:18px}.tile small{color:var(--mut)}
 </style>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon2-192.png"><link rel="apple-touch-icon" href="icon2-192.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 #fbscr{position:fixed;inset:0;z-index:9999;background:var(--bg,#f7f5ef);overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px}
 #fbscr[hidden]{display:none}
@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612200601";
+window.APPV="202612201557";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612201550" defer></script>
+<script src="fb.js?v=202612201557" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1630,7 +1630,7 @@ async function loadGarmin(){try{const r=await call("get_values",{spreadsheetId:D
   const now=new Date(),td=ymd(now),bs=Object.keys(m).filter(d=>d<td&&m[d].bmr>0).sort().slice(-7).map(d=>m[d].bmr).sort((a,b)=>a-b);
   const as=Object.keys(m).filter(d=>d<td&&m[d].act!=null).sort().slice(-7).map(d=>m[d].act).sort((a,b)=>a-b);
   if(m[td]&&bs.length){m[td].bmrFull=bs[Math.floor(bs.length/2)];m[td].actTyp=as.length?as[Math.floor(as.length/2)]:null}
-  if(m[td]&&m[td].act!=null&&bs.length){const full=bs[Math.floor(bs.length/2)],sofar=Math.round(full*(now.getHours()*60+now.getMinutes())/1440);if(!(m[td].bmr>=sofar)){m[td].bmr=sofar;m[td].tot=m[td].act+sofar}}
+  if(m[td]&&m[td].act!=null&&bs.length){const full=bs[Math.floor(bs.length/2)],sofar=Math.round(full*(now.getHours()*60+now.getMinutes())/1440);if(!(m[td].bmr>=sofar-full/24)){m[td].bmr=sofar;m[td].tot=m[td].act+sofar}}
   GARM=m}catch(e){}
  try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"GarminDati!A1:B9000"});const m={};(r.values||[]).slice(1).forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x[0]||"")){try{m[x[0]]=JSON.parse(x[1]||"{}")}catch(e){}}});GDATI=m}catch(e){}}
 let gBackMsg="";
