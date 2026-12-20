@@ -363,7 +363,7 @@ function pPiano(m) {
   </div>
   ${P || S.piani.length ? `<div class="pianobar"><div><span class="lab">Piano che segui</span><b>${esc(nomePiano(P))}</b>${S.piani.length ? `<small>${S.piani.length} ${S.piani.length === 1 ? "altro piano salvato" : "altri piani salvati"}</small>` : ""}</div>
     <div class="row"><button class="btn" id="piani">Piani</button>${S.piani.length && P ? `<button class="btn" id="conf">Confronto</button>` : ""}</div></div>` : ""}
-  <div class="bar">
+  <div class="bar tbar">
     ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
     <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
     <button class="btn" id="impx">Importa dal foglio</button>
