@@ -1547,7 +1547,30 @@ async function onUser(u) {
   render();
 }
 
+
+// ---------------- aggiornamento dell'APK (solo dentro l'app Android) ----------------
+// L'APK apre /corsa/?apk=N (N = versionCode): la ricordo; i vecchi APK senza N si riconoscono dal referrer.
+function checkApk() {
+  let v = null;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get("apk")) { v = q.get("apk"); localStorage.setItem("corsa-apk", v); q.delete("apk"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash); }
+    else if (/^android-app:\/\/io\.github\.enricogirelli\.corsa/.test(document.referrer) && !localStorage.getItem("corsa-apk")) localStorage.setItem("corsa-apk", "2");
+    v = Number(localStorage.getItem("corsa-apk")) || 0;
+  } catch (e) { return; }
+  if (!v) return;
+  fetch("apk.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !(Number(j.versionCode) > v) || localStorage.getItem("corsa-apk-salta") === String(j.versionCode)) return;
+    const d = document.createElement("div"); d.className = "apkup";
+    d.innerHTML = `<div><b>Aggiornamento disponibile</b><small>Corsa ${esc(j.versionName || "")}${j.note ? " · " + esc(j.note) : ""}</small></div><a class="btn pri" href="${esc(j.url)}" download>Scarica</a><button class="lnk" aria-label="Più tardi">Più tardi</button>`;
+    d.querySelector("button").onclick = () => { localStorage.setItem("corsa-apk-salta", String(j.versionCode)); d.remove(); };
+    d.querySelector("a").onclick = () => setTimeout(() => toast("Apri il file scaricato e conferma \"Aggiorna\""), 800);
+    document.body.appendChild(d);
+  }).catch(() => {});
+}
+
 function start() {
+  checkApk();
   loadLocal();
   if (migraImportate() | ripDaZone() | migraZone()) save();
   gkey = localStorage.getItem(LSK) || null;
