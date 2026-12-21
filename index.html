@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612212042";
+window.APPV="202612212052";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612212042" defer></script>
+<script src="fb.js?v=202612212052" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -312,7 +312,7 @@ const RICETTE="10eaPmGBtYr-Poz4nsPmoa6TjBsIkzLh9-PKSj_NCy8w";
 const REP=["Frutta e verdura","Legumi e proteine","Carne, pesce e uova","Frigo","Pasta e cereali","Surgelati","Dispensa","Pane","Altro"];
 const UNITA=["g","kg","ml","l","pz","conf","scatole","q.b."];
 const MESI=["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
-const H={Piatti:["ID","Nome","Pasto","Tipo","Fonte proteica","Note","Ricettario","Porzioni ricetta","Valori per porzione","Preparazione"],Ingredienti:["ID piatto","Ingrediente","Quantità","Unità","Reparto"],Menu:["Settimana","Giorno","Pasto","ID piatto","Piatto"],Spesa:["Settimana","Voce","Quantità","Unità","Reparto","Preso","Aggiunta a mano"],Listino:["Prodotto","Prezzo (€)","Unità","Data listino","Offerta"],Ordine:["Prodotto","Quantità","Unità","Prezzo (€)"],Alimenti:["Alimento", "Sinonimi", "g per pezzo", "g per confezione", "g per cucchiaio", "Kcal", "Proteine (g)", "Carboidrati (g)", "di cui zuccheri (g)", "Grassi (g)", "di cui saturi (g)", "Fibre (g)", "Sodio (mg)", "Potassio (mg)", "Calcio (mg)", "Ferro (mg)", "Magnesio (mg)", "Vitamina C (mg)", "Vitamina D (µg)", "Vitamina B12 (µg)", "Fonte", "Codice a barre"]};
+const H={Piatti:["ID","Nome","Pasto","Tipo","Fonte proteica","Note","Ricettario","Porzioni ricetta","Valori per porzione","Preparazione"],Ingredienti:["ID piatto","Ingrediente","Quantità","Unità","Reparto"],Menu:["Settimana","Giorno","Pasto","ID piatto","Piatto"],Spesa:["Settimana","Voce","Quantità","Unità","Reparto","Preso","Aggiunta a mano"],Listino:["Prodotto","Prezzo (€)","Unità","Data listino","Offerta"],Ordine:["Prodotto","Quantità","Unità","Prezzo (€)"],Alimenti:["Alimento", "Sinonimi", "g per pezzo", "g per confezione", "g per cucchiaio", "Kcal", "Proteine (g)", "Carboidrati (g)", "di cui zuccheri (g)", "Grassi (g)", "di cui saturi (g)", "Fibre (g)", "Sodio (mg)", "Potassio (mg)", "Calcio (mg)", "Ferro (mg)", "Magnesio (mg)", "Vitamina C (mg)", "Vitamina D (µg)", "Vitamina B12 (µg)", "Fonte", "Codice a barre", "Zuccheri liberi (%)"]};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>{let t=String(v??"").trim();if(/,/.test(t))t=t.replace(/\./g,"").replace(",",".");const n=parseFloat(t);return isFinite(n)?n:0};
@@ -361,7 +361,7 @@ const parseMenu=me=>me.filter(r=>r[0]&&r[1]).map(r=>({wk:r[0],g:r[1],pasto:r[2],
 const parseSpesa=sp=>sp.filter(r=>r[0]&&r[1]).map(r=>({wk:r[0],voce:r[1],q:r[2]===""||r[2]==null?"":num(r[2]),u:r[3]||"",r:r[4]||"Altro",preso:/^(sì|si|true|vero)$/i.test(r[5]||""),man:/^(sì|si|true|vero)$/i.test(r[6]||"")}));
 function parsePiatti(pi,ing){const ingBy={};ing.forEach(r=>{if(!r[0])return;(ingBy[r[0]]=ingBy[r[0]]||[]).push({n:r[1]||"",q:r[2]===""||r[2]==null?"":num(r[2]),u:r[3]||"",r:r[4]||"Altro"})});
  return pi.filter(r=>r[0]).map(r=>{let v=null;try{v=r[8]?JSON.parse(r[8]):null}catch(e){}return{id:r[0],nome:r[1]||"",pasto:r[2]||"Pranzo",tipo:r[3]||"Veloce",prot:r[4]||"",note:r[5]||"",ric:r[6]||"",porz:r[7]?num(r[7]):"",val:v,proc:r[9]||"",ingr:ingBy[r[0]]||[]}})}
-const parseAlim=al=>al.filter(r=>r[0]).map(r=>({n:r[0],syn:String(r[1]||"").split(",").map(x=>x.trim()).filter(Boolean),gpz:r[2]?num(r[2]):"",gconf:r[3]?num(r[3]):"",gcuc:r[4]?num(r[4]):"",v:Object.fromEntries(KK15.map((k,i)=>[k,num(r[5+i])])),src:r[20]||"",ean:String(r[21]||"").replace(/\D/g,"")}));
+const parseAlim=al=>al.filter(r=>r[0]).map(r=>({n:r[0],syn:String(r[1]||"").split(",").map(x=>x.trim()).filter(Boolean),gpz:r[2]?num(r[2]):"",gconf:r[3]?num(r[3]):"",gcuc:r[4]?num(r[4]):"",v:Object.fromEntries(KK15.map((k,i)=>[k,num(r[5+i])])),src:r[20]||"",ean:String(r[21]||"").replace(/\D/g,""),lib:r[22]===""||r[22]==null?null:Math.max(0,Math.min(100,num(r[22])))}));
 const KEYF={Listino:x=>okey(x.n),Ordine:x=>okey(x.n),Menu:m=>m.wk+"|"+m.g+"|"+m.pasto,Spesa:x=>x.wk+"|"+String(x.voce).toLowerCase()+"|"+(x.man?1:0),Piatti:p=>p.id,Alimenti:f=>String(f.n).toLowerCase()};
 const getArr=g=>g==="Listino"?S.listino:g==="Ordine"?S.ordine:g==="Menu"?S.menu:g==="Spesa"?S.spesa:g==="Piatti"?S.piatti:ALIM;
 function setArr(g,a){if(g==="Listino")S.listino=a;else if(g==="Ordine")S.ordine=a;else if(g==="Menu")S.menu=a;else if(g==="Spesa")S.spesa=a;else if(g==="Piatti")S.piatti=a;else{ALIM=a;FIDX=null}}
@@ -392,7 +392,7 @@ const T=v=>"'"+v;
 function rowsFor(name){
  if(name==="Piatti")return S.piatti.map(p=>[p.id,p.nome,p.pasto,p.tipo,p.prot,p.note,p.ric||"",p.porz===""||p.porz==null?"":p.porz,p.val?JSON.stringify(p.val):"",p.proc||""]);
  if(name==="Ingredienti")return S.piatti.flatMap(p=>p.ingr.filter(i=>i.n).map(i=>[p.id,i.n,i.q===""?"":i.q,i.u,i.r]));
- if(name==="Alimenti")return ALIM.map(f=>[f.n,f.syn.join(", "),f.gpz,f.gconf,f.gcuc,...["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","vitC","vitD","b12"].map(k=>f.v[k]??0),f.src||"",f.ean?"'"+f.ean:""]);
+ if(name==="Alimenti")return ALIM.map(f=>[f.n,f.syn.join(", "),f.gpz,f.gconf,f.gcuc,...["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","vitC","vitD","b12"].map(k=>f.v[k]??0),f.src||"",f.ean?"'"+f.ean:"",f.lib==null?"":f.lib]);
  if(name==="Listino")return S.listino.map(x=>[x.n,x.p,x.u,x.d?T(x.d):"",x.o||""]);
  if(name==="Ordine")return S.ordine.map(o=>[o.n,o.q===""?"":num(o.q),o.u,o.p===""?"":num(o.p)]);
  if(name==="Menu")return S.menu.map(m=>[T(m.wk),m.g,m.pasto,m.pid,m.nome]);
@@ -822,7 +822,7 @@ function openAlimList(onlyMine){let q="",mine=onlyMine!==false;
 function editAlim(f,mine,back){if(!f)return;const ret=back||(()=>openAlimList(mine));const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sodio","Sodio (mg)"]];
  const inp=(id,lbl,v,w)=>'<div class="fld"><label for="'+id+'">'+lbl+'</label><input id="'+id+'" value="'+esc(v==null?"":String(v).replace(".",","))+'"'+(w?' inputmode="decimal"':"")+'></div>';
  $("#sh").innerHTML='<h2>'+esc(f.n)+'</h2><p class="sub">Fonte: '+esc(f.src||"tabella")+'</p>'+inp("an","Nome",f.n)+inp("as","Altri nomi con cui lo scrivi (separati da virgola)",f.syn.join(", "))+'<div class="two">'+inp("apz","Grammi di un pezzo",f.gpz,1)+inp("acf","Grammi della confezione",f.gconf,1)+'</div>'+'<button type="button" class="btn" id="apzai" style="min-height:36px;margin:-4px 0 10px">✨ Trova il peso (IA + web)</button><p class="sub" id="apzmsg" role="status" style="margin:-4px 0 10px"></p>'+inp("ae","Codice a barre",f.ean||"")+
-  '<h3 style="font-size:16px;margin:12px 0 6px">Valori per 100 g</h3><div class="two">'+F.map(([k,l])=>inp("av_"+k,l,f.v[k],1)).join("")+'</div><button type="button" class="btn" id="avai" style="min-height:36px">✨ Trova i valori (IA + web)</button><p class="sub" id="amsg" role="status"></p>'+
+  '<h3 style="font-size:16px;margin:12px 0 6px">Valori per 100 g</h3><div class="two">'+F.map(([k,l])=>inp("av_"+k,l,f.v[k],1)).join("")+'</div><button type="button" class="btn" id="avai" style="min-height:36px">✨ Trova i valori (IA + web)</button><p class="sub" id="amsg" role="status"></p>'+inp("alib","Zuccheri liberi, cioè aggiunti o da miele, sciroppi, succhi (% degli zuccheri). Vuoto = automatico: "+Math.round(freeFrac(f,true)*100)+"%",f.lib,1)+
   '<div class="acts">'+(mineF(f)?'<button type="button" class="btn warn" id="adel">Elimina</button>':'<span></span>')+'<button type="button" class="btn" id="aback">Indietro</button><button type="button" class="btn pri" id="asave">Salva</button></div>';
  $("#aback").onclick=ret;let aiSrc="";
  $("#avai").onclick=async()=>{const b=$("#avai"),m=$("#amsg"),n=$("#an").value.trim()||f.n;b.disabled=true;m.textContent="Cerco i valori su internet con l'IA…";
@@ -840,7 +840,7 @@ function editAlim(f,mine,back){if(!f)return;const ret=back||(()=>openAlimList(mi
   if(n.toLowerCase()!==f.n.toLowerCase()&&ALIM.some(x=>x!==f&&x.n.toLowerCase()===n.toLowerCase())){$("#amsg").textContent="Esiste già un alimento con questo nome.";return}
   const syn=$("#as").value.split(",").map(x=>x.trim()).filter(Boolean);if(n!==f.n&&!syn.some(x=>x.toLowerCase()===f.n.toLowerCase()))syn.push(f.n);
   f.n=n;f.syn=syn.filter(x=>x.toLowerCase()!==n.toLowerCase());f.gpz=num($("#apz").value)||"";f.gconf=num($("#acf").value)||"";f.ean=$("#ae").value.replace(/\D/g,"");
-  F.forEach(([k])=>{const v=$("#av_"+k).value.trim();if(v!=="")f.v[k]=num(v)});if(aiSrc)f.src=aiSrc;FIDX=null;ensureList();save("Alimenti");toast("Alimento salvato");ret()};
+  F.forEach(([k])=>{const v=$("#av_"+k).value.trim();if(v!=="")f.v[k]=num(v)});{const lv=$("#alib").value.trim();f.lib=lv===""?null:Math.max(0,Math.min(100,num(lv)))}if(aiSrc)f.src=aiSrc;FIDX=null;ensureList();save("Alimenti");toast("Alimento salvato");ret()};
  if($("#adel"))$("#adel").onclick=()=>{const b=$("#adel");if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tocca di nuovo per eliminare";return}ALIM.splice(ALIM.indexOf(f),1);FIDX=null;ensureList();save("Alimenti");toast("Alimento eliminato");ret()}}
 function pickMine(row,after){const old=row.querySelector(".altb");if(old)old.remove();const inp=row.querySelector('[data-k=n],[data-k="n"]');
  const b=document.createElement("div");b.className="altb";b.style.cssText="grid-column:1/-1;flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;margin:4px 0 8px;font-size:14px";
@@ -1674,14 +1674,18 @@ function renderDiario(){$("#dday").value=DIA.day;
  if(!DIA.rows){$("#dbody").innerHTML='<p class="sub">Leggo il diario…</p>';loadDiario().then(renderDiario,e=>{$("#dbody").innerHTML='<p class="sub">Non riesco a leggere il diario adesso. Tocca Aggiorna per riprovare.</p>'});return}
  if(Date.now()-DIA.t>60000)loadDiario().then(()=>{if(tab==="diario")drawDiario()}).catch(()=>{});
  drawDiario()}
-function nutriBars(T){let h="";const R=DIA.ref||{},g=k=>R[k]||{},peso=(g("peso corporeo").min||{}).v||0,kc=T.kcal||0;
+function nutriBars(T,rows){let h="";const R=DIA.ref||{},g=k=>R[k]||{},peso=(g("peso corporeo").min||{}).v||0,kc=T.kcal||0;
  const pctR=(k,grams,kcalPerG)=>{const x=g(k);return[x.min&&x.min.pct!=null?x.min.pct*kc/kcalPerG:null,x.max&&x.max.pct!=null?x.max.pct*kc/kcalPerG:null]};
  const ab=(k)=>{const x=g(k);return[x.min&&x.min.v!=null?x.min.v:null,x.max&&x.max.v!=null?x.max.v:null]};
  const pm=(g("proteine").min||{}).v,en=g("energia");
   if(en.min&&en.min.v&&en.max&&en.max.v){const mid=Math.round((en.min.v+en.max.v)/20)*10;h+=nbar("Calorie",kc,"kcal",en.min.v,en.max.v,"(fabbisogno ≈ "+mid+" kcal"+(kc?", "+(kc<=mid?"mancano "+Math.round(mid-kc):"oltre di "+Math.round(kc-mid)):"")+")",0,"kcal")}
   h+=nbar("Proteine",T.prot,"g",pm&&peso?pm*peso:null,null,"",0,"prot");
   let[c1,c2]=pctR("carboidrati",T.carb,4);h+=nbar("Carboidrati",T.carb,"g",c1,c2,kc?"("+fnum(T.carb*4/kc*100)+"% kcal)":"",0,"carb");
-  [c1,c2]=pctR("di cui zuccheri",T.zuc,4);h+=nbar("· zuccheri",T.zuc,"g",c1,c2,"",0,"zuc");
+  [c1,c2]=pctR("di cui zuccheri",T.zuc,4);
+  if(rows){const zt=T.zuc||0,fs=Math.min(zt,rows.reduce((a,r)=>a+mealFreeSug(r).free,0)),nat=Math.max(0,zt-fs),enm=en.min&&en.min.v&&en.max&&en.max.v?(en.min.v+en.max.v)/2:kc,lim=enm*0.10/4,ide=enm*0.05/4,pz=x=>zt>0?x/zt*100:0;
+   h+='<div class="nb nbk" data-nk="zuc" role="button" tabindex="0" title="Da dove vengono"><span>· zuccheri <i class="nbgo">›</i></span><span style="text-align:right"><b>'+fnum(zt)+'</b> g <small>· <span style="color:var(--leafd)">naturali '+fnum(nat)+'</span> · <span style="color:'+(fs>lim?"#e5534b":"#d9a400")+'">liberi '+fnum(fs)+'</span></small></span><span class="bar2 zstk"><i class="zn" style="width:'+pz(nat)+'%"></i><i class="zf" style="width:'+pz(fs)+'%"></i></span></div>';
+   h+=nbar("· liberi",fs,"g",null,lim,"(OMS, ideale ≤ "+fnum(ide)+" g)",0,"zucl")}
+  else h+=nbar("· zuccheri",T.zuc,"g",c1,c2,"",0,"zuc");
   [c1,c2]=pctR("grassi",T.grassi,9);h+=nbar("Grassi",T.grassi,"g",c1,c2,kc?"("+fnum(T.grassi*9/kc*100)+"% kcal)":"",0,"grassi");
   [c1,c2]=pctR("di cui saturi",T.saturi,9);h+=nbar("· saturi",T.saturi,"g",c1,c2,"",0,"saturi");
   let[a1,a2]=ab("fibre");h+=nbar("Fibre",T.fibre,"g",a1,a2,"",0,"fibre");
@@ -1692,20 +1696,35 @@ function nutriBars(T){let h="";const R=DIA.ref||{},g=k=>R[k]||{},peso=(g("peso c
    h+=nbar(l,T[key]+(k==="sodio"?0:it),u,m1,m2,legB12?"(coperta dall'integratore)":k!=="sodio"&&it?(k==="vitamina b12"&&it>=m1*10?"(coperta dall'integratore)":"(con l'integratore, +"+fnum(it,it<10?1:0)+" "+u+")"):"",d||0,key)});
   h+=(FBM?'<p class="sub" style="margin:8px 0 0"><a href="#" class="dinteg">Gestisci i tuoi integratori</a></p>':"")+'</div></details>'
  return h}
+// zuccheri liberi (OMS: aggiunti + miele, sciroppi, succhi). Le tabelle danno solo i totali: quota stimata dal tipo di alimento, correggibile in Alimenti
+function freeFrac(f,auto){if(!f)return 0;if(!auto&&f.lib!=null&&f.lib!=="")return num(f.lib)/100;
+ const n=" "+norm([f.n,...(f.syn||[])].join(" "))+" ";
+ if(/senza zuccher|non zuccherat|zero zucchero|unsweet/.test(n))return 0;
+ if(/ (zucchero|zuccheri|miele|sciropp|melassa|malto|agave|glucosio|fruttosio|destrosio|saccarosio|caramell|succo|succhi|spremut|nettare|centrifugat|bibita|aranciata|cola |tonica)/.test(n))return 1;
+ if(/ (marmellat|confettur|composta|crema spalmabile|nutella|cioccolat|biscott|frollin|wafer|merendin|torta|crostat|plumcake|brioche|cornett|croissant|dolce |dolci |gelato|sorbett|budino|caramelle|pan di spagna|panettone|pandoro|colomba|gelatina|ghiacciol|granola|corn flakes|cereali da colazione|barrett|pralin|torrone|meringh)/.test(n))return 0.9;
+ if(/ (fette biscottate|ketchup|salsa barbecue|glassa|yogurt|bevanda di|bevanda vegetale|latte di soia|latte di riso|latte di avena|latte di mandorl|muesli|cracker|grissin|pane in cassetta|piadin)/.test(n))return 0.7;
+ if(/ (pane|focacc|pizza)/.test(n))return 0.3;
+ if(f.ean&&num(f.v&&f.v.zuc)>3)return 0.7;
+ return 0}
+function mealFreeSug(r){const zt=num(r[6])||0;const pd=parseDesc(r[2]);let est=0,estF=0;const ing=[];
+ pd.rows.forEach(x=>{const f=matchFood(x.n),g=f?gramsOf(x.q,x.u,f):null;if(!f||g==null||!f.v)return;const z=(num(f.v.zuc)||0)*g/100,fr=z*freeFrac(f);est+=z;estF+=fr;ing.push({n:x.n,z,fr})});
+ if(!zt)return{tot:0,free:0,ing};
+ if(!est){const f=matchFood(String(r[2]||"").split(":")[0]);return{tot:zt,free:zt*(f?freeFrac(f):0),ing}}
+ return{tot:zt,free:zt*Math.min(1,estF/est),ing}}
 // da dove vengono i nutrienti del giorno: pasto per pasto e, dentro, gli ingredienti (stima dalla tabella Alimenti)
-function openNutSrc(key,rows){const i=DK.indexOf(key);if(i<0)return;
+function openNutSrc(key,rows){const isL=key==="zucl";if(isL)key="zuc";const i=DK.indexOf(key);if(i<0)return;
  const nm={kcal:["Calorie","kcal",0],prot:["Proteine","g",1],carb:["Carboidrati","g",1],zuc:["Zuccheri","g",1],grassi:["Grassi","g",1],saturi:["Grassi saturi","g",1],fibre:["Fibre","g",1],sodio:["Sodio","mg",0],potassio:["Potassio","mg",0],calcio:["Calcio","mg",0],ferro:["Ferro","mg",1],magnesio:["Magnesio","mg",0],vitC:["Vitamina C","mg",0],vitD:["Vitamina D","µg",1],b12:["Vitamina B12","µg",1]}[key];
- const [lbl,u,d]=nm,refk={sodio:"sodio",potassio:"potassio",calcio:"calcio",ferro:"ferro",magnesio:"magnesio",vitC:"vitamina c",vitD:"vitamina d",b12:"vitamina b12"}[key];
+ const [lbl0,u,d]=nm,lbl=isL?"Zuccheri liberi":lbl0,refk={sodio:"sodio",potassio:"potassio",calcio:"calcio",ferro:"ferro",magnesio:"magnesio",vitC:"vitamina c",vitD:"vitamina d",b12:"vitamina b12"}[key];
  const integ=refk&&key!=="sodio"?num(((DIA.ref||{})[refk]||{}).integ)||0:0;
- const M=rows.map(r=>{const v=num(r[3+i])||0;const pd=parseDesc(r[2]);let est=0,ok=0;
-  const ing=pd.rows.map(x=>{const f=matchFood(x.n),g=f?gramsOf(x.q,x.u,f):null;if(!f||g==null||!f.v)return{n:x.n,q:x.q,u:x.u,v:null};const vv=(num(f.v[key])||0)*g/100;est+=vv;ok++;return{n:x.n,q:x.q,u:x.u,v:vv}});
+ const M=rows.map(r=>{let v=num(r[3+i])||0;if(isL)v=mealFreeSug(r).free;const pd=parseDesc(r[2]);let est=0,ok=0;
+  const ing=pd.rows.map(x=>{const f=matchFood(x.n),g=f?gramsOf(x.q,x.u,f):null;if(!f||g==null||!f.v)return{n:x.n,q:x.q,u:x.u,v:null};let vv=(num(f.v[key])||0)*g/100;const fr=key==="zuc"?vv*freeFrac(f):0;if(isL)vv=fr;est+=vv;ok++;return{n:x.n,q:x.q,u:x.u,v:vv,fr:isL?0:fr}});
   return{pa:r[1],desc:r[2]||"",v,ing,est,ok}}).filter(m=>m.v>0||m.ing.some(x=>x.v>0)).sort((a,b)=>b.v-a.v);
  const tot=M.reduce((a,m)=>a+m.v,0)+integ,pc=x=>tot>0?Math.round(x/tot*100):0;
  let h='<h2>Da dove vengono: '+esc(lbl)+'</h2><p class="sub">'+esc(new Date(parseYmd(DIA.day)).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"}))+' · totale <b>'+fnum(tot,d)+' '+u+'</b></p>';
  if(!M.length&&!integ)h+='<p class="sub">Oggi nessun pasto ne contiene.</p>';
  M.forEach(m=>{h+='<div class="nsrc"><div class="nsh"><b>'+esc(m.pa)+'</b><span><b>'+fnum(m.v,d)+' '+u+'</b> <small>'+pc(m.v)+'%</small></span></div><span class="bar2"><i style="width:'+Math.max(2,pc(m.v))+'%"></i></span>';
   const L=m.ing.filter(x=>x.v!=null&&x.v>=(d?0.05:0.5)).sort((a,b)=>b.v-a.v),miss=m.ing.filter(x=>x.v==null);
-  if(L.length){h+='<div class="nsi">'+L.map(x=>'<div><span>'+esc(x.n)+(x.q?' <small>'+esc(fnum(num(x.q),1)+" "+x.u)+'</small>':'')+'</span><span>'+fnum(x.v,d)+' '+u+'</span></div>').join("")+'</div>';
+  if(L.length){h+='<div class="nsi">'+L.map(x=>'<div><span>'+esc(x.n)+(x.q?' <small>'+esc(fnum(num(x.q),1)+" "+x.u)+'</small>':'')+'</span><span>'+fnum(x.v,d)+' '+u+(x.fr>=0.05?' <small style="color:#d9a400">· liberi '+fnum(x.fr,1)+'</small>':'')+'</span></div>').join("")+'</div>';
    if(miss.length||Math.abs(m.est-m.v)>Math.max(m.v*0.15,d?1:10))h+='<small class="nsn">Ingredienti stimati dalla tabella Alimenti'+(miss.length?'; non trovati: '+esc(miss.map(x=>x.n).join(", ")):'')+'. Il totale del pasto è quello del diario.</small>'}
   else h+='<small class="nsn">'+esc(m.desc)+'</small>';
   h+='</div>'});
@@ -1738,7 +1757,7 @@ function drawDiario(){[...document.querySelectorAll("#dmode button")].forEach(b=
  let h='<div class="dtot"><div><span class="dkc">'+fnum(kc)+' kcal</span> <small style="color:var(--mut)">'+(rows.length?rows.length+(rows.length===1?" pasto":" pasti"):"nessun pasto")+' · '+esc(new Date(parseYmd(DIA.day)).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"}))+'</small></div>';
  {const b=burnOf(parseYmd(DIA.day)),isT=DIA.day===ymd(new Date());if(b&&b.src==="garmin"){const bil=kc-b.v;h+='<div style="margin:6px 0 2px;font-size:15px">🔥 Bruciate (Garmin'+(isT?", fino ad ora":"")+'): <b>'+fnum(b.v)+' kcal</b>'+(b.act!=null?' <small style="color:var(--mut)">di cui '+fnum(b.act)+' in movimento</small>':"")+(rows.length?'<br>Bilancio: <b style="color:'+(bil>0?"var(--tom)":"var(--leafd)")+'">'+(bil>0?"+":"−")+fnum(Math.abs(bil))+' kcal</b> <small style="color:var(--mut)">'+(bil>0?"più di quanto bruciato":"meno di quanto bruciato")+'</small>':"")+'</div>'}
   else if(FBM&&window.FB&&window.FB.garminHas&&!window.FB.garminHas()&&!localStorage.getItem("gnohint"))h+='<div style="margin:6px 0 2px"><small style="color:var(--mut)">Hai un orologio Garmin? <a href="#" class="glink">Collegalo</a> per vedere le calorie bruciate. <a href="#" class="gno">Non mi interessa</a></small></div>'}
- if(rows.length)h+=nutriBars(T);
+ if(rows.length)h+=nutriBars(T,rows);
  h+='</div>';
  if(OWNER!==false){const have=new Set(rows.map(r=>r[1]));h+='<div style="margin:0 0 12px"><small style="color:var(--mut)">Aggiungi un pasto, anche se hai mangiato fuori:</small><div class="filt dfree" style="margin-top:6px">'+PORD.map(pp=>'<button type="button" data-free="'+esc(pp)+'"'+(have.has(pp)?' class="has" title="Già nel diario: tocca per aggiungere altro"':'')+'>'+esc(pp)+'</button>').join("")+'</div></div>'}
  h+=rows.length?rows.map((r,i)=>'<div class="mcard"><h3><span>'+esc(r[1])+'</span><span>'+fnum(num(r[3]))+' kcal</span></h3><div style="font-size:14px">'+esc(r[2]||"")+'</div><small style="color:var(--mut)">P '+fnum(num(r[4]),1)+' g · C '+fnum(num(r[5]),1)+' g · G '+fnum(num(r[7]),1)+' g · Fibre '+fnum(num(r[9]),1)+' g</small>'+(r[18]?'<small style="color:var(--mut)">Note: '+esc(r[18])+'</small>':"")+(OWNER!==false?'<div style="margin-top:6px"><button type="button" class="btn" data-dm="'+i+'">Modifica ingredienti e quantità</button></div>':"")+'</div>').join(""):'<p class="sub">Per questo giorno non c\'è ancora niente nel diario. Usa i pulsanti qui sopra per aggiungere un pasto, oppure da Settimana › tocca il pasto › Invia al diario.</p>';
@@ -2159,6 +2178,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .nsh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nsh small{color:var(--mut)}
 .nsrc .bar2{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.nsrc .bar2 i{display:block;height:100%;background:var(--grad);border-radius:9px}
 .nsi{display:grid;gap:4px;font-size:14px}.nsi>div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:4px}.nsi small,.nsn{color:var(--mut)}
+.nb>span:first-child{white-space:nowrap}.zstk{display:flex!important}.zstk i{display:block;height:100%;border-radius:0!important}.zstk .zn{background:var(--leafd)!important}.zstk .zf{background:#d9a400!important}
 </style>
 </body>
 </html>
