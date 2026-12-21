@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612212002";
+window.APPV="202612212042";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612212002" defer></script>
+<script src="fb.js?v=202612212042" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1664,11 +1664,11 @@ async function loadDiario0(){
  try{const r=await call("get_values",{spreadsheetId:DIARIO,range:"Pasti!A1:S5000"});DIA.rows=(r.values||[]).slice(1).filter(x=>x[0]&&x[1]);DIA.t=Date.now();
   if(!DIA.ref){try{const q=await call("get_values",{spreadsheetId:DIARIO,range:"Riferimenti!A4:F40"});DIA.ref=parseRef(q.values||[])}catch(e){DIA.ref={}}}}
  finally{}}
-function nbar(lbl,val,unit,lo,hi,note,d){let st="",pct=100,tgt="";
+function nbar(lbl,val,unit,lo,hi,note,d,key){let st="",pct=100,tgt="";
  if(lo!=null&&hi!=null){tgt=fnum(lo,d)+"–"+fnum(hi,d)+" "+unit;pct=Math.min(100,val/hi*100);st=val<lo?"lo":val>hi?"hi":""}
  else if(lo!=null){tgt="min "+fnum(lo,d)+" "+unit;pct=Math.min(100,val/lo*100);st=val<lo?"lo":""}
  else if(hi!=null){tgt="max "+fnum(hi,d)+" "+unit;pct=Math.min(100,val/hi*100);st=val>hi?"hi":""}
- return'<div class="nb '+st+'"><span>'+esc(lbl)+'</span><span style="text-align:right"><b>'+fnum(val,d)+'</b> '+esc(unit)+(tgt?' <small>· '+esc(tgt)+'</small>':"")+(note?' <small>'+esc(note)+'</small>':"")+'</span><span class="bar2"><i style="width:'+Math.max(2,pct)+'%"></i></span></div>'}
+ return'<div class="nb '+st+(key?' nbk" data-nk="'+key+'" role="button" tabindex="0" title="Da dove vengono"':'"')+'><span>'+esc(lbl)+(key?' <i class="nbgo">›</i>':'')+'</span><span style="text-align:right"><b>'+fnum(val,d)+'</b> '+esc(unit)+(tgt?' <small>· '+esc(tgt)+'</small>':"")+(note?' <small>'+esc(note)+'</small>':"")+'</span><span class="bar2"><i style="width:'+Math.max(2,pct)+'%"></i></span></div>'}
 function renderDiario(){$("#dday").value=DIA.day;
  if(!mcp){$("#dbody").innerHTML='<p class="sub">Serve il collegamento a Google.</p>';return}
  if(!DIA.rows){$("#dbody").innerHTML='<p class="sub">Leggo il diario…</p>';loadDiario().then(renderDiario,e=>{$("#dbody").innerHTML='<p class="sub">Non riesco a leggere il diario adesso. Tocca Aggiorna per riprovare.</p>'});return}
@@ -1678,20 +1678,40 @@ function nutriBars(T){let h="";const R=DIA.ref||{},g=k=>R[k]||{},peso=(g("peso c
  const pctR=(k,grams,kcalPerG)=>{const x=g(k);return[x.min&&x.min.pct!=null?x.min.pct*kc/kcalPerG:null,x.max&&x.max.pct!=null?x.max.pct*kc/kcalPerG:null]};
  const ab=(k)=>{const x=g(k);return[x.min&&x.min.v!=null?x.min.v:null,x.max&&x.max.v!=null?x.max.v:null]};
  const pm=(g("proteine").min||{}).v,en=g("energia");
-  if(en.min&&en.min.v&&en.max&&en.max.v){const mid=Math.round((en.min.v+en.max.v)/20)*10;h+=nbar("Calorie",kc,"kcal",en.min.v,en.max.v,"(fabbisogno ≈ "+mid+" kcal"+(kc?", "+(kc<=mid?"mancano "+Math.round(mid-kc):"oltre di "+Math.round(kc-mid)):"")+")",0)}
-  h+=nbar("Proteine",T.prot,"g",pm&&peso?pm*peso:null,null,"",0);
-  let[c1,c2]=pctR("carboidrati",T.carb,4);h+=nbar("Carboidrati",T.carb,"g",c1,c2,kc?"("+fnum(T.carb*4/kc*100)+"% kcal)":"",0);
-  [c1,c2]=pctR("di cui zuccheri",T.zuc,4);h+=nbar("· zuccheri",T.zuc,"g",c1,c2,"",0);
-  [c1,c2]=pctR("grassi",T.grassi,9);h+=nbar("Grassi",T.grassi,"g",c1,c2,kc?"("+fnum(T.grassi*9/kc*100)+"% kcal)":"",0);
-  [c1,c2]=pctR("di cui saturi",T.saturi,9);h+=nbar("· saturi",T.saturi,"g",c1,c2,"",0);
-  let[a1,a2]=ab("fibre");h+=nbar("Fibre",T.fibre,"g",a1,a2,"",0);
+  if(en.min&&en.min.v&&en.max&&en.max.v){const mid=Math.round((en.min.v+en.max.v)/20)*10;h+=nbar("Calorie",kc,"kcal",en.min.v,en.max.v,"(fabbisogno ≈ "+mid+" kcal"+(kc?", "+(kc<=mid?"mancano "+Math.round(mid-kc):"oltre di "+Math.round(kc-mid)):"")+")",0,"kcal")}
+  h+=nbar("Proteine",T.prot,"g",pm&&peso?pm*peso:null,null,"",0,"prot");
+  let[c1,c2]=pctR("carboidrati",T.carb,4);h+=nbar("Carboidrati",T.carb,"g",c1,c2,kc?"("+fnum(T.carb*4/kc*100)+"% kcal)":"",0,"carb");
+  [c1,c2]=pctR("di cui zuccheri",T.zuc,4);h+=nbar("· zuccheri",T.zuc,"g",c1,c2,"",0,"zuc");
+  [c1,c2]=pctR("grassi",T.grassi,9);h+=nbar("Grassi",T.grassi,"g",c1,c2,kc?"("+fnum(T.grassi*9/kc*100)+"% kcal)":"",0,"grassi");
+  [c1,c2]=pctR("di cui saturi",T.saturi,9);h+=nbar("· saturi",T.saturi,"g",c1,c2,"",0,"saturi");
+  let[a1,a2]=ab("fibre");h+=nbar("Fibre",T.fibre,"g",a1,a2,"",0,"fibre");
   h+='<details><summary style="cursor:pointer;color:var(--leafd);font-weight:600">Minerali e vitamine</summary><div style="display:grid;gap:10px;margin-top:10px">';
   [["sodio","Sodio","mg"],["potassio","Potassio","mg"],["calcio","Calcio","mg"],["ferro","Ferro","mg",1],["magnesio","Magnesio","mg"],["vitamina c","Vitamina C","mg"],["vitamina d","Vitamina D","µg",1],["vitamina b12","Vitamina B12","µg",1]].forEach(([k,l,u,d])=>{
    const key={"vitamina c":"vitC","vitamina d":"vitD","vitamina b12":"b12"}[k]||k,[m1,m2]=ab(k),it=g(k).integ||0;
    const legB12=k==="vitamina b12"&&!it&&(g(k).integRaw==null||g(k).integRaw==="");
-   h+=nbar(l,T[key]+(k==="sodio"?0:it),u,m1,m2,legB12?"(coperta dall'integratore)":k!=="sodio"&&it?(k==="vitamina b12"&&it>=m1*10?"(coperta dall'integratore)":"(con l'integratore, +"+fnum(it,it<10?1:0)+" "+u+")"):"",d||0)});
+   h+=nbar(l,T[key]+(k==="sodio"?0:it),u,m1,m2,legB12?"(coperta dall'integratore)":k!=="sodio"&&it?(k==="vitamina b12"&&it>=m1*10?"(coperta dall'integratore)":"(con l'integratore, +"+fnum(it,it<10?1:0)+" "+u+")"):"",d||0,key)});
   h+=(FBM?'<p class="sub" style="margin:8px 0 0"><a href="#" class="dinteg">Gestisci i tuoi integratori</a></p>':"")+'</div></details>'
  return h}
+// da dove vengono i nutrienti del giorno: pasto per pasto e, dentro, gli ingredienti (stima dalla tabella Alimenti)
+function openNutSrc(key,rows){const i=DK.indexOf(key);if(i<0)return;
+ const nm={kcal:["Calorie","kcal",0],prot:["Proteine","g",1],carb:["Carboidrati","g",1],zuc:["Zuccheri","g",1],grassi:["Grassi","g",1],saturi:["Grassi saturi","g",1],fibre:["Fibre","g",1],sodio:["Sodio","mg",0],potassio:["Potassio","mg",0],calcio:["Calcio","mg",0],ferro:["Ferro","mg",1],magnesio:["Magnesio","mg",0],vitC:["Vitamina C","mg",0],vitD:["Vitamina D","µg",1],b12:["Vitamina B12","µg",1]}[key];
+ const [lbl,u,d]=nm,refk={sodio:"sodio",potassio:"potassio",calcio:"calcio",ferro:"ferro",magnesio:"magnesio",vitC:"vitamina c",vitD:"vitamina d",b12:"vitamina b12"}[key];
+ const integ=refk&&key!=="sodio"?num(((DIA.ref||{})[refk]||{}).integ)||0:0;
+ const M=rows.map(r=>{const v=num(r[3+i])||0;const pd=parseDesc(r[2]);let est=0,ok=0;
+  const ing=pd.rows.map(x=>{const f=matchFood(x.n),g=f?gramsOf(x.q,x.u,f):null;if(!f||g==null||!f.v)return{n:x.n,q:x.q,u:x.u,v:null};const vv=(num(f.v[key])||0)*g/100;est+=vv;ok++;return{n:x.n,q:x.q,u:x.u,v:vv}});
+  return{pa:r[1],desc:r[2]||"",v,ing,est,ok}}).filter(m=>m.v>0||m.ing.some(x=>x.v>0)).sort((a,b)=>b.v-a.v);
+ const tot=M.reduce((a,m)=>a+m.v,0)+integ,pc=x=>tot>0?Math.round(x/tot*100):0;
+ let h='<h2>Da dove vengono: '+esc(lbl)+'</h2><p class="sub">'+esc(new Date(parseYmd(DIA.day)).toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"}))+' · totale <b>'+fnum(tot,d)+' '+u+'</b></p>';
+ if(!M.length&&!integ)h+='<p class="sub">Oggi nessun pasto ne contiene.</p>';
+ M.forEach(m=>{h+='<div class="nsrc"><div class="nsh"><b>'+esc(m.pa)+'</b><span><b>'+fnum(m.v,d)+' '+u+'</b> <small>'+pc(m.v)+'%</small></span></div><span class="bar2"><i style="width:'+Math.max(2,pc(m.v))+'%"></i></span>';
+  const L=m.ing.filter(x=>x.v!=null&&x.v>=(d?0.05:0.5)).sort((a,b)=>b.v-a.v),miss=m.ing.filter(x=>x.v==null);
+  if(L.length){h+='<div class="nsi">'+L.map(x=>'<div><span>'+esc(x.n)+(x.q?' <small>'+esc(fnum(num(x.q),1)+" "+x.u)+'</small>':'')+'</span><span>'+fnum(x.v,d)+' '+u+'</span></div>').join("")+'</div>';
+   if(miss.length||Math.abs(m.est-m.v)>Math.max(m.v*0.15,d?1:10))h+='<small class="nsn">Ingredienti stimati dalla tabella Alimenti'+(miss.length?'; non trovati: '+esc(miss.map(x=>x.n).join(", ")):'')+'. Il totale del pasto è quello del diario.</small>'}
+  else h+='<small class="nsn">'+esc(m.desc)+'</small>';
+  h+='</div>'});
+ if(integ)h+='<div class="nsrc"><div class="nsh"><b>Integratori</b><span><b>'+fnum(integ,1)+' '+u+'</b> <small>'+pc(integ)+'%</small></span></div><span class="bar2"><i style="width:'+Math.max(2,pc(integ))+'%"></i></span></div>';
+ h+='<div class="acts"><span></span><button class="btn pri" id="pclose">Chiudi</button></div>';
+ $("#sh").innerHTML=h;openOv();$("#pclose").onclick=closeOv}
 function dayTot(ds){const T={};DK.forEach(k=>T[k]=0);const rows=DIA.rows.filter(r=>r[0]===ds);rows.forEach(r=>DK.forEach((k,i)=>T[k]+=num(r[3+i])||0));return{T,n:rows.length}}
 function drawPeriod(){const d0=parseYmd(DIA.day);let days=[],title;
  if(DIA.mode==="s"){const m=monday(d0);for(let i=0;i<7;i++)days.push(addDays(m,i));title="Settimana "+days[0].toLocaleDateString("it-IT",{day:"numeric",month:"short"})+" – "+days[6].toLocaleDateString("it-IT",{day:"numeric",month:"short",year:"numeric"})}
@@ -1723,7 +1743,7 @@ function drawDiario(){[...document.querySelectorAll("#dmode button")].forEach(b=
  if(OWNER!==false){const have=new Set(rows.map(r=>r[1]));h+='<div style="margin:0 0 12px"><small style="color:var(--mut)">Aggiungi un pasto, anche se hai mangiato fuori:</small><div class="filt dfree" style="margin-top:6px">'+PORD.map(pp=>'<button type="button" data-free="'+esc(pp)+'"'+(have.has(pp)?' class="has" title="Già nel diario: tocca per aggiungere altro"':'')+'>'+esc(pp)+'</button>').join("")+'</div></div>'}
  h+=rows.length?rows.map((r,i)=>'<div class="mcard"><h3><span>'+esc(r[1])+'</span><span>'+fnum(num(r[3]))+' kcal</span></h3><div style="font-size:14px">'+esc(r[2]||"")+'</div><small style="color:var(--mut)">P '+fnum(num(r[4]),1)+' g · C '+fnum(num(r[5]),1)+' g · G '+fnum(num(r[7]),1)+' g · Fibre '+fnum(num(r[9]),1)+' g</small>'+(r[18]?'<small style="color:var(--mut)">Note: '+esc(r[18])+'</small>':"")+(OWNER!==false?'<div style="margin-top:6px"><button type="button" class="btn" data-dm="'+i+'">Modifica ingredienti e quantità</button></div>':"")+'</div>').join(""):'<p class="sub">Per questo giorno non c\'è ancora niente nel diario. Usa i pulsanti qui sopra per aggiungere un pasto, oppure da Settimana › tocca il pasto › Invia al diario.</p>';
  $("#dbody").innerHTML=h;
- $("#dbody").onclick=async e=>{const b=e.target.closest("[data-dm]");if(!b){const fb=e.target.closest("[data-free]");if(fb){const gg=GIORNI[(parseYmd(DIA.day).getDay()+6)%7];openDiario(gg,fb.dataset.free,{nome:"",pid:"",free:true,date:DIA.day})}return}const r=rows[+b.dataset.dm];b.disabled=true;b.textContent="Carico…";let rec=null;
+ $("#dbody").onclick=async e=>{const nk=e.target.closest("[data-nk]");if(nk){openNutSrc(nk.dataset.nk,rows);return}const b=e.target.closest("[data-dm]");if(!b){const fb=e.target.closest("[data-free]");if(fb){const gg=GIORNI[(parseYmd(DIA.day).getDay()+6)%7];openDiario(gg,fb.dataset.free,{nome:"",pid:"",free:true,date:DIA.day})}return}const r=rows[+b.dataset.dm];b.disabled=true;b.textContent="Carico…";let rec=null;
   try{const iv=await readInviati();const x=iv.find((y,k)=>k>0&&y[0]===r[0]&&y[1]===r[1]);if(x)rec=JSON.parse(x[3]||"null")}catch(err){}
   const pd=parseDesc(r[2]);if(!rec||!Array.isArray(rec.rows)||rec.rows.length<pd.rows.length)rec=Object.assign({dn:""},rec||{},{rows:pd.rows,dc:pd.dc||(rec&&rec.dc)});
   rec.dd=DIA.day;rec.dp=r[1];const nm=rec.nome||String(r[2]||"").split(/:|\s\+\s/)[0].trim()||r[1];const gg=GIORNI[(parseYmd(DIA.day).getDay()+6)%7];
@@ -2131,6 +2151,14 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .dfree button::before{content:"+";display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:999px;background:var(--accs);color:var(--acc);font-size:22px;font-weight:500;line-height:1}
 .dfree button.has::before{content:"✓";background:var(--grad);color:#fff;font-size:17px}
 .aibar{display:flex!important;flex-wrap:nowrap!important;gap:6px!important}.aibar>.btn{flex:1 1 0;min-width:0;min-height:40px!important;padding:0 8px!important;font-size:14px!important;white-space:nowrap;justify-content:center;display:flex!important;align-items:center}
+
+.nbk{cursor:pointer;border-radius:12px;margin:-4px -6px;padding:4px 6px!important}
+.nbk:active{background:var(--accs)}
+.nbgo{font-style:normal;color:var(--acc);font-weight:800;margin-left:2px}
+.nsrc{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 10px;box-shadow:var(--sh);display:grid;gap:8px}
+.nsh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.nsh small{color:var(--mut)}
+.nsrc .bar2{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden}.nsrc .bar2 i{display:block;height:100%;background:var(--grad);border-radius:9px}
+.nsi{display:grid;gap:4px;font-size:14px}.nsi>div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:4px}.nsi small,.nsn{color:var(--mut)}
 </style>
 </body>
 </html>
