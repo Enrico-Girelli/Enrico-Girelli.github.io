@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612212052";
+window.APPV="202612220609";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612212052" defer></script>
+<script src="fb.js?v=202612220609" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1575,7 +1575,7 @@ function gSleep(f){const sec=k=>gF(f,"sonno."+k);const dp=sec("deepSleepSeconds"
  return tot==null&&score==null?null:{h:tot==null?null:tot/3600,dp,li,re,aw,score}}
 function gIntWeek(d){const m=monday(parseYmd(d));let t=0,n=0;for(let x=new Date(m);ymd(x)<=d;x=addDays(x,1)){const f=GDATI[ymd(x)];if(!f)continue;const a=gF(f,"intensityMinutes.moderate"),b=gF(f,"intensityMinutes.vigorous");if(a!=null||b!=null){t+=(a||0)+2*(b||0);n++}}return n?t:null}
 function gDayCards(o,today){const f=o.f||{},g=GARM[o.k]||{},cards=[];
- if(g.tot){cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(g.tot)+'</div>'+(g.act!=null&&g.bmr!=null?gStack([{v:g.act,c:GC.act},{v:g.bmr,c:GC.bmr}])+gKV('<b>'+fnum(g.act)+'</b>','<b>'+fnum(g.bmr)+'</b>')+gKV(gSm("Attive"),gSm(o.k===today?"A riposo, fino a ora":"A riposo")):"")+(o.k===today&&g.bmrFull?'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div style="font-weight:600">Previsione a fine giornata</div><div class="gbig" style="font-size:24px">≈ '+fnum(Math.round(g.bmrFull+(g.act||0)))+' kcal</div>'+gSm(fnum(g.bmrFull)+" a riposo per tutta la giornata (come ieri) + "+fnum(g.act||0)+" attive fatte finora. Sale man mano che ti muovi.")+'</div>':"")+(o.k===today?'<div style="margin-top:6px">'+gSm("Oggi Garmin manda i dati fino all\'ultima sincronizzazione dell\'orologio.")+'</div>':""),1))}
+ if(g.tot){cards.push(gCard("🔥","Calorie bruciate",'<div class="gbig">'+fnum(g.tot)+'</div>'+(g.act!=null&&g.bmr!=null?gStack([{v:g.act,c:GC.act},{v:g.bmr,c:GC.bmr}])+gKV('<b>'+fnum(g.act)+'</b>','<b>'+fnum(g.bmr)+'</b>')+gKV(gSm("Attive"),gSm(o.k===today?"A riposo, fino a ora":"A riposo")):"")+(o.k===today&&g.bmrFull?'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div style="font-weight:600">Previsione a fine giornata</div><div class="gbig" style="font-size:24px">≈ '+fnum(Math.round(g.bmrFull+(g.act||0)))+' kcal</div>'+gSm(fnum(g.bmrFull)+" a riposo per tutta la giornata ("+(g.bmrFix?"calcolato sul peso nuovo":"come ieri")+") + "+fnum(g.act||0)+" attive fatte finora. Sale man mano che ti muovi.")+'</div>':"")+(o.k===today?'<div style="margin-top:6px">'+gSm("Oggi Garmin manda i dati fino all\'ultima sincronizzazione dell\'orologio.")+'</div>':""),1))}
  const st=o.steps,sg=gF(f,"movement.steps.goal");if(st!=null)cards.push(gCard("👟","Passi",(sg?gRing(st,sg,GC.steps,fnum(st),"obiettivo "+fnum(sg)):'<div class="gbig">'+fnum(st)+'</div>')+(o.dist!=null?'<div style="text-align:'+(sg?"center":"left")+';margin-top:4px">'+gSm(fnum(o.dist,1)+" km")+'</div>':"")));
  const fl=o.floors,fg=gF(f,"movement.floorsAscended.goal");if(fl!=null)cards.push(gCard("🪜","Piani saliti",(fg?gRing(fl,fg,GC.steps,fnum(fl),"obiettivo "+fnum(fg)):'<div class="gbig">'+fnum(fl)+'</div>')+(gF(f,"movement.floorsDescended.value")!=null?gSm("scesi "+fnum(gF(f,"movement.floorsDescended.value"))):"")));
  const iw=gIntWeek(o.k);if(o.int!=null||iw!=null)cards.push(gCard("⚡","Minuti di intensità",gRing(iw||0,150,GC.tot,fnum(iw||0),"da lunedì, su 150 (OMS)")+'<div style="text-align:center;margin-top:4px">'+gSm("oggi "+fnum(o.int||0)+" min")+'</div>'));
@@ -1647,7 +1647,10 @@ async function loadGarmin(){try{const r=await call("get_values",{spreadsheetId:D
   // oggi: Garmin Connect ha le calorie a riposo solo fino all'ultima sincronizzazione dell'orologio, mentre il sito le calcola fino a quest'ora.
   // Faccio come il sito: calorie a riposo di una giornata intera (media degli ultimi giorni) × la parte di giornata già passata
   // calorie a riposo di una giornata intera = quelle dell'ultimo giorno completo (Garmin le cambia solo se cambiano peso o profilo)
-  const now=new Date(),td=ymd(now),bs=Object.keys(m).filter(d=>d<td&&m[d].bmr>0).sort().slice(-1).map(d=>m[d].bmr);
+  // valore a riposo della giornata fissato a mano solo per oggi (peso cambiato su Garmin: 520 kcal alle 06:06 → 2046); dal giorno dopo torna al valore di ieri
+  const BMR_FIX={"2026-12-22":2046};
+  const now=new Date(),td=ymd(now);let bs=Object.keys(m).filter(d=>d<td&&m[d].bmr>0).sort().slice(-1).map(d=>m[d].bmr);if(BMR_FIX[td])bs=[BMR_FIX[td]];
+  if(m[td])m[td].bmrFix=!!BMR_FIX[td];
   const as=Object.keys(m).filter(d=>d<td&&m[d].act!=null).sort().slice(-7).map(d=>m[d].act).sort((a,b)=>a-b);
   if(m[td]&&bs.length){m[td].bmrFull=bs[Math.floor(bs.length/2)];m[td].actTyp=as.length?as[Math.floor(as.length/2)]:null}
   if(m[td]&&m[td].act!=null&&bs.length){const full=bs[Math.floor(bs.length/2)],sofar=Math.round(full*(now.getHours()*60+now.getMinutes())/1440);if(!(m[td].bmr>=sofar-full/24)){m[td].bmr=sofar;m[td].tot=m[td].act+sofar}}
