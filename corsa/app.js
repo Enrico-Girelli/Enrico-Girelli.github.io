@@ -324,6 +324,8 @@ const titoloOb = o => o.tipo === "migliora" ? "Migliorare " + (distScelte(o).map
 const macroDi = lun => S.piano && (S.piano.macro || []).find(w => w.inizio === lun);
 const firmaPiano = () => JSON.stringify({ o: Object.assign({}, S.obiettivo, { note: "" }), r: S.regole, v: [S.atleta.kmMin, S.atleta.kmMax, S.atleta.kmPicco, S.atleta.note] });
 const kmExtra = s => (s.extra || []).reduce((t, x) => t + (Number(x.km) || 0), 0);
+// km fatti: quelli di Garmin quando ci sono, altrimenti quelli in programma dei giorni segnati come fatti
+const kmFatti = lun => { let t = 0; for (let i = 0; i < 7; i++) { const d = C.add(lun, i); if (d > oggi()) break; const s = sed(d), g = ((S.garmin && S.garmin.att && S.garmin.att[d]) || []).filter(a => isCorsaG(a.tipo)); if (g.length) t += g.reduce((x, a) => x + (a.km || 0), 0); else { if (s.fatto) t += C.kmSeduta(s); t += (s.extra || []).filter(x => x.fatto).reduce((x, e) => x + (Number(e.km) || 0), 0); } } return C.rhu(t, 1); };
 const kmSett = lun => { let t = 0; for (let i = 0; i < 7; i++) { const s = sed(C.add(lun, i)); t += C.kmSeduta(s) + kmExtra(s); } return C.rhu(t, 1); };
 const extraTxt = x => [x.quando, x.tipo, x.km ? C.km(Number(x.km)) + " km" : "", x.durata, x.note].filter(Boolean).join(" · ");
 
@@ -860,7 +862,7 @@ function renderWeeks() {
   <div class="wk"><button id="wprev" aria-label="Settimana precedente" ${i ? "" : "disabled"}>‹</button>
     <b>Settimana ${i + 1} di ${ws.length}<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b>
     <button id="wnext" aria-label="Settimana successiva" ${i < ws.length - 1 ? "" : "disabled"}>›</button></div>
-  <div class="wsum"><div class="tile"><small>Km settimana</small><b>${C.km(km)}</b>${mw && mw.km ? `<small>previsti ${C.km(C.parseNum(mw.km))}</small>` : ""}</div>
+  <div class="wsum"><div class="tile"><small>Km in programma</small><b>${C.km(km)}</b><small>fatti ${C.km(kmFatti(lun))}${lun <= oggi() && C.add(lun, 6) >= oggi() ? " finora" : ""}</small>${mw && mw.km && Math.abs(C.parseNum(mw.km) - km) >= 0.5 ? `<small>obiettivo della fase ${C.km(C.parseNum(mw.km))}</small>` : ""}</div>
     <div class="tile wide"><small>${mw ? esc(mw.fase || "") + (mw.scarico ? " · scarico" : "") : "Settimana"}</small><span>${mw && mw.tema ? esc(mw.tema) : ""}</span></div></div>
   ${inPrep ? `<div class="banner">L'IA sta ancora preparando questa settimana.</div>` : ""}
   ${av.length ? `<div class="banner">${av.map(x => esc(x)).join("<br>")}</div>` : ""}
