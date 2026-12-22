@@ -862,7 +862,7 @@ function renderWeeks() {
   <div class="wk"><button id="wprev" aria-label="Settimana precedente" ${i ? "" : "disabled"}>‹</button>
     <b>Settimana ${i + 1} di ${ws.length}<small>${dLung(lun)} – ${dLung(C.add(lun, 6))}</small></b>
     <button id="wnext" aria-label="Settimana successiva" ${i < ws.length - 1 ? "" : "disabled"}>›</button></div>
-  <div class="wsum"><div class="tile"><small>Km in programma</small><b>${C.km(km)}</b><small>fatti ${C.km(kmFatti(lun))}${lun <= oggi() && C.add(lun, 6) >= oggi() ? " finora" : ""}</small>${mw && mw.km && Math.abs(C.parseNum(mw.km) - km) >= 0.5 ? `<small>obiettivo della fase ${C.km(C.parseNum(mw.km))}</small>` : ""}</div>
+  <div class="wsum"><div class="tile"><small>Km previsti</small><b>${C.km(km)}</b></div>
     <div class="tile wide"><small>${mw ? esc(mw.fase || "") + (mw.scarico ? " · scarico" : "") : "Settimana"}</small><span>${mw && mw.tema ? esc(mw.tema) : ""}</span></div></div>
   ${inPrep ? `<div class="banner">L'IA sta ancora preparando questa settimana.</div>` : ""}
   ${av.length ? `<div class="banner">${av.map(x => esc(x)).join("<br>")}</div>` : ""}
