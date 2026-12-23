@@ -621,6 +621,7 @@ function pBlocchi(m) {
   <section class="card"><h2>Da Kinomap</h2>
     <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però caricare uno screenshot dell'allenamento: legge sia l'elenco dei segmenti sia il grafico a barre velocità/tempo (con gli assi numerati): le barre vengono misurate al pixel. Se nello screenshot c'è la durata totale, l'app controlla che la somma torni; se non c'è, scrivila tu nel campo \"Durata totale\" sopra.</p>
     <div class="bar"><button class="btn pri" id="kimg">Carica screenshot</button><input type="file" id="kfile" accept="image/*" hidden></div>
+    <label class="chk"><input type="checkbox" id="kint" ${B.velInt === false ? "" : "checked"}> Nei grafici, velocità a km/h interi (il mio editor usa solo valori tondi)</label>
     <p class="sub">Oppure incolla i segmenti, uno per riga (es. "5:00 11,2" oppure "3x 3:00 15 km/h"):</p>
     <textarea id="ktxt" rows="4" placeholder="10:00 11,2&#10;5x 3:00 15,0&#10;5x 1:30 10,5&#10;10:00 11,2"></textarea>
     <div class="bar"><button class="btn" id="kpaste">Metti nei blocchi</button></div>
@@ -655,6 +656,7 @@ function pBlocchi(m) {
     metti(righe, "testo");
   };
   $("#kimg").onclick = () => $("#kfile").click();
+  $("#kint").onchange = e => { B.velInt = e.target.checked; save(); };
   $("#kfile").onchange = async e => {
     const f = e.target.files[0]; if (!f) return; if (!gkey) return askKey();
     $("#kres").textContent = "Leggo lo screenshot...";
@@ -689,11 +691,12 @@ Rispondi SOLO con JSON: {"totale":"m:ss o h:mm:ss o vuoto","segmenti":[{"nome":"
       const nSeg = (o.segmenti || []).filter(r => durSec(r.dur) && velKmh(r.vel)).length;
       if (px && px.length && nSeg < 2) {
         const vmax = Math.max(...px.map(x => x.v)), vmin = Math.min(...px.map(x => x.v));
+        if (B.velInt !== false) px.forEach(x => { x.v = Math.round(x.v); });
         const nome = (x, i) => i === 0 && x.rip === 1 && x.sec >= 180 ? "Riscaldamento" : i === px.length - 1 && x.rip === 1 && x.sec >= 180 ? "Defaticamento" : x.v >= vmax - 0.3 && vmax - vmin > 2 ? (x.sec <= 30 ? "Allungo" : "Veloce") : "Recupero";
         const tot = px.reduce((s2, x) => s2 + x.sec * x.rip, 0);
         if (!o.totale) B.durTot = C.dur(tot);
         metti(px.map((x, i) => ({ nome: nome(x, i), dur: C.dur(x.sec), vel: C.num1(x.v), rip: x.rip })), "grafico");
-        setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Letto dal grafico misurando le barre: durate arrotondate a 5 secondi, velocità al decimo (precisione circa ±0,2 km/h). Totale " + C.dur(tot) + "."; }, 50);
+        setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Letto dal grafico misurando le barre: durate arrotondate a 5 secondi, velocità " + (B.velInt !== false ? "a km/h interi" : "al decimo (precisione circa ±0,3 km/h)") + ". Totale " + C.dur(tot) + "."; }, 50);
       } else {
         metti(o.segmenti || [], "screenshot"); if (o.dubbi) setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Dubbi dell'IA: " + String(o.dubbi).slice(0, 300); }, 50);
       }
