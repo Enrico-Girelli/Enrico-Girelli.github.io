@@ -498,6 +498,94 @@ function pConfronto(m) {
   const o = $("tr.ora"); if (o) setTimeout(() => o.scrollIntoView({ block: "center" }), 50);
 }
 
+// ---------------- lettura dei grafici a barre velocità/tempo ----------------
+// Legge un grafico a barre velocità/tempo (Kinomap e simili) dai pixel: barre colorate, righe della griglia e tacche dell'asse x.
+// Regge screenshot ridimensionati e JPEG (bordi sfumati). La scala (valori delle etichette) la dà chi chiama.
+function analizzaGrafico(img) {
+  const { width: W, height: H, data: D } = img;
+  const P = (x, y) => { const i = (y * W + x) * 4; return [D[i], D[i + 1], D[i + 2]]; };
+  const satC = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx > 110 && (mx - mn) / mx > 0.33; };
+  const sat = (x, y) => satC(P(x, y));
+  const grigio = (x, y) => { const c = P(x, y), mx = Math.max(...c), mn = Math.min(...c); return mx - mn < 30 && mx < 248 && mx > 100; };
+  const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const gruppi = v => { const o = []; let g = []; v.forEach(x => { if (g.length && x - g[g.length - 1] > 2) { o.push(g); g = []; } g.push(x); }); if (g.length) o.push(g); return o.map(q => q.reduce((s, x) => s + x, 0) / q.length); };
+  // base delle barre: la riga più in basso della prima corsa colorata dall'alto, la più comune tra le colonne
+  const cnt = {};
+  for (let x = 0; x < W; x++) { let y = 0; while (y < H && !sat(x, y)) y++; if (y >= H) continue; let n = 0; while (y < H && sat(x, y)) { y++; n++; } if (n >= 3) cnt[y - 1] = (cnt[y - 1] || 0) + 1; }
+  const ks = Object.keys(cnt).map(Number); if (!ks.length) return null;
+  const base = ks.sort((a, b) => cnt[b] - cnt[a])[0]; if (cnt[base] < 20) return null;
+  // ogni colonna di barra: colore vicino alla base e cima dove il colore cambia
+  const col = new Array(W).fill(null);
+  for (let x = 0; x < W; x++) {
+    if (!sat(x, base - 1) || !sat(x, base - 2)) continue;
+    const c0 = P(x, base - 2); let y = base - 2; while (y > 0 && dist(P(x, y - 1), c0) < 70) y--;
+    if (base - y < 3) continue; col[x] = { c: c0, top: y };
+  }
+  const seg = []; let cur = null;
+  for (let x = 0; x < W; x++) {
+    const k = col[x]; if (!k) { if (cur) { seg.push(cur); cur = null; } continue; }
+    if (cur && dist(k.c, cur.c) < 110 && Math.abs(k.top - cur.tops[cur.tops.length - 1]) <= Math.max(3, 0.04 * (base - k.top))) { cur.x2 = x; cur.tops.push(k.top); cur.cs.push(k.c); if (cur.cs.length === 3) cur.c = k.c; continue; }
+    if (cur) seg.push(cur); cur = { x1: x, x2: x, c: k.c, tops: [k.top], cs: [k.c] };
+  }
+  if (cur) seg.push(cur);
+  // le colonne di passaggio (bordi sfumati) le riassorbo nei vicini
+  let s2 = seg.filter(q => q.x2 - q.x1 >= 1);
+  const larghezza = s2.length ? Math.max(...s2.map(q => q.x2)) - Math.min(...s2.map(q => q.x1)) : 0;
+  s2 = s2.filter(q => q.x2 - q.x1 + 1 >= Math.max(3, larghezza / 500));
+  const barre = [];
+  s2.forEach(q => { const t = q.tops.slice().sort((a, b) => a - b), top = t[Math.floor(t.length / 2)]; q.c = q.cs[Math.floor(q.cs.length / 2)]; const p = barre[barre.length - 1];
+    // stessa barra spezzata da un artefatto: la riunisco (un vero separatore bianco è più largo di un bordo sfumato)
+    if (p && q.x1 - p.x2 <= 3 && dist(p.c, q.c) < 110 && Math.abs(p.top - top) <= Math.max(2, 0.03 * (base - top)) && !p.sep(q)) { p.x2 = q.x2; return; }
+    barre.push({ x1: q.x1, x2: q.x2, top, c: q.c, sep: r => { for (let x = Math.round(barre[barre.length - 1].x2) + 1; x < r.x1; x++) if (!sat(x, base - 3)) return true; return false; } }); });
+  for (let i = 1; i < barre.length; i++) { const g = barre[i].x1 - barre[i - 1].x2 - 1; if (g > 0 && g <= 5) { barre[i - 1].x2 += g / 2; barre[i].x1 -= g / 2; } }
+  barre.forEach(b => delete b.sep);
+  if (barre.length < 2) return null;
+  const x0 = barre[0].x1, xN = barre[barre.length - 1].x2;
+  // tacche dell'asse x: colonnine scure sotto la base, isolate
+  const tac = [];
+  for (let x = Math.max(2, Math.floor(x0) - 8); x < Math.min(W - 2, Math.ceil(xN) + 8); x++) {
+    let n = 0, lato = 0;
+    for (let y = base + 3; y < Math.min(H, base + 10); y++) { if (Math.max(...P(x, y)) < 238 && !sat(x, y)) n++; if (Math.max(...P(x - 3, y)) < 238 && Math.max(...P(x + 3, y)) < 238) lato++; }
+    if (n >= 3 && lato < 2) tac.push(x);
+  }
+  // righe della griglia: grigie appena fuori dalle barre (a sinistra o a destra)
+  const cand = [];
+  for (let y = 0; y < base - 3; y++) { let n = 0, t = 0; for (const x of [x0 - 2, x0 - 3, x0 - 4, xN + 2, xN + 3, xN + 4]) { const xi = Math.round(x); if (xi >= 0 && xi < W) { t++; if (grigio(xi, y)) n++; } } if (t && n >= Math.max(2, t / 2)) cand.push(y); }
+  let tacche = gruppi(tac);
+  if (tacche.length >= 3) { const ds = tacche.slice(1).map((x, i) => x - tacche[i]).sort((p, q) => p - q), d = ds[Math.floor(ds.length / 2)]; const t0 = tacche.find(x => tacche.some(y => Math.abs(y - x - d) < 3)); tacche = tacche.filter(x => { const k = (x - t0) / d; return k > -0.1 && Math.abs(k - Math.round(k)) < 0.12; }); }
+  let zero = base + 0.5; const xz = Math.round(x0) + 3; for (let y = base + 1; y <= base + 3 && y < H; y++) if (Math.max(...P(xz, y)) < 238 && !sat(xz, y)) { zero = y; break; }
+  return { W, H, base, zero, barre, tacche, righe: gruppi(cand) };
+}
+// con i valori delle etichette: x (secondi tra due tacche) e y (km/h tra due righe della griglia)
+function scalaGrafico(a, passoX, passoY, nY) {
+  if (!a) return null;
+  let sx = null, x0 = a.barre[0].x1;
+  const t = a.tacche; if (t.length >= 3) { const d1 = t[1] - t[0], n = Math.round((t[t.length - 1] - t[0]) / (d1 || 1)), d = n ? (t[t.length - 1] - t[0]) / n : 0; if (d > 0) { sx = passoX / d; if (Math.abs(t[0] - x0) < d / 2) x0 = t[0]; } }
+  // y: righe della griglia a passo regolare dallo zero; se ce n'è una sola utile, è quella dell'etichetta più alta subito sopra la barra più alta
+  let sy = null, best = 0;
+  const z = a.zero, alta = Math.min(...a.barre.map(q => q.top)), sopra = a.righe.filter(y => y < a.base - 3).sort((p, q) => q - p);
+  for (const y1 of sopra) {
+    const d = z - y1, ok = sopra.filter(y => { const k = (z - y) / d; return Math.round(k) >= 1 && (!nY || Math.round(k) <= nY) && Math.abs(k - Math.round(k)) * d < Math.max(3, d * 0.03); });
+    if (ok.length >= 2 && ok.length > best) { best = ok.length; const kmax = Math.max(...ok.map(y => Math.round((z - y) / d))); const ytop = Math.min(...ok.filter(y => Math.round((z - y) / d) === kmax)); sy = passoY * kmax / (z - ytop); }
+  }
+  if (!sy && nY) { const y = sopra.filter(y => y < alta - 1).sort((p, q) => q - p)[0]; if (y != null) sy = passoY * nY / (z - y); }
+  return { sx, sy, x0 };
+}
+// da pixel a segmenti (secondi, km/h) e raggruppo le ripetizioni consecutive
+function segmentiGrafico(a, sc) {
+  if (!a || !sc || !sc.sx || !sc.sy) return null;
+  const s = a.barre.map(q => ({ sec: (q.x2 + 1 - q.x1) * sc.sx, v: (a.zero - q.top) * sc.sy }));
+  const ug = (p, q) => Math.abs(p.v - q.v) <= Math.max(0.25, 1.5 * sc.sy) && Math.abs(p.sec - q.sec) <= Math.max(4, 1.6 * sc.sx, 0.1 * Math.max(p.sec, q.sec));
+  const out = []; let i = 0;
+  while (i < s.length) {
+    let best = { p: 1, k: 1 };
+    for (const p of [1, 2, 3]) { let k = 1; while (i + (k + 1) * p <= s.length && [...Array(p)].every((_, j) => ug(s[i + j], s[i + k * p + j]))) k++; if (k >= 2 && p * k > best.p * best.k) best = { p, k }; }
+    for (let j = 0; j < best.p; j++) { const g = [...Array(best.k)].map((_, r) => s[i + r * best.p + j]); const sec = g.reduce((t, x) => t + x.sec, 0) / g.length, v = g.reduce((t, x) => t + x.v, 0) / g.length; out.push({ sec: Math.max(5, Math.round(sec / 5) * 5), v: Math.round(v * 10) / 10, rip: best.k }); }
+    i += best.p * best.k;
+  }
+  return out;
+}
+
 // ---------------- calcolatore a blocchi (e Kinomap) ----------------
 // "4:15" = ritmo al km; "14,1" = km/h. Durata "5", "5:00" o "1:05:00" (minuti se è un numero solo).
 const durSec = t => { t = String(t || "").trim(); if (!t) return 0; if (/^\d+([.,]\d+)?$/.test(t)) return Math.round(C.parseNum(t) * 60); return C.parseTime(t) || 0; };
@@ -531,7 +619,7 @@ function pBlocchi(m) {
     <div class="tiles"><div class="tile"><small>Tempo</small><b id="tres">–</b><small id="tres2"></small></div></div>
   </section>
   <section class="card"><h2>Da Kinomap</h2>
-    <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però caricare uno screenshot dell'allenamento: funziona bene se si vedono i numeri di ogni segmento (l'elenco dei segmenti nel creatore di allenamenti), male se c'è solo il grafico a barre. Se nello screenshot c'è la durata totale, l'app controlla che la somma torni; se non c'è, scrivila tu nel campo \"Durata totale\" sopra.</p>
+    <p class="sub">Kinomap non permette ad altre app di leggere i tuoi allenamenti: non ha un collegamento pubblico. Puoi però caricare uno screenshot dell'allenamento: legge sia l'elenco dei segmenti sia il grafico a barre velocità/tempo (con gli assi numerati): le barre vengono misurate al pixel. Se nello screenshot c'è la durata totale, l'app controlla che la somma torni; se non c'è, scrivila tu nel campo \"Durata totale\" sopra.</p>
     <div class="bar"><button class="btn pri" id="kimg">Carica screenshot</button><input type="file" id="kfile" accept="image/*" hidden></div>
     <p class="sub">Oppure incolla i segmenti, uno per riga (es. "5:00 11,2" oppure "3x 3:00 15 km/h"):</p>
     <textarea id="ktxt" rows="4" placeholder="10:00 11,2&#10;5x 3:00 15,0&#10;5x 1:30 10,5&#10;10:00 11,2"></textarea>
@@ -572,6 +660,14 @@ function pBlocchi(m) {
     $("#kres").textContent = "Leggo lo screenshot...";
     try {
       const data = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = ko; r.readAsDataURL(f); });
+      // 1) i pixel: barre, griglia e tacche dell'asse del tempo
+      let pix = null;
+      try {
+        const bm = await createImageBitmap(f), cv = document.createElement("canvas"); cv.width = bm.width; cv.height = bm.height;
+        const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(bm, 0, 0); pix = analizzaGrafico(cx.getImageData(0, 0, cv.width, cv.height));
+        if (pix && (pix.barre.length < 3 || pix.barre[pix.barre.length - 1].x2 - pix.barre[0].x1 < pix.W * 0.3)) pix = null;
+      } catch (x) { pix = null; }
+      // 2) l'IA legge i numeri scritti: segmenti in chiaro e valori degli assi
       const o = await gemini(`Leggi questa immagine di un allenamento strutturato per tapis roulant (Kinomap o simile) e trascrivi i segmenti.
 REGOLE:
 - Usa SOLO numeri scritti nell'immagine (etichette, elenchi, tabelle, didascalie del grafico). Non stimare mai durate o velocità dall'altezza o dalla larghezza delle barre.
@@ -580,9 +676,27 @@ REGOLE:
 - Una serie che alterna veloce e recupero (es. "5x [3:00 a 15 + 1:30 a 10,5]") scrivila come due segmenti consecutivi, entrambi con rip 5.
 - "dur" nel formato m:ss o h:mm:ss. "vel" in km/h con la virgola (es. "14,5"); se è scritto un passo min/km, metti "m:ss". Ignora l'inclinazione.
 - "totale": la durata totale dell'allenamento se è scritta nell'immagine (es. "45:00", "1h05"), altrimenti "".
-Rispondi SOLO con JSON: {"totale":"m:ss o h:mm:ss o vuoto","segmenti":[{"nome":"breve","dur":"m:ss","vel":"14,5","rip":1}],"dubbi":"cosa non si leggeva bene, o vuoto"}`, null, { mime: f.type || "image/jpeg", data });
+- "assi": se c'è un grafico con assi numerati, i valori delle etichette. "x": l'elenco delle etichette dell'asse del tempo da sinistra (es. [0,250,500]) e "xUnita" ("s" secondi o "min" minuti); "y": l'elenco delle etichette dell'asse verticale dal basso (es. [0,10,20]) e "yUnita" ("kmh" velocità, "passo" min/km, "pendenza" o "altro"). Se non c'è un grafico, "assi": null.
+Rispondi SOLO con JSON: {"totale":"m:ss o h:mm:ss o vuoto","segmenti":[{"nome":"breve","dur":"m:ss","vel":"14,5","rip":1}],"assi":{"x":[0,250],"xUnita":"s","y":[0,10,20],"yUnita":"kmh"},"dubbi":"cosa non si leggeva bene, o vuoto"}`, null, { mime: f.type || "image/jpeg", data });
       if (o.totale && durSec(o.totale)) B.durTot = String(o.totale);
-      metti(o.segmenti || [], "screenshot"); if (o.dubbi) setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Dubbi dell'IA: " + String(o.dubbi).slice(0, 300); }, 50);
+      // 3) se c'è un grafico velocità/tempo leggibile, uso i pixel (precisi); altrimenti i numeri letti dall'IA
+      const ax = o.assi || null, passo = v => Array.isArray(v) && v.length >= 2 ? Number(v[1]) - Number(v[0]) : null;
+      let px = null;
+      if (pix && ax && ax.yUnita === "kmh" && passo(ax.x) > 0 && passo(ax.y) > 0) {
+        const sc = scalaGrafico(pix, passo(ax.x) * (ax.xUnita === "min" ? 60 : 1), passo(ax.y), ax.y.length - 1);
+        px = segmentiGrafico(pix, sc);
+      }
+      const nSeg = (o.segmenti || []).filter(r => durSec(r.dur) && velKmh(r.vel)).length;
+      if (px && px.length && nSeg < 2) {
+        const vmax = Math.max(...px.map(x => x.v)), vmin = Math.min(...px.map(x => x.v));
+        const nome = (x, i) => i === 0 && x.rip === 1 && x.sec >= 180 ? "Riscaldamento" : i === px.length - 1 && x.rip === 1 && x.sec >= 180 ? "Defaticamento" : x.v >= vmax - 0.3 && vmax - vmin > 2 ? (x.sec <= 30 ? "Allungo" : "Veloce") : "Recupero";
+        const tot = px.reduce((s2, x) => s2 + x.sec * x.rip, 0);
+        if (!o.totale) B.durTot = C.dur(tot);
+        metti(px.map((x, i) => ({ nome: nome(x, i), dur: C.dur(x.sec), vel: C.num1(x.v), rip: x.rip })), "grafico");
+        setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Letto dal grafico misurando le barre: durate arrotondate a 5 secondi, velocità al decimo (precisione circa ±0,2 km/h). Totale " + C.dur(tot) + "."; }, 50);
+      } else {
+        metti(o.segmenti || [], "screenshot"); if (o.dubbi) setTimeout(() => { const k = $("#kres"); if (k) k.textContent = "Dubbi dell'IA: " + String(o.dubbi).slice(0, 300); }, 50);
+      }
     } catch (err) { $("#kres").textContent = "Non sono riuscito a leggerlo: " + err.message; }
     e.target.value = "";
   };
