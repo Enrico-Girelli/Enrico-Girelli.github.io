@@ -239,7 +239,9 @@ function progHtml() {
   const pr = progPiano(), D = C.parseNum(S.atleta.rifKm);
   const gara = [...S.gare].filter(g => g.data >= oggi()).sort((a, b) => a.data < b.data ? -1 : 1)[0];
   const agg = `<p class="sub">Dopo ogni gara o test${gara ? " (la prossima: " + esc(gara.nome) + " del " + C.dm(gara.data) + ")" : ""} metti il nuovo tempo in Dati se è migliore: i ritmi di oggi ripartono da lì e la progressione si ricalcola da sola.</p>`;
-  if (!pr) return `<section class="card"><h2>Progressione prevista</h2><p class="sub">Per vedere come dovrebbero scendere i ritmi lungo il piano, metti almeno un tempo obiettivo (10 km, mezza o maratona) in Allenamenti → Obiettivo e gare, più veloce del tuo livello di oggi.</p>${agg}</section>`;
+  if (!pr) { const og = C.obiettiviGara(S.obiettivo), nOg = Object.keys(og).length;
+    const perche = !S.piano ? "Serve un piano." : !C.parseTime(S.atleta.rifTempo) || !C.parseNum(S.atleta.rifKm) ? "Manca il tempo di riferimento in Dati." : !nOg ? "Non c'è nessun tempo obiettivo: in Piano → Obiettivo e gare spunta 10 km e/o mezza e scrivi il tempo che vuoi fare (es. 40:00, 1:30:00)." : "I tuoi tempi obiettivo non sono più veloci del livello di oggi (" + C.km(D) + " km in " + C.dur(C.parseTime(S.atleta.rifTempo)) + "): non c'è niente da migliorare. Metti obiettivi più ambiziosi in Piano → Obiettivo e gare.";
+    return `<section class="card"><h2>Progressione prevista</h2><p class="sub">Qui e in ogni seduta del piano (riga "A questo punto del piano") vedi dove dovresti essere con il passo lungo la preparazione. ${perche}</p>${agg}</section>`; }
   const righe = [], oggiL = C.monday(oggi());
   for (let l = C.monday(pr.inizio); l <= pr.fine; l = C.add(l, 28)) righe.push(l);
   if (righe[righe.length - 1] < C.monday(pr.arrivo)) righe.push(C.monday(pr.arrivo));
