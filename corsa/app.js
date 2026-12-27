@@ -376,7 +376,7 @@ function pPiano(m) {
     ${P && P.incompleto ? `<button class="btn pri" id="gcont" ${busy ? "disabled" : ""}>Completa il piano</button>` : ""}
     <button class="btn ${P && P.incompleto ? "" : "pri"}" id="gen" ${busy ? "disabled" : ""}>${P ? "Rigenera con l'IA" : "Crea il piano con l'IA"}</button>
     <button class="btn" id="impx">Importa dal foglio</button>
-    ${P ? `<button class="btn" id="csv">Esporta CSV</button>` : ""}
+    ${P ? `<button class="btn" id="csv">Esporta CSV</button><button class="btn" id="prnt">Stampa</button>` : ""}
   </div>
   <div id="prog" class="prog" ${busy ? "" : "hidden"}></div>
   ${P && !P.incompleto && !busy && P.firma && P.firma !== firmaPiano() ? `<div class="banner">Hai cambiato obiettivo, regole o volume dopo aver creato il piano. I ritmi sono già aggiornati; per adattare anche le sedute aggiorna le prossime settimane.<div class="row"><button class="btn pri" id="agg">Aggiorna dalle prossime settimane</button><button class="btn" id="aggno">Lascia così</button></div></div>` : ""}
@@ -389,6 +389,7 @@ function pPiano(m) {
   if ($("#gcont")) $("#gcont").onclick = () => genera(true);
   if (busy) progress(busy);
   if ($("#csv")) $("#csv").onclick = csv;
+  if ($("#prnt")) $("#prnt").onclick = stampaForm;
   $("#impx").onclick = importaForm;
   if ($("#piani")) $("#piani").onclick = pianiForm;
   if ($("#conf")) $("#conf").onclick = () => nav("confronto");
@@ -992,6 +993,55 @@ function renderWeeks() {
   if ($("#wnext")) $("#wnext").onclick = () => go(ws[i + 1]);
   if ($("#woggi")) $("#woggi").onclick = () => go(C.monday(oggi()));
   bindDays(box);
+}
+// ---------------- stampa della settimana (come la stampa del menu) ----------------
+function stampaForm() {
+  const ws = settimane(); if (!ws.length) return;
+  const lun = wkSel && ws.includes(wkSel) ? wkSel : (ws.includes(C.monday(oggi())) ? C.monday(oggi()) : ws[0]);
+  modal(`<h2>Stampa il piano</h2>
+    <p class="sub">Settimana ${ws.indexOf(lun) + 1} di ${ws.length}: ${dLung(lun)} – ${dLung(C.add(lun, 6))}. Togli la spunta ai giorni che non vuoi stampare.</p>
+    <div class="dsel">${C.GG.map((g, i) => `<label><input type="checkbox" data-pg="${i}" checked><span>${g}</span></label>`).join("")}</div>
+    <label class="pchk"><input type="checkbox" id="ptap" checked> Includi le impostazioni del tapis roulant</label>
+    <div class="row"><button class="btn pri" id="pgo">Stampa (7 giorni)</button><button class="btn" data-close>Annulla</button></div>`, close => {
+    const sel = () => $$("[data-pg]").filter(x => x.checked).map(x => Number(x.dataset.pg));
+    const upd = () => { const n = sel().length; $("#pgo").disabled = !n; $("#pgo").textContent = `Stampa (${n} ${n === 1 ? "giorno" : "giorni"})`; };
+    $$("[data-pg]").forEach(x => x.onchange = upd);
+    $("#pgo").onclick = () => { const g = sel(), tap = $("#ptap").checked; close(); setTimeout(() => stampa(lun, g, tap), 80); };
+  });
+}
+function stampaGiorno(s, c, tap) {
+  const w = C.dow(s.data), km = C.kmSeduta(s), kx = kmExtra(s), run = hasRun(s), fz = C.forzaDi(s);
+  const tipoC = C.tipoCorsa(s, S.regole), descrC = C.descrCorsa(s, c), haCorsa = run || (tipoC && !/^(riposo|jolly)\b/i.test(tipoC) && !fz) || C.isGara(s);
+  const g = S.gare.find(x => x.data === s.data), row = (l, v, cl) => v ? `<div class="pslot${cl ? " " + cl : ""}"><b>${l}</b><span>${v}</span></div>` : "";
+  let h = "";
+  if (g) h += row("Gara", esc(g.nome) + (g.obiettivo ? " · obiettivo " + esc(g.obiettivo) : ""));
+  if (haCorsa) {
+    h += row(s.quando === "Pomeriggio" ? "Corsa (pomeriggio)" : "Corsa", `<strong>${esc(tipoC || C.tipo(s, S.regole))}</strong>${descrC ? "<br>" + esc(descrC) : ""}${s.facolt ? " <i>(facoltativa)</i>" : ""}`);
+    if (run) { h += row("Ritmo", esc(C.target(s, c))); const pv = C.previsto(s, c); if (pv) h += row("A questo punto del piano", esc(pv), "pm"); }
+    const ta = run ? C.tapis(s, c) : "-"; if (tap && ta && ta !== "-") h += row("Tapis roulant", esc(ta).replace(/\n/g, "<br>"), "pm");
+    if (notaPulita(s.nota)) h += row("Nota", esc(notaPulita(s.nota)), "pm");
+  } else if (!fz) h += row("Allenamento", esc(tipoC || C.tipo(s, S.regole) || "Riposo") + (s.nota ? `<br><i>${esc(s.nota)}</i>` : ""));
+  if (fz) { const ft = C.forzaTxt(Object.assign({}, s, { forza: fz }), S.regole) || "Forza " + fz; h += row("Forza", esc(ft) + (s.forzaFacolt && !/facoltativ/i.test(ft) ? " <i>(facoltativa)</i>" : "")); }
+  (s.extra || []).forEach(x => { h += row("In più", esc(x.tipo) + (x.km ? " · " + C.km(Number(x.km)) + " km" : "") + (x.durata ? " · " + esc(x.durata) : "") + (x.note ? "<br>" + esc(x.note) : "")); });
+  if (s.mie) h += row("Le mie note", esc(s.mie), "pm");
+  const nome = C.GIORNI[w][0].toUpperCase() + C.GIORNI[w].slice(1);
+  return `<div class="pcard"><h3 style="background:${COL[w]};color:${COLTXT[w]}">${nome}<small style="color:${COLTXT[w]}">${dLung(s.data)}${run || kx ? " · " + C.km(km + kx) + " km" : ""}</small></h3>${h || row("&nbsp;", "Riposo")}</div>`;
+}
+function stampa(lun, giorni, tap) {
+  const c = ctx(), ws = settimane(), mw = macroDi(lun), km = kmSett(lun);
+  const carte = giorni.sort((a, b) => a - b).map(k => stampaGiorno(sed(C.add(lun, k)), c, tap));
+  const html = `<div class="phd"><div><h1>Piano di corsa</h1><p>Settimana ${ws.indexOf(lun) + 1} di ${ws.length} · ${dLung(lun)} – ${dLung(C.add(lun, 6))} ${lun.slice(0, 4)}</p></div>
+    <div class="pkm"><b>${C.km(km)} km</b><span>previsti</span></div></div>
+    ${mw && (mw.fase || mw.tema) ? `<p class="ptema"><b>${esc(mw.fase || "")}${mw.scarico ? " · scarico" : ""}</b>${mw.tema ? " " + esc(mw.tema) : ""}</p>` : ""}
+    <div class="pgrid${carte.length === 1 ? " one" : ""}">${carte.join("")}</div>`;
+  let pv = $("#printv"); if (!pv) { pv = document.createElement("div"); pv.id = "printv"; document.body.appendChild(pv); }
+  pv.innerHTML = html;
+  let st = $("#printpage"); if (!st) { st = document.createElement("style"); st.id = "printpage"; document.head.appendChild(st); }
+  st.textContent = "@page{size:A4 portrait;margin:8mm}";
+  document.body.classList.add("printing");
+  const end = () => { document.body.classList.remove("printing"); removeEventListener("afterprint", end); };
+  addEventListener("afterprint", end);
+  setTimeout(() => { window.print(); setTimeout(end, 1500); }, 100);
 }
 const QUANDO = ["Mattina", "Pomeriggio"];
 const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomeriggio" : "Mattina";
