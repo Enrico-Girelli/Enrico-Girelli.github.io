@@ -245,14 +245,14 @@ function progHtml() {
   const righe = [], oggiL = C.monday(oggi());
   for (let l = C.monday(pr.inizio); l <= pr.fine; l = C.add(l, 28)) righe.push(l);
   if (righe[righe.length - 1] < C.monday(pr.arrivo)) righe.push(C.monday(pr.arrivo));
-  const cols = [["soglia", "Soglia 3+ km"], ["sogliaCorta", "Soglia corta"], ["r1000", "1000 m"], ["r400", "400 m"]];
+  const cols = [["r10k", "Ritmo 10 km"], ["mezza", "Ritmo mezza"], ["soglia", "Soglia 3+ km"], ["r1000", "1000 m"], ["r400", "400 m"]];
   const attuale = righe.filter(l => l <= oggiL).pop();
   return `<section class="card"><h2>Progressione prevista</h2>
-    <p class="sub">I ritmi delle sedute restano quelli di oggi (dal tuo tempo di riferimento). Questa tabella mostra dove dovresti arrivare se migliori come da obiettivo: da ${C.km(D)} km in ${C.dur(pr.T0)} oggi a ${C.dur(pr.T1)}, in modo graduale fino a due settimane prima della fine del piano. Nelle sedute di qualità lo trovi alla voce "A questo punto del piano".</p>
+    <p class="sub">I ritmi delle sedute restano quelli di oggi (dal tuo tempo di riferimento). Questa tabella mostra dove dovresti arrivare se migliori come da obiettivo, distanza per distanza (il ritmo 10 km va verso l'obiettivo dei 10 km, quello della mezza verso l'obiettivo della mezza): da ${C.km(D)} km in ${C.dur(pr.T0)} oggi a ${C.dur(pr.T1)}, in modo graduale fino a due settimane prima della fine del piano. In ogni seduta trovi "Ritmo obiettivo" (quello finale, già dalla prima settimana) e "A questo punto del piano" (il passo intermedio della settimana).</p>
     <div class="tw"><table class="t"><thead><tr><th>Dal</th><th>${C.km(D)} km</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead><tbody>
     ${righe.map(l => { const r = pr.al(l); return `<tr${l === attuale ? ' class="ora"' : ""}><td>${C.dm(l)}</td><td>${C.dur(pr.tempoAl(l))}</td>${cols.map(c => `<td>${r.zone[c[0]].txt}</td>`).join("")}</tr>`; }).join("")}
     </tbody></table></div>
-    <p class="sub">Media degli obiettivi riportata sui ${C.km(D)} km. Ritmo mezza e ritmo 10 km seguono già i tuoi tempi obiettivo, quindi non cambiano.</p>${agg}</section>`;
+    <p class="sub">La colonna ${C.km(D)} km è il tuo livello equivalente sulla distanza di riferimento; ogni ritmo va verso l'obiettivo della distanza più vicina.</p>${agg}</section>`;
 }
 function pRitmi(m) {
   const rt = C.ritmi(S.atleta, S.regole, S.obiettivo), z = zoneFC();
@@ -1019,7 +1019,7 @@ function stampaGiorno(s, c, tap) {
   if (g) h += row("Gara", esc(g.nome) + (g.obiettivo ? " · obiettivo " + esc(g.obiettivo) : ""));
   if (haCorsa) {
     h += row(s.quando === "Pomeriggio" ? "Corsa (pomeriggio)" : "Corsa", `<strong>${esc(tipoC || C.tipo(s, S.regole))}</strong>${descrC ? "<br>" + esc(descrC) : ""}${s.facolt ? " <i>(facoltativa)</i>" : ""}`);
-    if (run) { h += row("Ritmo", esc(C.target(s, c))); const pv = C.previsto(s, c); if (pv) h += row("A questo punto del piano", esc(pv), "pm"); }
+    if (run) { h += row("Ritmo", esc(C.target(s, c))); const pv = C.previsto(s, c), pf = C.previsto(s, c, true); if (pv) h += row("A questo punto del piano", esc(pv), "pm"); if (pf) h += row("Ritmo obiettivo", esc(pf), "pm"); }
     const ta = run ? C.tapis(s, c) : "-"; if (tap && ta && ta !== "-") h += row("Tapis roulant", esc(ta).replace(/\n/g, "<br>"), "pm");
     if (notaPulita(s.nota)) h += row("Nota", esc(notaPulita(s.nota)), "pm");
   } else if (!fz) h += row("Allenamento", esc(tipoC || C.tipo(s, S.regole) || "Riposo") + (s.nota ? `<br><i>${esc(s.nota)}</i>` : ""));
@@ -1055,13 +1055,13 @@ const qExtra = x => x.quando === "Pomeriggio" || x.quando === "Sera" ? "Pomerigg
 const notaPulita = n => String(n || "").replace(/(?:\s+a)?\s*\(?(?:\b\d:[0-5]\d\s*[-–]\s*\d:[0-5]\d(?:\s*\/\s*km)?|\b\d:[0-5]\d\s*\/\s*km)\)?/g, "").replace(/\s+([.,;:])/g, "$1").replace(/\(\s*\)/g, "").trim();
 function dayHtml(s, c) {
   const km = C.kmSeduta(s), tipo = C.tipo(s, S.regole), g = S.gare.find(x => x.data === s.data), w = C.dow(s.data);
-  const ta = C.tapis(s, c), tg = C.target(s, c), pv = C.previsto(s, c), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
+  const ta = C.tapis(s, c), tg = C.target(s, c), pv = C.previsto(s, c), pf = C.previsto(s, c, true), run = hasRun(s), kx = kmExtra(s), qPiano = s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina";
   const fz = C.forzaDi(s), tipoC = C.tipoCorsa(s, S.regole), descrC = C.descrCorsa(s, c), haCorsa = run || (tipoC && !/^(riposo|jolly)\b/i.test(tipoC) && !fz) || C.isGara(s);
   const fFatto = s.forzaFatto != null ? s.forzaFatto : (!run && !!s.fatto), qForza = s.forzaQuando || (run ? qPiano : "Mattina");
   const forzaSlot = fz ? `<div class="slot fz"><span class="lab">Forza</span><span class="dish">${esc(C.forzaTxt(Object.assign({}, s, { forza: fz }), S.regole) || "Forza " + fz)}${s.forzaFacolt ? ` <span class="tag">facoltativa</span>` : ""}
       <span class="frow"><label class="fatto"><input type="checkbox" data-ffatto ${fFatto ? "checked" : ""}> Fatto</label><button class="lnk" data-fmove>sposta</button><button class="lnk warn" data-fdel>elimina</button></span></span></div>` : "";
   const piano = !haCorsa ? (fz ? "" : `<div class="slot"><span class="lab">Allenamento</span><span class="dish">${esc(tipoC || tipo || "Riposo")}${s.nota ? `<em>${esc(s.nota)}</em>` : ""}</span></div>`) : `<div class="slot"><span class="lab">Corsa</span><span class="dish">${esc(tipoC || tipo)}${C.isQualita(s) ? ` <span class="tag q">qualità</span>` : ""}${C.isGara(s) ? ` <span class="tag g">gara</span>` : ""}${s.facolt ? ` <span class="tag">facoltativa</span>` : ""}${g && !C.isGara(s) ? ` <span class="tag g">${esc(g.nome)}</span>` : ""}<em>${esc(descrC || C.descr(s, c))}</em></span></div>
-    ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}${run && pv ? `<div class="slot prev"><span class="lab">A questo punto del piano</span><span>${esc(pv)}<small>Dove dovresti essere se migliori come da obiettivo: usalo solo se ti senti bene, se no resta sul ritmo sopra (nei lenti conta la FC).</small></span></div>` : ""}
+    ${run ? `<div class="slot"><span class="lab">Ritmo</span><span>${esc(tg)}</span></div>` : ""}${run && pv ? `<div class="slot prev"><span class="lab">A questo punto del piano</span><span>${esc(pv)}<small>Il passo intermedio verso l'obiettivo per questa settimana: usalo solo se ti senti bene, se no resta sul ritmo sopra (nei lenti conta la FC).</small></span></div>` : ""}${run && pf ? `<div class="slot prev"><span class="lab">Ritmo obiettivo</span><span>${esc(pf)}<small>Il ritmo che serve per il tuo obiettivo a fine piano.</small></span></div>` : ""}
     ${run && ta !== "-" ? `<details class="slot tap"><summary><span class="lab">Tapis roulant</span><span class="lnk">mostra</span></summary><pre>${esc(ta)}</pre></details>` : ""}
     ${notaPulita(s.nota) ? `<div class="slot"><span class="lab">Nota</span><span class="mut">${esc(notaPulita(s.nota))}</span></div>` : ""}
     <div class="slot"><span class="lab"></span><span class="frow"><label class="fatto"><input type="checkbox" data-fatto ${s.fatto ? "checked" : ""}> Fatto</label><button class="lnk" data-cmod>modifica</button><button class="lnk warn" data-cdel>elimina</button></span></div>`;

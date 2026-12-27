@@ -75,8 +75,8 @@ R.ritmi = function (a, reg, ob) {
   if (!D || !T) return null;
   const ex = R.parseNum(a.riegel) || 1.06, tmax = R.parseNum(reg && reg.tapisMax) || 16, trotto = R.parseNum(reg && reg.trotto) || 10.5;
   // più tempi recenti: ogni distanza si prevede dal risultato più vicino (in scala logaritmica), fondendo i due più vicini
-  const refs = [[D, T]], D2 = R.parseNum(a.rif2Km), T2 = R.parseTime(a.rif2Tempo);
-  if (D2 && T2 && Math.abs(D2 - D) > 0.5) refs.push([D2, T2 * (a._scala || 1)]);
+  const refs = a._refs ? a._refs.slice() : [[D, T]], D2 = R.parseNum(a.rif2Km), T2 = R.parseTime(a.rif2Tempo);
+  if (!a._refs && D2 && T2 && Math.abs(D2 - D) > 0.5) refs.push([D2, T2 * (a._scala || 1)]);
   const eq = (km, e = ex) => {
     const c = refs.map(([d, t]) => [Math.abs(Math.log(km / d)), R.equiv(d, t, km, e)]).sort((x, y) => x[0] - y[0]);
     if (c.length < 2 || c[0][0] < 1e-6) return c[0][1];
@@ -98,28 +98,38 @@ R.ritmi = function (a, reg, ob) {
   return {
     zone: z, trotto, tmax,
     equiv: [["5 km", 5, eq(5)], ["10 km", 10, eq(10)], ["15 km", 15, eq(15)], ["Mezza maratona", 21.0975, eq(21.0975)], ["Maratona (previsione)", 42.195, eq(42.195, ex + 0.02)]],
-    pMP, goal, og, recente
+    pMP, goal, og, recente, pred: eq
   };
 };
 
-// Progressione: dal tempo di riferimento di oggi al livello degli obiettivi.
-// Il livello obiettivo è la media dei tempi obiettivo riportati sulla distanza di riferimento (Riegel).
+// Progressione: dal livello di oggi al livello degli obiettivi, distanza per distanza.
+// Il livello obiettivo usa i tempi obiettivo come riferimenti (10 km, mezza, maratona): ogni ritmo viene dall'obiettivo
+// di distanza più vicina, così il ritmo 10 km arriva a quello del suo obiettivo e il ritmo mezza a quello della mezza.
 // Si migliora in modo lineare dall'inizio del piano fino a 2 settimane prima della fine (scarico), poi si resta lì.
 R.progressione = function (a, reg, ob, inizio, fine) {
-  const D = R.parseNum(a.rifKm), T0 = R.parseTime(a.rifTempo), ex = R.parseNum(a.riegel) || 1.06;
+  const D = R.parseNum(a.rifKm), T0 = R.parseTime(a.rifTempo);
   if (!D || !T0 || !inizio || !fine) return null;
-  const og = R.obiettiviGara(ob), eq = [];
-  if (og.k10) eq.push(og.k10 * Math.pow(D / 10, ex));
-  if (og.hm) eq.push(og.hm * Math.pow(D / 21.0975, ex));
-  if (og.m) eq.push(og.m * Math.pow(D / 42.195, ex + 0.02));
-  if (!eq.length) return null;
-  const T1 = eq.reduce((s, x) => s + x, 0) / eq.length;
-  if (T1 >= T0 - 5) return null; // obiettivo già raggiunto o quasi: niente progressione
+  const og = R.obiettiviGara(ob), refs = [];
+  if (og.k10) refs.push([10, og.k10]);
+  if (og.hm) refs.push([21.0975, og.hm]);
+  if (og.m) refs.push([42.195, og.m]);
+  if (!refs.length) return null;
+  const r0 = R.ritmi(a, reg, ob), r1 = R.ritmi(Object.assign({}, a, { rifKm: String(refs[0][0]), rifTempo: R.dur(refs[0][1]), rifData: "", _refs: refs }), reg, ob);
+  if (!r0 || !r1) return null;
+  const T0d = r0.pred(D), T1 = r1.pred(D);
+  // niente progressione se nessun ritmo migliora davvero
+  if (!Object.keys(r1.zone).some(k => r0.zone[k] && r1.zone[k].mid < r0.zone[k].mid - 1)) return null;
   const arrivo = R.add(fine, -14), tot = Math.max(7, R.days(inizio, arrivo));
-  const tempoAl = data => { const f = Math.min(1, Math.max(0, R.days(inizio, data) / tot)); return T0 + (T1 - T0) * f; };
+  const fr = data => Math.min(1, Math.max(0, R.days(inizio, data) / tot));
+  const tempoAl = data => T0d + (T1 - T0d) * fr(data);
+  const mix = f => { const zone = {};
+    for (const k of Object.keys(r0.zone)) { const z0 = r0.zone[k], z1 = r1.zone[k];
+      const lo = rhu(z0.lo + (z1.lo - z0.lo) * f), hi = rhu(z0.hi + (z1.hi - z0.hi) * f), mid = (lo + hi) / 2;
+      zone[k] = { lo, hi, mid, kmh: rhu(Math.min(3600 / mid, r0.tmax), 1), cap: 3600 / mid > r0.tmax + 0.05, txt: R.pace(lo) + "-" + R.pace(hi) }; }
+    return { zone, tmax: r0.tmax, trotto: r0.trotto }; };
   const cache = {};
-  const al = data => { const k = R.monday(data); if (!cache[k]) cache[k] = R.ritmi(Object.assign({}, a, { rifTempo: R.dur(tempoAl(k)), _scala: tempoAl(k) / T0 }), reg, ob); return cache[k]; };
-  return { D, T0, T1, inizio, arrivo, fine, tempoAl, al };
+  const al = data => { const k = R.monday(data); if (!cache[k]) cache[k] = mix(fr(k)); return cache[k]; };
+  return { D, T0: T0d, T1, inizio, arrivo, fine, tempoAl, al, obiettivo: mix(1) };
 };
 // zone di qualità di una seduta (ripetute e blocchi non lenti)
 R.zoneQualita = s => {
@@ -132,9 +142,9 @@ R.zoneQualita = s => {
   return [...new Set(k)].filter(x => x !== "z1" && x !== "z2");
 };
 // "a questo punto del piano": ritmo previsto per le zone della seduta, solo dove è più veloce di oggi
-R.previsto = function (s, ctx) {
+R.previsto = function (s, ctx, finale) {
   const pr = ctx.prog, rt = ctx.ritmi; if (!pr || !rt || !s || !s.data || R.isGara(s)) return "";
-  const rp = pr.al(s.data); if (!rp) return "";
+  const rp = finale ? pr.obiettivo : pr.al(s.data); if (!rp) return "";
   let keys = R.zoneQualita(s);
   if (!keys.length && s.parti && s.parti.some(p => p.t === "lento")) keys = s.parti.some(p => p.t === "lento" && zonaLento(p) === "z2") ? ["z2"] : ["z1"];
   return keys.filter(k => rp.zone[k] && rt.zone[k] && rp.zone[k].txt !== rt.zone[k].txt && rp.zone[k].mid < rt.zone[k].mid)
