@@ -1,6 +1,6 @@
 {
 const A=window.__FBMOCK||window.FBD;
-let U=null,H=null,D=null,FR=[],I=[],shut=new Set(),undo=null,cur=null,tm,off=null,meta={},seen=false;
+let U=null,H=null,D=null,FR=[],I=[],tab="",undo=null,cur=null,tm,off=null,meta={},seen=false;
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
 const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -37,7 +37,8 @@ function start(h){H=h;ls("dispensa.hid."+U.uid,h);if(off)off();seen=false;wait("
   D=d;if(!d||!d.fr||!Object.keys(d.fr).length){seen=false;D=null;if(!$("f1"))first();return}
   FR=Object.entries(d.fr).map(([id,f])=>({id,...f})).filter(f=>f.n).sort((a,b)=>(a.o||0)-(b.o||0));
   I=Object.entries(d.items||{}).map(([id,i])=>({id,...i})).filter(i=>i.n&&i.d).sort((a,b)=>a.n.localeCompare(b.n,"it")||(a.id<b.id?-1:1));
-  opts();if(!seen){seen=true;screen("");prev();menuNames()}draw()},
+  if(!FR.some(f=>f.id===tab)){const l=ls("dispensa.tab");tab=FR.some(f=>f.id===l)?l:FR[0].id}
+  opts();if(!seen){seen=true;screen("");prev();menuNames();draw();show()}else draw()},
  e=>{D=null;ls("dispensa.hid."+U.uid,"");retry("Non riesco ad aprire l’inventario",e)})}
 async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg","dlg","mv"])if($(g).open)$(g).close();if(!u)return login();
  const k=ls("dispensa.hid."+u.uid);if(k)start(k);else wait("Cerco la tua famiglia…");
@@ -47,7 +48,7 @@ async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg"
 // ---- elenco
 function opts(){const h=FR.map(f=>`<option value="${esc(f.id)}">${esc(f.n)}</option>`).join("");if(h===opts.h)return;const one=!opts.h;opts.h=h;
  for(const s of [$("d"),$("ed")]){const v=s.value;s.innerHTML=h;if(v)s.value=v;if(!s.value)s.selectedIndex=0}
- const l=ls("dispensa.ult");if(one&&FR.some(f=>f.id===l))$("d").value=l}
+ if(one)$("d").value=tab}
 // Suggerisce anche i nomi degli ingredienti di Menu di casa: con gli stessi nomi la Spesa riconosce cosa c'è già. Solo lettura.
 let MN=[];
 async function menuNames(){const h=H,out=new Set();try{for(let i=0;i<20;i++){const x=await A.get("households/"+h+"/tabs/app~Ingredienti~"+i);if(!x)break;for(const r of JSON.parse(x.rows||"[]"))if(r[1]&&r[1]!=="Ingrediente"&&!/^(Frutta e verdura|Carne|Surgelati)/.test(r[4]||""))out.add(String(r[1]).trim())}}catch(e){}if(H===h){MN=[...out];names()}}
@@ -58,22 +59,25 @@ function draw(){if(!seen)return;
  const q=norm($("q").value),F=document.activeElement,fk=F&&F.dataset&&(F.dataset.i||F.dataset.d)?[F.dataset.a,F.dataset.i||F.dataset.d]:null;
  const net=navigator.onLine===false?"Senza rete: le modifiche partono appena torna":meta.pending?"Salvo…":"";
  $("sum").textContent=net||I.length+(I.length===1?" alimento, condiviso":" alimenti, condivisi")+" con la famiglia";
+ $("tabs").innerHTML=FR.map(f=>`<button data-t="${esc(f.id)}" aria-pressed="${!q&&tab===f.id}">${esc(short(f.n))}</button>`).join("");
  let h;
  if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));h=`<section class="dr">${L.map(i=>row(i,1)).join("")||'<p class="no">In dispensa non c’è.</p>'}</section>`}
- else h=FR.map(f=>{const L=I.filter(i=>i.d===f.id),o=!shut.has(f.id),k=esc(f.id);return `<section class="dr"><h2><button class="tg" data-a="fold" data-d="${k}" aria-expanded="${o}">${esc(f.n)} <em>${L.length||"vuoto"}</em></button><button data-a="here" data-d="${k}" aria-label="Aggiungi in ${esc(f.n)}">Aggiungi</button></h2>${o?L.map(i=>row(i)).join(""):""}</section>`}).join("");
+ else{const f=FR.find(f=>f.id===tab),L=I.filter(i=>i.d===tab),k=esc(tab);h=`<section class="dr"><h2><span>${esc(f.n)} ${L.length?"":"<em>vuoto</em>"}</span><button data-a="here" data-d="${k}" aria-label="Aggiungi in ${esc(f.n)}">Aggiungi qui</button></h2>${L.map(i=>row(i)).join("")}</section>`}
  $("list").innerHTML=h;names();
  if(fk){const b=[...document.querySelectorAll("#list [data-a]")].find(e=>e.dataset.a===fk[0]&&(e.dataset.i||e.dataset.d)===fk[1]);if(b)b.focus({preventScroll:true})}}
-const fold=(id,on)=>{on?shut.add(id):shut.delete(id);ls("dispensa.chiusi",[...shut].join(" "))};
+// nelle linguette in alto "Sportello" è sottinteso
+const short=n=>cap(n.replace(/^sportello\s+(?=\S)/i,""));
+const go=t=>{tab=t;ls("dispensa.tab",t);$("q").value=""};
+const show=()=>{const b=$("tabs").querySelector("[aria-pressed=true]");if(b)$("tabs").scrollLeft=b.offsetLeft-$("tabs").offsetLeft-16};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;go(b.dataset.t);$("d").value=tab;draw();show()};
 function toast(t,u){$("tt").textContent=t;$("undo").hidden=!u;$("toast").hidden=false;clearTimeout(tm);tm=setTimeout(()=>$("toast").hidden=true,7000)}
 function prev(){const p=parse($("n").value);$("prev").textContent=p.n?(p.q==null?"Senza quantità: ":num(p.q)+" × ")+p.n:"Scrivi nome e quantità, poi scegli lo sportello"}
-(ls("dispensa.chiusi")||"").split(" ").filter(Boolean).forEach(x=>shut.add(x));
 $("q").oninput=draw;$("n").oninput=prev;
 $("fadd").onsubmit=e=>{e.preventDefault();const p=parse($("n").value),d=$("d").value;if(!p.n){$("n").focus();return}
- const x=I.find(i=>i.d===d&&norm(i.n)===norm(p.n));$("q").value="";fold(d,false);ls("dispensa.ult",d);
+ const x=I.find(i=>i.d===d&&norm(i.n)===norm(p.n));go(d);
  put(x?{[x.id]:{...clean(x),q:p.q==null?x.q??null:r2((x.q||0)+p.q)}}:{[uid()]:{d,n:p.n,q:p.q}},cap(p.n)+": "+fn(d),[p.n]);
- $("n").value="";prev();draw();$("n").focus()};
+ $("n").value="";prev();draw();show();$("n").focus()};
 $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
- if(a==="fold"){fold(b.dataset.d,!shut.has(b.dataset.d));draw();return}
  if(a==="here"){$("d").value=b.dataset.d;$("n").focus();return}
  const x=I.find(i=>i.id===b.dataset.i);if(!x)return;
  if(a==="inc"){$("toast").hidden=true;save({items:{[x.id]:{q:x.q==null?1:A.inc(1)}}})}
