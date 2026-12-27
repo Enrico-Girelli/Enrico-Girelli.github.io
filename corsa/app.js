@@ -263,7 +263,9 @@ function pRitmi(m) {
   ${C.ZONE.map(([k, n, how]) => `<tr><td>${esc(n)}</td><td>${C.pace(rt.zone[k].lo)}</td><td>${C.pace(rt.zone[k].hi)}</td><td>${C.num1(rt.zone[k].kmh)}${rt.zone[k].cap ? "*" : ""}</td><td class="sub">${esc(how)}</td></tr>`).join("")}
   <tr><td>Trotto nei recuperi</td><td></td><td></td><td>${C.num1(C.parseNum(S.regole.trotto) || 10.5)}</td><td class="sub">Velocità fissa dei recuperi sul tapis</td></tr>
   </tbody></table></div>
-  ${rt.og && (rt.og.hm || rt.og.k10 || rt.og.m) ? `<p class="sub">Tutti i ritmi, anche quelli gara (10 km, mezza, maratona), vengono dal tuo livello di oggi. I tuoi obiettivi (${[rt.og.k10 ? "10 km " + C.durH(rt.og.k10) : "", rt.og.hm ? "mezza " + C.durH(rt.og.hm) : "", rt.og.m ? "maratona " + C.durH(rt.og.m) : ""].filter(Boolean).join(", ")}) servono solo per la progressione: in ogni seduta vedi "A questo punto del piano".</p>` : ""}
+  ${rt.og && (rt.og.hm || rt.og.k10 || rt.og.m) ? (() => { const ol = [rt.og.k10 ? "10 km " + C.durH(rt.og.k10) : "", rt.og.hm ? "mezza " + C.durH(rt.og.hm) : "", rt.og.m ? "maratona " + C.durH(rt.og.m) : ""].filter(Boolean).join(", ");
+    return rt.recente ? `<p class="sub">Il tuo tempo di riferimento è recente (ultimi ${C.GIORNI_RECENTE} giorni): tutti i ritmi, anche quelli gara, vengono dal tuo livello di oggi. I tuoi obiettivi (${ol}) servono per la progressione: in ogni seduta vedi "A questo punto del piano".</p>`
+      : `<p class="sub">Il tuo tempo di riferimento ha più di ${C.GIORNI_RECENTE} giorni: i ritmi gara vengono dal tuo obiettivo (${ol}), gli altri dal tempo di riferimento. Metti in Dati una gara o un test recente per allenarti sui ritmi reali.</p>`; })() : ""}
   <p class="sub">* limitata alla velocità massima del tapis (${C.num1(rt.tmax)} km/h): all'aperto un po' più veloce. Più lunga la ripetuta, più lento il ritmo; le sedute a ritmo gara (10 km, mezza) restano al ritmo della gara qualunque sia la lunghezza.</p>
   <h3>Tempi equivalenti</h3>
   <div class="tw"><table class="t"><thead><tr><th>Distanza</th><th>Tempo previsto</th><th>Passo</th></tr></thead><tbody>
