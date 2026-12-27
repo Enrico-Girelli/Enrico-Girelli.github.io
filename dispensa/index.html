@@ -35,6 +35,8 @@ main{padding-bottom:210px}
 .dr h2{display:flex;align-items:center;gap:10px;margin:0;padding:6px 6px 6px 16px;background:var(--ice);font-size:16px;font-weight:800}
 .dr h2 span{flex:1}.dr h2 em{font-weight:400;font-style:normal;color:var(--mut)}
 .dr h2 button{min-height:44px;padding:0 12px;color:var(--act);font-weight:600}
+.dr h2 .sb{flex:1;display:block;text-align:left;padding:8px 0;color:inherit;font-weight:800;overflow-wrap:anywhere}.sb svg{display:inline-block;vertical-align:-3px;width:18px;height:18px;margin-left:8px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linejoin:round}
+.ns{width:100%;min-height:48px;border:1.5px dashed #ffffff80;border-radius:16px;color:#fff;font-weight:600}
 .it{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 16px;border-top:1px solid var(--line)}
 .dr h2+.it{border:0}
 .nm{flex:1;text-align:left;min-height:48px;padding:4px 0;font-weight:600;overflow-wrap:anywhere}
@@ -88,10 +90,12 @@ dialog .f{margin-top:4px;color:var(--ink)}
 .mg button{min-height:46px;padding:8px 10px;border-radius:12px;background:var(--ice);font-weight:600}.mg button:disabled{background:none;color:var(--mut);border:1px dashed var(--line);cursor:default}
 </style>
 <dialog id="mv" aria-labelledby="mh"><h2 id="mh"></h2><label id="mql">Quanti ne sposti<input class="f" id="mq" inputmode="decimal"></label><p class="err" id="me" hidden></p><div id="ml"></div><button class="pl" id="mx">Chiudi</button></dialog>
+<dialog id="sub" aria-labelledby="sh"><form id="fs" autocomplete="off"><h2 id="sh"></h2><p id="sw" style="margin:0 0 12px"></p><label>Nome<input class="f" id="sn" placeholder="Es. Alimenti aperti" required></label><p class="err" id="se" hidden></p><p id="si" style="font-size:14px;color:var(--mut);margin:0 0 12px">Se la elimini, gli alimenti restano nello sportello.</p>
+<div class="row"><button type="button" class="pl" id="sd">Elimina</button><span style="margin-left:auto"><button type="button" class="pl" id="sx">Chiudi</button> <button class="go">Salva</button></span></div></form></dialog>
 <dialog id="cfg" aria-labelledby="ch"><div class="row"><h2 id="ch">Impostazioni</h2><button class="pl" id="cx">Chiudi</button></div>
 <h3>Famiglia</h3><div id="fam"></div>
 <h3>Sportelli</h3><form id="ffr" autocomplete="off"><div id="frs"></div><p class="err" id="fe" hidden></p><div class="row"><button type="button" class="pl" id="nf">Nuovo sportello</button><button class="go">Salva</button></div></form>
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=2"></script><script src="app.js?v=2"></script></body></html>
+<script src="fb.js?v=3"></script><script src="app.js?v=3"></script></body></html>

@@ -15,7 +15,7 @@ b=rep(b,'FZ = fz ? fz.data : null;','FZ = fz ? fz.data : null; const dp = docs.f
 # ricerca: stesso criterio del freezer, più i nomi standard della Spesa («polpa di pomodoro» = «Polpa di pomodoro Pomì»)
 i=rep(i,'function fzHtml(i){','''// dispensa (dall'app Dispensa, solo lettura)
 function dpFind(voce){const F=window.FB&&window.FB.dispensa&&window.FB.dispensa();if(!F||!F.items)return[];const k=fzKey(voce);if(k.length<3)return[];
- const fr=F.fr||{};return Object.values(F.items).filter(it=>it&&it.n&&[it.n,canon(it.n).n].some(x=>{const n=fzKey(x);return n===k||n.startsWith(k+" ")})).map(it=>({n:it.n,q:it.q,where:(fr[it.d]||{}).n||"Dispensa"}))}
+ const fr=F.fr||{};return Object.values(F.items).filter(it=>it&&it.n&&[it.n,canon(it.n).n].some(x=>{const n=fzKey(x);return n===k||n.startsWith(k+" ")})).map(it=>{const f=fr[it.d]||{},s=(f.s||{})[it.s];return{n:it.n,q:it.q,where:(f.n||"Dispensa")+(s&&s.n?", "+s.n:"")}})}
 function fzHtml(i){''')
 i=rep(i,'const L=fzFind(i.voce);if(!L.length)return"";','const T=[["❄ In freezer: ",fzFind(i.voce)],["🫙 In dispensa: ",dpFind(i.voce)]].filter(x=>x[1].length);if(!T.length)return"";')
 i=rep(i,' const txt=L.slice(0,3)',' const txt=L=>L.slice(0,3)')
