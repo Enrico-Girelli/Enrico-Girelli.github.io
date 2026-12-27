@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Freezer di casa</title>
+<meta name="description" content="Inventario dei freezer di casa, condiviso in famiglia.">
+<meta name="theme-color" content="#1559c7">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#1559c7,#081c3d);--on:#fff;--card:light-dark(#fff,#12305f);--ink:light-dark(#0c1f3f,#eef5ff);--mut:light-dark(#50617e,#a9bfe0);--line:light-dark(#dbe5f4,#24477f);--ice:light-dark(#e3f0ff,#1b407a);--act:light-dark(#c2185b,#ff7fae);--onact:light-dark(#fff,#2a0614)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+.w{max-width:760px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+.f{width:100%;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{color:var(--on);padding-top:calc(18px + env(safe-area-inset-top))}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
+#sum{margin:4px 0 14px;min-height:1.45em}#top{display:flex;justify-content:space-between;align-items:center;gap:12px}#set{flex:none;min-height:44px;padding:0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 12px;scrollbar-width:none}
+#tabs button{flex:none;min-height:44px;padding:0 15px;border-radius:12px;background:#ffffff26;color:#fff;font-weight:600}
+#tabs button[aria-pressed=true]{background:#fff;color:#0c3f94}
+</style>
+<header><div class="w"><div id="top"><h1>Freezer di casa</h1><button id="set" hidden>Impostazioni</button></div><p id="sum" role="status"></p><div id="find" hidden>
+<input class="f" id="q" type="search" placeholder="Cerca in tutti i freezer" aria-label="Cerca in tutti i freezer" autocomplete="off">
+<div id="tabs" role="group" aria-label="Scegli il freezer"></div></div></div></header>
+<style>
+main{padding-bottom:210px}
+.dr{background:var(--card);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.dr h2{display:flex;align-items:center;gap:10px;margin:0;padding:6px 6px 6px 16px;background:var(--ice);font-size:16px;font-weight:800}
+.dr h2 span{flex:1}.dr h2 em{font-weight:400;font-style:normal;color:var(--mut)}
+.dr h2 button{min-height:44px;padding:0 12px;color:var(--act);font-weight:600}
+.it{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 16px;border-top:1px solid var(--line)}
+.dr h2+.it{border:0}
+.nm{flex:1;text-align:left;min-height:48px;padding:4px 0;font-weight:600;overflow-wrap:anywhere}
+.nm small{display:block;font-size:13.5px;font-weight:400;color:var(--mut)}
+.st{display:flex;align-items:center;flex:none}
+.st button{width:44px;height:44px;border-radius:12px;background:var(--ice);font-size:22px;font-weight:600;line-height:1}
+.st b{min-width:44px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+.no{margin:0;padding:18px 16px;color:var(--mut)}
+#scr{padding:20px 18px}#scr h2{display:block;background:none;padding:0;font-size:22px;margin-bottom:8px}#scr p{margin:0 0 14px}
+#scr label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px}#scr .f{margin-top:4px;color:var(--ink)}
+textarea.f{min-height:130px;padding:12px 14px;resize:vertical}.err{color:var(--act);font-weight:600}
+#scr hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+</style>
+<main class="w"><div id="list"></div>
+<section id="scr" class="dr"></section></main>
+<style>
+#dock{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003}
+#add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#add select{grid-column:1/-1;grid-row:2}
+.go{min-height:46px;padding:0 18px;border-radius:12px;background:var(--act);color:var(--onact);font-weight:800}
+#prev{margin:0 0 6px;font-size:14px;color:var(--mut)}
+#toast{position:fixed;left:50%;translate:-50%;bottom:calc(160px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:6px;background:#06122a;color:#fff;border-radius:12px;padding:4px 6px 4px 16px;border:1px solid #ffffff40}
+#toast button{min-height:44px;padding:0 12px;font-weight:800;color:#ffd54a}
+dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:18px;padding:20px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#04102899}
+dialog h2{margin:0 0 12px;font-size:22px}
+dialog label{display:block;font-size:14px;color:var(--mut);margin-bottom:12px}
+dialog .f{margin-top:4px;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.pl{min-height:46px;padding:0 12px;font-weight:600}
+</style>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Annulla</button></div>
+<div id="dock" hidden><form class="w" id="fadd" autocomplete="off"><p id="prev"></p><div id="add">
+<input class="f" id="n" list="names" placeholder="Es. pane 4" aria-label="Alimento e quantità" enterkeyhint="done"><button class="go">Aggiungi</button>
+<select class="f" id="d" aria-label="Cassetto"></select></div><datalist id="names"></datalist></form></div>
+<dialog id="dlg" aria-labelledby="dh"><form id="fed" autocomplete="off"><h2 id="dh">Modifica</h2>
+<label>Alimento<input class="f" id="en" required></label>
+<label>Quantità (vuota se non la conti)<input class="f" id="eq" inputmode="decimal"></label>
+<label>Dove si trova<select class="f" id="ed"></select></label>
+<label>Congelato il<input class="f" id="et" type="date"></label>
+<div class="row"><button type="button" class="pl" id="del">Elimina</button><span><button type="button" class="pl" id="no">Chiudi</button> <button class="go">Salva</button></span></div></form></dialog>
+<style>
+#cfg h3{font-size:17px;margin:22px 0 6px}#cfg p{margin:0 0 8px}#cfg h2{margin:0;align-self:center}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:0 8px;margin-bottom:8px}
+.fr button{grid-column:1/-1;justify-self:start;min-height:44px;padding:0;color:var(--act);font-weight:600}
+#code{font-size:26px;font-weight:800;letter-spacing:.08em}
+</style>
+<dialog id="cfg" aria-labelledby="ch"><div class="row"><h2 id="ch">Impostazioni</h2><button class="pl" id="cx">Chiudi</button></div>
+<h3>Famiglia</h3><div id="fam"></div>
+<h3>Freezer e numero di cassetti</h3><form id="ffr" autocomplete="off"><div id="frs"></div><p class="err" id="fe" hidden></p><div class="row"><button type="button" class="pl" id="nf">Nuovo freezer</button><button class="go">Salva</button></div></form>
+<h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
+<button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
+<h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
+<script src="fb.js?v=1"></script><script src="app.js?v=1"></script></body></html>
