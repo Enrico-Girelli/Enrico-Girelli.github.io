@@ -1,0 +1,127 @@
+{
+const A=window.__FBMOCK||window.FBD;
+let U=null,H=null,D=null,FR=[],I=[],shut=new Set(),undo=null,cur=null,tm,off=null,meta={},seen=false;
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1),num=q=>String(q).replace(".",","),r2=x=>Math.round(x*100)/100;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fn=d=>(FR.find(f=>f.id===d)||{n:"?"}).n;
+const START="Sportello microonde\nSportello alto centrale\nSportello alto sinistro\nSportello alto destro\nSportello basso spezie e condimenti";
+const why=e=>/permission/i.test(e&&e.code||"")?"questo account non fa parte della famiglia":/unavailable|offline|network/i.test((e&&(e.code||e.message))||"")?"manca la connessione":(e&&(e.message||e.code))||"errore";
+const NQ="(?:[1-9]\\d*(?:[.,]\\d+)?|0[.,]\\d+)"; // "farina 00", "farina 0" e "farina tipo 2" sono nomi, non quantità
+function parse(s){s=s.trim().replace(/\s+/g," ");let m=s.match(new RegExp("^("+NQ+")\\s+(.+)$"));if(m)return{q:+m[1].replace(",","."),n:m[2]};m=s.match(new RegExp("^(.+?)\\s+x?("+NQ+")$","i"));if(m&&!/\btipo$/i.test(m[1]))return{q:+m[2].replace(",","."),n:m[1]};return{q:null,n:s}}
+const clean=i=>({d:i.d,n:i.n,q:i.q??null});
+
+// ---- schermate prima dell'inventario
+function screen(h){$("scr").hidden=!h;$("scr").innerHTML=h||"";$("list").hidden=$("find").hidden=$("dock").hidden=!!h;$("set").hidden=!!h||!D;if(h)$("sum").textContent=""}
+const wait=t=>screen("<p style='margin:0'>"+t+"</p>");
+function retry(t,e){screen("<h2>"+t+"</h2><p>"+esc(cap(why(e)))+'.</p><button class="go" id="rt">Riprova</button>');$("rt").onclick=()=>location.reload()}
+function login(err){screen('<h2>Entra con Google</h2><p>Usa lo stesso account di Menu di casa: ritrovi la tua famiglia e vedete tutti lo stesso inventario.</p><button class="go" id="in">Entra con Google</button>'+(err?'<p class="err" style="margin-top:14px">Non riesco a entrare: '+esc(err)+"</p>":""));
+ $("in").onclick=async()=>{try{await A.login()}catch(e){if(!/closed-by-user|cancelled/i.test(e.code||""))login(why(e))}}}
+function family(err){screen("<h2>Entra nella tua famiglia</h2><p>L’account "+esc(U.email)+' non è ancora in una famiglia. Scrivi il codice invito che trovi in Menu di casa, nelle Impostazioni.</p><form id="fj"><label>Codice invito<input class="f" id="jc" autocapitalize="characters" autocomplete="off"></label><button class="go">Entra</button></form>'+(err?'<p class="err" style="margin-top:14px">'+esc(err)+"</p>":"")+'<hr><p>Non hai ancora una famiglia? <a href="../">Creala in Menu di casa</a>, poi torna qui.</p><button class="pl" id="so">Usa un altro account</button>');
+ $("so").onclick=()=>A.logout();
+ $("fj").onsubmit=async e=>{e.preventDefault();const c=$("jc").value.trim().toUpperCase();if(!c)return;try{start(await A.join(U,c))}catch(x){family("Non riesco a entrare: "+why(x))}}}
+function first(){screen('<h2>Prepara la dispensa</h2><p>Basta farlo una volta: poi la vede tutta la famiglia. Ci sono già i tuoi sportelli, uno per riga: puoi cambiarli anche dopo.</p><form id="f1"><label>Sportelli<textarea class="f" id="l1" rows="7">'+START+'</textarea></label><p>Se vuoi, scrivi subito anche cosa c’è dentro, dopo i due punti: <b>Sportello microonde: pasta 3, riso</b></p><p class="err" id="e1" hidden></p><button class="go">Crea la dispensa</button></form>');
+ $("f1").onsubmit=e=>{e.preventDefault();if(!imports($("l1").value,1)){$("e1").hidden=false;$("e1").textContent="Scrivi almeno uno sportello."}}}
+
+// ---- database
+function save(p){A.save(H,p).catch(e=>toast("Non salvato: "+why(e)))}
+// m: {id: voce intera, oppure null per toglierla}. Ricorda com'era prima, per "Annulla".
+function put(m,msg,add){const old={};Object.keys(m).forEach(k=>{const x=I.find(i=>i.id===k);old[k]=x?clean(x):null});
+ const p={items:Object.fromEntries(Object.entries(m).map(([k,v])=>[k,v||A.del()]))};if(add)p.names=A.add(...add);
+ undo=old;save(p);toast(msg,1)}
+function start(h){H=h;ls("dispensa.hid."+U.uid,h);if(off)off();seen=false;wait("Leggo l’inventario…");
+ off=A.listen(h,(d,m)=>{meta=m;
+  if(!d&&m.cache){if(!seen)wait(navigator.onLine===false?"Manca la connessione. La prima volta serve per scaricare l’inventario.":"Leggo l’inventario…");return}
+  D=d;if(!d||!d.fr||!Object.keys(d.fr).length){seen=false;D=null;if(!$("f1"))first();return}
+  FR=Object.entries(d.fr).map(([id,f])=>({id,...f})).filter(f=>f.n).sort((a,b)=>(a.o||0)-(b.o||0));
+  I=Object.entries(d.items||{}).map(([id,i])=>({id,...i})).filter(i=>i.n&&i.d).sort((a,b)=>a.n.localeCompare(b.n,"it")||(a.id<b.id?-1:1));
+  opts();if(!seen){seen=true;screen("");prev();menuNames()}draw()},
+ e=>{D=null;ls("dispensa.hid."+U.uid,"");retry("Non riesco ad aprire l’inventario",e)})}
+async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg","dlg","mv"])if($(g).open)$(g).close();if(!u)return login();
+ const k=ls("dispensa.hid."+u.uid);if(k)start(k);else wait("Cerco la tua famiglia…");
+ try{const p=await A.get("users/"+u.uid);if(U!==u)return;if(p&&p.hid){if(p.hid!==H)start(p.hid)}else if(!k)family()}
+ catch(e){if(!k&&U===u)retry("Non trovo la tua famiglia",e)}}
+
+// ---- elenco
+function opts(){const h=FR.map(f=>`<option value="${esc(f.id)}">${esc(f.n)}</option>`).join("");if(h===opts.h)return;const one=!opts.h;opts.h=h;
+ for(const s of [$("d"),$("ed")]){const v=s.value;s.innerHTML=h;if(v)s.value=v;if(!s.value)s.selectedIndex=0}
+ const l=ls("dispensa.ult");if(one&&FR.some(f=>f.id===l))$("d").value=l}
+// Suggerisce anche i nomi degli ingredienti di Menu di casa: con gli stessi nomi la Spesa riconosce cosa c'è già. Solo lettura.
+let MN=[];
+async function menuNames(){const h=H,out=new Set();try{for(let i=0;i<20;i++){const x=await A.get("households/"+h+"/tabs/app~Ingredienti~"+i);if(!x)break;for(const r of JSON.parse(x.rows||"[]"))if(r[1]&&r[1]!=="Ingrediente"&&!/^(Frutta e verdura|Carne|Surgelati)/.test(r[4]||""))out.add(String(r[1]).trim())}}catch(e){}if(H===h){MN=[...out];names()}}
+function names(){if(!D)return;const m=new Map();for(const n of [...I.map(i=>i.n),...(D.names||[]),...MN])if(!m.has(norm(n)))m.set(norm(n),n);$("names").innerHTML=[...m.values()].map(n=>`<option value="${esc(n)}">`).join("")}
+function row(i,w){const e=esc(i.n),k=esc(i.id);
+ return `<div class="it"><button class="nm" data-a="edit" data-i="${k}">${esc(cap(i.n))}${w?`<small>${esc(fn(i.d))}</small>`:""}</button><button class="mb" data-a="move" data-i="${k}" aria-label="Sposta: ${e}" title="Sposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button><div class="st"><button data-a="dec" data-i="${k}" aria-label="Togli: ${e}">−</button><b>${i.q==null?"c’è":esc(num(i.q))}</b><button data-a="inc" data-i="${k}" aria-label="Aggiungi uno: ${e}">+</button></div></div>`}
+function draw(){if(!seen)return;
+ const q=norm($("q").value),F=document.activeElement,fk=F&&F.dataset&&(F.dataset.i||F.dataset.d)?[F.dataset.a,F.dataset.i||F.dataset.d]:null;
+ const net=navigator.onLine===false?"Senza rete: le modifiche partono appena torna":meta.pending?"Salvo…":"";
+ $("sum").textContent=net||I.length+(I.length===1?" alimento, condiviso":" alimenti, condivisi")+" con la famiglia";
+ let h;
+ if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));h=`<section class="dr">${L.map(i=>row(i,1)).join("")||'<p class="no">In dispensa non c’è.</p>'}</section>`}
+ else h=FR.map(f=>{const L=I.filter(i=>i.d===f.id),o=!shut.has(f.id),k=esc(f.id);return `<section class="dr"><h2><button class="tg" data-a="fold" data-d="${k}" aria-expanded="${o}">${esc(f.n)} <em>${L.length||"vuoto"}</em></button><button data-a="here" data-d="${k}" aria-label="Aggiungi in ${esc(f.n)}">Aggiungi</button></h2>${o?L.map(i=>row(i)).join(""):""}</section>`}).join("");
+ $("list").innerHTML=h;names();
+ if(fk){const b=[...document.querySelectorAll("#list [data-a]")].find(e=>e.dataset.a===fk[0]&&(e.dataset.i||e.dataset.d)===fk[1]);if(b)b.focus({preventScroll:true})}}
+const fold=(id,on)=>{on?shut.add(id):shut.delete(id);ls("dispensa.chiusi",[...shut].join(" "))};
+function toast(t,u){$("tt").textContent=t;$("undo").hidden=!u;$("toast").hidden=false;clearTimeout(tm);tm=setTimeout(()=>$("toast").hidden=true,7000)}
+function prev(){const p=parse($("n").value);$("prev").textContent=p.n?(p.q==null?"Senza quantità: ":num(p.q)+" × ")+p.n:"Scrivi nome e quantità, poi scegli lo sportello"}
+(ls("dispensa.chiusi")||"").split(" ").filter(Boolean).forEach(x=>shut.add(x));
+$("q").oninput=draw;$("n").oninput=prev;
+$("fadd").onsubmit=e=>{e.preventDefault();const p=parse($("n").value),d=$("d").value;if(!p.n){$("n").focus();return}
+ const x=I.find(i=>i.d===d&&norm(i.n)===norm(p.n));$("q").value="";fold(d,false);ls("dispensa.ult",d);
+ put(x?{[x.id]:{...clean(x),q:p.q==null?x.q??null:r2((x.q||0)+p.q)}}:{[uid()]:{d,n:p.n,q:p.q}},cap(p.n)+": "+fn(d),[p.n]);
+ $("n").value="";prev();draw();$("n").focus()};
+$("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
+ if(a==="fold"){fold(b.dataset.d,!shut.has(b.dataset.d));draw();return}
+ if(a==="here"){$("d").value=b.dataset.d;$("n").focus();return}
+ const x=I.find(i=>i.id===b.dataset.i);if(!x)return;
+ if(a==="inc"){$("toast").hidden=true;save({items:{[x.id]:{q:x.q==null?1:A.inc(1)}}})}
+ if(a==="dec"){if(x.q==null||x.q<=1)put({[x.id]:null},cap(x.n)+": finito");else{$("toast").hidden=true;save({items:{[x.id]:{q:A.inc(-1)}}})}}
+ if(a==="move"){cur=x.id;$("mh").textContent="Sposta "+x.n;$("mql").hidden=!(x.q>1);$("mq").value=x.q>1?num(x.q):"";$("me").hidden=true;
+  $("ml").innerHTML='<div class="mg">'+FR.map(f=>`<button type="button" data-d="${esc(f.id)}"${f.id===x.d?" disabled":""}>${esc(f.n)}${f.id===x.d?" (è qui)":""}</button>`).join("")+"</div>";$("mv").showModal();$("mv").scrollTop=0}
+ if(a==="edit"){cur=x.id;$("en").value=x.n;$("eq").value=x.q==null?"":num(x.q);$("ed").value=x.d;$("dlg").showModal()}};
+$("fed").onsubmit=e=>{e.preventDefault();const n=$("en").value.trim(),r=$("eq").value.trim().replace(",","."),q=r===""?null:+r;if(!n)return;if(q!==null&&!(q>=0)){$("eq").focus();return}
+ $("dlg").close();if(!I.some(i=>i.id===cur)){toast("Questa voce è stata appena tolta da un altro dispositivo");return}
+ put({[cur]:q===0?null:{n,q,d:$("ed").value}},q===0?cap(n)+": finito":"Salvato",[n])};
+// Sposta tutta la voce o solo una parte; se nello sportello di arrivo c'è già lo stesso alimento, somma le quantità.
+$("ml").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset.d,x=I.find(i=>i.id===cur);
+ if(!x){$("mv").close();toast("Questa voce è stata appena tolta da un altro dispositivo");return}
+ let q=x.q;if(x.q>1){q=+$("mq").value.trim().replace(",",".");if(!(q>0&&q<=x.q)){$("me").hidden=false;$("me").textContent="Scrivi un numero da 1 a "+num(x.q)+".";$("mv").scrollTop=0;return}}
+ const y=I.find(i=>i.d===d&&i.id!==x.id&&norm(i.n)===norm(x.n)),part=x.q>1&&q<x.q,m={};
+ if(y){m[y.id]={...clean(y),q:y.q==null&&q==null?null:r2((y.q||0)+(q||0))};m[x.id]=part?{...clean(x),q:r2(x.q-q)}:null}
+ else if(part){m[x.id]={...clean(x),q:r2(x.q-q)};m[uid()]={...clean(x),d,q}}
+ else m[x.id]={...clean(x),d};
+ $("mv").close();put(m,(q>1||part?num(q)+" × ":"")+cap(x.n)+": "+fn(d))};
+$("mx").onclick=()=>$("mv").close();
+$("no").onclick=()=>$("dlg").close();
+$("del").onclick=()=>{$("dlg").close();if(I.some(i=>i.id===cur))put({[cur]:null},"Eliminato")};
+$("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save({items:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v||A.del()]))})};
+
+// ---- elenco in testo: copia di sicurezza e importazione
+const text=()=>FR.map(f=>f.n+": "+(I.filter(i=>i.d===f.id).map(i=>i.n.replace(/, /g," ")+(i.q==null?"":" "+num(i.q))).join(", ")||"vuoto")).join("\n");
+// una riga per sportello: "Nome: pasta 3, riso". nuovi=1: anche le righe senza due punti creano uno sportello
+function imports(s,nuovi){const fr={},items={},nn=[],t0=Date.now().toString(36),all=FR.map(x=>({...x}));let k=0,ok=0;
+ for(const l of s.split(/\r?\n/)){const c=l.indexOf(":"),n=(c<0?l:l.slice(0,c)).trim();if(!n||(c<0&&!nuovi))continue;ok=1;
+  let f=all.find(x=>norm(x.n)===norm(n));if(!f){f={id:uid(),n,o:all.length};all.push(f);fr[f.id]={n,o:f.o}}
+  for(let v of c<0?[]:l.slice(c+1).split(/,\s+/)){const p=parse(v);if(!p.n||norm(p.n)==="vuoto")continue;const has=i=>i.d===f.id&&norm(i.n)===norm(p.n);if(I.some(has)||Object.values(items).some(has))continue;
+   items[t0+String(k++).padStart(3,"0")+Math.random().toString(36).slice(2,5)]={d:f.id,n:p.n,q:p.q};nn.push(p.n)}}
+ if(!ok)return null;const p={};if(Object.keys(fr).length)p.fr=fr;if(k){p.items=items;p.names=A.add(...nn)}if(p.fr||k)save(p);return{n:k}}
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(text());$("im").textContent="Elenco copiato"}catch(e){$("imp").value=text();$("im").textContent="Copia il testo dal riquadro qui sopra"}};
+$("ib").onclick=()=>{const r=imports($("imp").value);$("im").textContent=!r?"Non trovo sportelli in questo testo. Scrivi per esempio: Sportello microonde: pasta 3, riso":r.n?r.n+(r.n===1?" voce aggiunta":" voci aggiunte"):"Le voci ci sono già tutte";if(r)$("imp").value=""};
+
+// ---- impostazioni
+const frow=f=>`<div class="fr" data-f="${esc(f.id)}"><input class="f" value="${esc(f.n)}" aria-label="Nome dello sportello" placeholder="Nome" required>${I.some(i=>i.d===f.id)?"":'<button type="button">Togli questo sportello</button>'}</div>`;
+$("set").onclick=async()=>{$("frs").innerHTML=FR.map(frow).join("");$("fe").hidden=true;$("im").textContent="";$("who").textContent="Sei entrato con "+U.email;$("fam").innerHTML="<p>Leggo…</p>";$("cfg").showModal();
+ try{const[h,m]=await Promise.all([A.get("households/"+H),A.members(H)]);$("fam").innerHTML="<p>"+esc(h&&h.nome||"")+": "+esc(m.map(x=>x.nome||x.email).join(", "))+"</p>"+(h&&h.code?'<p>Codice per far entrare un’altra persona:<br><span id="code">'+esc(h.code)+"</span></p>":"")}catch(e){$("fam").innerHTML="<p>Non riesco a leggere la famiglia: "+esc(why(e))+"</p>"}};
+$("cx").onclick=()=>$("cfg").close();$("out").onclick=()=>A.logout();
+$("nf").onclick=()=>{$("frs").insertAdjacentHTML("beforeend",frow({id:uid(),n:""}));$("frs").lastElementChild.querySelector("input").focus()};
+$("frs").onclick=e=>{const b=e.target.closest("button");if(b)b.parentNode.remove()};
+$("ffr").onsubmit=e=>{e.preventDefault();const p={},bad=t=>{$("fe").hidden=false;$("fe").textContent=t},R=[...$("frs").children];if(!R.length)return bad("Serve almeno uno sportello.");
+ for(const[o,r]of R.entries()){const n=r.querySelector("input").value.trim();if(!n)return bad("Manca il nome di uno sportello.");p[r.dataset.f]={n,o}}
+ FR.forEach(f=>{if(!p[f.id]&&!I.some(i=>i.d===f.id))p[f.id]=A.del()});save({fr:p});$("cfg").close();toast("Salvato")};
+addEventListener("online",draw);addEventListener("offline",draw);
+wait("Apro…");
+if(A)A.onUser(user);else screen("<h2>L’app non si è caricata</h2><p>Controlla la connessione e riapri.</p>");
+if("serviceWorker"in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
