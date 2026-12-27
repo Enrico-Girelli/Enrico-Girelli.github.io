@@ -79,8 +79,8 @@ R.ritmi = function (a, reg, ob) {
   const p5 = eq(5) / 5, p10 = eq(10) / 10, p15 = eq(15) / 15, pHM = eq(21.0975) / 21.0975, pMpred = eq(42.195, ex + 0.02) / 42.195;
   const og = R.obiettiviGara(ob);
   const goal = og.m || R.parseTime(a.obMaratona);
-  const pMP = goal ? goal / 42.195 : pMpred;
-  const pHMr = og.hm ? og.hm / 21.0975 : pHM, p10r = og.k10 ? og.k10 / 10 : p10;
+  // 27/12: tutte le sedute (anche a ritmo gara) si fanno al livello di oggi; gli obiettivi guidano solo la progressione
+  const pMP = pMpred, pHMr = pHM, p10r = p10;
   const rng = { z1: [pMpred + 45, pMpred + 75], z2: [pMpred + 25, pMpred + 55], maratona: [pMP - 3, pMP + 2], mezza: [pHMr - 2, pHMr + 2], soglia: [p15 + 1, p15 + 5], sogliaCorta: [p15 - 3, p15 + 1], r10k: [p10r - 2.5, p10r + 2.5], r1600: [p5, p5 + 4], r1000: [p5 - 5, p5], r800: [p5 - 10, p5 - 5], r400: [p5 - 20, p5 - 15] };
   const z = {};
   for (const [k] of R.ZONE) {
