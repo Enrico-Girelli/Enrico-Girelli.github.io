@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612270847";
+window.APPV="202612270848";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612270847" defer></script>
+<script src="fb.js?v=202612270848" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -668,7 +668,7 @@ function doPrint(days,ex){const d0=parseYmd(wk),idx=g=>GIORNI.indexOf(g);days.so
  if(!meals.length)h+='<p>Nessun pasto in menu per i giorni scelti.</p>';
  let pv=$("#printv");if(!pv){pv=document.createElement("div");pv.id="printv";document.body.appendChild(pv)}
  pv.innerHTML=h;let st=$("#printpage");if(!st){st=document.createElement("style");st.id="printpage";document.head.appendChild(st)}
- st.textContent="@page{size:A4 portrait;margin:10mm}";
+ st.textContent="@page{size:A4 portrait;margin:8mm}";
  document.body.classList.add("printing");const end=()=>{document.body.classList.remove("printing");removeEventListener("afterprint",end)};addEventListener("afterprint",end);
  setTimeout(()=>{window.print();setTimeout(end,1500)},100)}
 function copyExcel(){const t=CPASTI.map(pa=>GIORNI.map(g=>{const m=slot(wk,g,pa);return m?m.nome.toUpperCase():""}).join("\t")).join("\n");
@@ -2253,7 +2253,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 @media print{
  body.printing>*:not(#printv){display:none!important}
  body.printing{background:#fff!important;padding:0!important;color:#1d2433}
- body.printing #printv{display:block!important;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2433;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.printing #printv{display:block!important;box-sizing:border-box;width:100%;padding:4mm 5mm;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2433;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  #printv .ph{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #3b5bdb;padding-bottom:8px;margin-bottom:14px}
  #printv h1{font-size:24pt;margin:0;letter-spacing:-.02em;color:#1d2433}#printv .ph p{margin:2px 0 0;font-size:11pt;color:#5b6478}
  #printv .pbrand{font-size:10pt;color:#7c3aed;font-weight:700}
@@ -2266,7 +2266,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
  #printv .ptab tr.px td,#printv .ptab tr.px th{font-size:9.5pt;color:#5b6478}
  #printv .ptab tbody tr:nth-child(even) td{background:#fafbfe}
  #printv .pv{color:#b8bfcc}
- #printv .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:5mm}#printv .pgrid.one{grid-template-columns:1fr}
+ #printv .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5mm}#printv .pgrid.one{grid-template-columns:1fr}
  #printv .pcard{border-radius:14px;overflow:hidden;background:#fff;border:1px solid #e2e7f0;box-shadow:0 2px 8px rgba(20,30,60,.08);break-inside:avoid}
  #printv .pcard h3{margin:0;padding:7px 12px;font-size:12.5pt;font-weight:800;color:#111;display:flex;justify-content:space-between;align-items:baseline}
  #printv .pcard h3 small{font-size:9.5pt;font-weight:600;color:#333}
