@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612270921";
+window.APPV="202612271535";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612270921" defer></script>
+<script src="fb.js?v=202612271535" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1931,6 +1931,19 @@ async function openRicetta(t){$("#sh").innerHTML='<h2>'+esc(t)+'</h2><div id="rd
  h='<div class="bar" style="margin:0 0 8px"><button type="button" class="btn pri" id="rdia">Invia al diario</button>'+(OWNER!==false&&hi>=0&&itot>hi?'<button type="button" class="btn" id="redit">Modifica ingredienti e quantità</button>':'')+'</div>'+h;
  $("#rdet").innerHTML=h;if($("#redit"))$("#redit").onclick=()=>openRicEdit(t,v);$("#rdia").onclick=()=>{closeOv();setTimeout(()=>ricToDiary(t),50)}}
 const RCOL={kcal:/^kcal/i,prot:/^proteine/i,carb:/^carboidrati/i,zuc:/zuccheri/i,grassi:/^grassi/i,saturi:/saturi/i,fibre:/^fibre/i,sodio:/^sodio/i,potassio:/^potassio/i,calcio:/^calcio/i,ferro:/^ferro/i,magnesio:/^magnesio/i,vitC:/vitamina c/i,vitD:/vitamina d/i,b12:/b12/i};
+// dopo una modifica, riscrive anche l'elenco "Ingredienti" della ricetta con le quantità nuove (tiene le righe che non sono nella tabella, es. sale, spezie)
+async function ricRewriteIngr(t,out){const q="'"+t.replace(/'/g,"''")+"'";const v=((await call("get_values",{spreadsheetId:RICETTE,range:q+"!A1:A250"})).values)||[];
+ const c0=r=>String((r||[])[0]||"").trim(),iI=v.findIndex(r=>/^Ingredienti$/i.test(c0(r)));if(iI<0)return;
+ let iP=v.findIndex((r,i)=>i>iI&&/^(Procedimento|Valori nutrizionali)/i.test(c0(r)));if(iP<0)return;
+ const old=v.slice(iI+1,iP).map(c0).filter(Boolean),words=x=>norm(x).split(/[^a-z]+/).filter(w=>w.length>=4&&!/^(cucchia|grammi|circa|della|dello|degli|delle|anche|senza|oppure|tipo|qualsiasi|piccol|grand|media|medio|fresc|secc|cotti|cotto|cott)/.test(w));
+ const tw=out.map(r=>new Set(words(r[0])));
+ const nice=n=>{let x=String(n).replace(/\s*\([^)]*\d[^)]*\)\s*/g," ").replace(/\s+/g," ").trim();return x.charAt(0).toLowerCase()+x.slice(1)};
+ const fmt=g=>{const n=num(g);return(Math.round(n*10)/10).toLocaleString("it-IT")};
+ const lines=out.filter(r=>num(r[1])>0).map(r=>fmt(r[1])+" g di "+nice(r[0]));
+ old.forEach(l=>{const w=words(l);if(!w.length||!tw.some(S=>w.some(x=>S.has(x)||[...S].some(y=>y.slice(0,5)===x.slice(0,5)))))lines.push(l)});
+ let avail=iP-iI-1;if(lines.length>avail){await call("insert_dimension",{spreadsheetId:RICETTE,sheetName:t,dimension:"ROWS",startIndex:iP,endIndex:iP+(lines.length-avail),inheritFromBefore:true});avail=lines.length}
+ const body=lines.concat(Array(avail-lines.length).fill("")).map(x=>[x]);
+ await call("update_values",{spreadsheetId:RICETTE,range:q+"!A"+(iI+2)+":A"+(iI+1+avail),values:body})}
 function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="Grammi"),head=v[hi],itot=v.findIndex(r=>/^Totale ricetta/i.test(String(r[0]||""))),ipeso=v.findIndex(r=>/^Peso finale/i.test(String(r[0]||"")));
  const cap=itot-hi-1,orig=v.slice(hi+1,itot).filter(r=>r&&r[0]),porz=(v[2]||[])[1]||"",peso=ipeso>=0?(v[ipeso]||[])[1]||"":"";
  const rowH=(n,g)=>'<div class="ing ingb" style="grid-template-columns:minmax(0,1fr) 6em auto"><input data-k="n" placeholder="Ingrediente" value="'+esc(n)+'"><input data-k="q" inputmode="decimal" placeholder="g" value="'+esc(g)+'"><button type="button" class="x" aria-label="Togli">×</button><select data-k="u" hidden><option>g</option></select><div class="est" style="grid-column:1/-1;font-size:13px;color:var(--mut)"></div></div>';
@@ -1961,6 +1974,7 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
    await call("update_values",{spreadsheetId:RICETTE,range:q+"!A"+(hi+2)+":"+String.fromCharCode(64+head.length)+(hi+1+c),values:body});
    const np=$("#rporz").value.trim();if(np&&np!==String(porz))await call("update_values",{spreadsheetId:RICETTE,range:q+"!B3",values:[[num(np)]]});
    const nw=$("#rpeso").value.trim();if(ipeso>=0&&nw&&nw!==String(peso)){const shift=Math.max(0,out.length-cap);await call("update_values",{spreadsheetId:RICETTE,range:q+"!B"+(ipeso+1+shift),values:[[num(nw)]]})}
+   try{await ricRewriteIngr(t,out)}catch(e){console.warn("testo ingredienti",e)}
    delete RIC.cache[t];RIC.list=null;toast("Ricetta aggiornata");openRicetta(t);setTimeout(()=>checkRic(),1500)}
   catch(e){$("#rsave").disabled=false;msg.textContent="Non sono riuscito a salvare ("+(e&&(e.message||e.code)||"errore")+")."+(/sheetName|Foglio non trovato|sheetId/i.test(e&&e.message||"")?" Per aggiungere ingredienti va aggiornato Codice.gs.":"")}}}
 $("#rs").oninput=e=>{RIC.q=e.target.value;renderRicette()};if(window.FBAPI){$("#raddw").hidden=false;$("#radd").onclick=openAddRecipe;
