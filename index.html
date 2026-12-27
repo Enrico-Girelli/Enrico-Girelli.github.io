@@ -80,13 +80,10 @@ button{cursor:pointer;border:0;background:none}
   <div class="row1"><h1>Menu di casa</h1><div class="sync" id="sync"><i></i><span>Collegamento…</span></div></div>
   <div class="wk"><button id="prev" aria-label="Settimana precedente">‹</button><b id="wklabel"></b><button id="next" aria-label="Settimana successiva">›</button></div>
   <nav class="tabs" role="tablist">
-   <button role="tab" data-t="sett" aria-selected="true">Settimana</button>
-   <button role="tab" data-t="spesa" aria-selected="false">Spesa</button>
-   <button role="tab" data-t="frutta" aria-selected="false" aria-label="Frutta e verdura">Frutta</button>
-   <button role="tab" data-t="piatti" aria-selected="false">Piatti</button>
-   <button role="tab" data-t="diario" aria-selected="false" id="tabdia">Diario</button>
-   <button role="tab" data-t="ricette" aria-selected="false">Ricette</button>
-   <button role="tab" data-t="garmin" aria-selected="false" id="tabgar" hidden>Garmin</button>
+   <button role="tab" data-t="sett" data-g="menu" aria-selected="true">Menu</button>
+   <button role="tab" data-t="spesa" data-g="spesa" aria-selected="false">Spesa</button>
+   <button role="tab" data-t="ricette" data-g="ricette" aria-selected="false">Ricette</button>
+   <button role="tab" data-t="diario" data-g="diario" aria-selected="false" id="tabdia">Diario</button>
   </nav>
  </div>
 </header>
@@ -120,6 +117,7 @@ button{cursor:pointer;border:0;background:none}
 .slot .rep{color:var(--tom);font-style:normal}
 </style>
 <main class="wrap">
+<div class="subnav" id="subnav" hidden></div>
 <section class="view" id="v-sett">
  <div class="bar tbar">
   <button class="btn pri" id="fill" title="Riempi la settimana">Riempi</button>
@@ -288,14 +286,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612271535";
+window.APPV="202612271655";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612271535" defer></script>
+<script src="fb.js?v=202612271655" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -533,7 +531,7 @@ function openPick(g,pa){
    RR=pickRic.filter(r=>r&&r.t&&!have.has(norm(r.t))&&norm(r.t+" "+(r.cat||"")).includes(nq)).slice(0,15)}
   pickR=RR;
   if(RR.length)$("#pk").innerHTML+='<p class="sub" style="margin:10px 0 4px;font-weight:600">Dal ricettario</p>'+RR.map((r,i)=>'<button data-ric="'+i+'"><span>'+esc(r.t)+"</span><small>"+esc(r.cat)+" · lo aggiungo anche ai piatti</small></button>").join("");
-  if(!L.length&&!F.length&&!RR.length)$("#pk").innerHTML='<p class="sub">Nessun piatto o alimento trovato.'+(q.length>=2?' Puoi scriverlo a mano qui sotto, scansionare il codice a barre, oppure aggiungerlo in Piatti → Alimenti.':"")+'</p>'};
+  if(!L.length&&!F.length&&!RR.length)$("#pk").innerHTML='<p class="sub">Nessun piatto o alimento trovato.'+(q.length>=2?' Puoi scriverlo a mano qui sotto, scansionare il codice a barre, oppure aggiungerlo in Ricette → Piatti e alimenti → Alimenti.':"")+'</p>'};
  let pickF=[],pickR=[];
  if(!pickRic||!pickRic.length){if(RIC.list&&RIC.list.length)pickRic=RIC.list;else if(mcp){pickRic=[];loadRicList().then(()=>{pickRic=RIC.list||[];if($("#pk"))draw()}).catch(()=>{pickRic=null})}}
  $("#sh").innerHTML='<h2>'+g+" · "+esc(PL(pa))+'</h2><p class="sub">'+(m?"Ora: "+esc(m.nome):"Vuoto")+'</p><input class="srch" id="pq" placeholder="Cerca" autocomplete="off"><div class="filt"><button id="pall" aria-pressed="false">Mostra anche gli altri pasti</button></div><div class="pick" id="pk"></div><div class="fld" style="margin-top:14px"><label for="pfree">Oppure scrivi a mano</label><div class="add" style="grid-template-columns:1fr auto;margin:0"><input id="pfree" placeholder="Es. pizza, avanzi, fuori"><button class="btn" id="pfok">Metti</button></div></div><div class="fld"><label>Oppure da un prodotto confezionato</label>'+codeUI("pscan","Scansiona il codice a barre")+'<p class="sub" id="pmsg" role="status"></p></div><div class="acts"><button class="btn warn" id="pdel">Togli il piatto</button><span style="display:flex;gap:8px;flex-wrap:wrap">'+(m&&pa!=="Cena Fede e bambini"&&CHI()==="Enrico"?'<button class="btn pri" id="pdia">Invia al diario</button>':"")+'<button class="btn" id="pclose">Chiudi</button></span></div>';
@@ -762,7 +760,7 @@ async function aiFillMissing(btn){const box=btn.closest("#sh,#dwrap,form,.card")
     ALIM.push({n,syn:[],gpz:p.gpz||"",gconf:p.gconf||"",gcuc:"",v:Object.fromEntries(KN.map(k=>[k,p.v[k]!=null&&isFinite(p.v[k])?Math.round(p.v[k]*100)/100:0])),src:p.src||"Ricerca web con Gemini"});FIDX=null}ok++}
   catch(e){ko.push(n);if(/chiave|richieste/i.test(aiErr(e))){msg.textContent=aiErr(e);break}}}
  if(ok){ensureList();save("Alimenti");links.forEach(a=>{const row=a.closest(".ing,.ingb,[data-row]");const inp=row&&row.querySelector('[data-k="n"],[data-k=n]');if(inp){inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
- if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali toccando l'ingrediente in Piatti → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
+ if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali toccando l'ingrediente in Ricette → Piatti e alimenti → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
  btn.disabled=false}
 document.addEventListener("click",e=>{const gl=e.target.closest(".glink");if(gl&&window.FB){e.preventDefault();window.FB.garminGuide(()=>{loadGarmin().then(()=>{if(tab==="diario")drawDiario()})})}const gn=e.target.closest(".gno");if(gn){e.preventDefault();try{localStorage.setItem("gnohint","1")}catch(err){}drawDiario()}
  const b=e.target.closest(".aifill");if(b)aiFillMissing(b);const di=e.target.closest(".dinteg");if(di&&window.__openInteg){e.preventDefault();window.__openInteg()}});
@@ -1218,7 +1216,7 @@ function renderShop(){
   if(showExm)h+='<div style="border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px"><small style="color:var(--mut)">Tocca un pasto per escluderlo: i suoi ingredienti restano in lista ma già spuntati (se servono anche per un altro pasto restano da comprare). Toccalo di nuovo per rimetterlo.</small>'+act.map(d=>{const L=mealsOfDay(d);if(!L.length)return"";return'<div style="margin-top:10px"><b style="text-transform:capitalize">'+esc(d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric"}))+'</b><div class="filt" style="margin-top:4px">'+L.map(m=>{const k=ymd(d)+"|"+m.pasto,on=!r.exm.has(k);return'<button type="button" data-xm="'+esc(k)+'" aria-pressed="'+on+'" style="text-align:left'+(on?"":";text-decoration:line-through;opacity:.6")+'">'+esc(m.pasto)+': '+esc(String(m.nome).split("\n")[0])+'</button>'}).join("")+'</div></div>'}).join("")+(nx?'<div class="bar" style="margin:10px 0 0"><button type="button" class="btn" id="exmall">Rimetti tutti</button></div>':"")+'</div>';
   $("#mealsel").innerHTML=h}
  const meals=mealsInRange(),items=shopItems();
- $("#shopinfo").textContent=meals.length?"Calcolata da "+meals.length+" pasti nei giorni accesi. ×2, ×3 = in quanti pasti serve quell'alimento. Per i piatti senza ingredienti li ricavo dal nome (tieni il dito o il mouse su una voce per vedere da quale piatto viene). Gli ingredienti delle ricette del ricettario sono in riquadri a parte. Le verdure di contorno aggiungile a mano.":"Nessun piatto nei giorni scelti: scegli i pasti nella Settimana o cambia le date.";
+ $("#shopinfo").textContent=meals.length?"Calcolata da "+meals.length+" pasti nei giorni accesi. ×2, ×3 = in quanti pasti serve quell'alimento. Per i piatti senza ingredienti li ricavo dal nome (tieni il dito o il mouse su una voce per vedere da quale piatto viene). Gli ingredienti delle ricette del ricettario sono in riquadri a parte. Le verdure di contorno aggiungile a mano.":"Nessun piatto nei giorni scelti: scegli i pasti nel Menu o cambia le date.";
  const grp={};items.forEach(i=>{const g=grpOf(i);(grp[g]=grp[g]||[]).push(i)});
  const rn={};meals.forEach(m=>{const p=dishOf(m);if(p&&p.ric&&p.ingr.some(i=>i.n))rn[p.nome]=(rn[p.nome]||0)+1});
  const head=g=>{if(/^Dal ricettario · /.test(g)){const n=g.slice(17);return'<h3><span style="font-weight:500;color:var(--mut)">Dal ricettario</span><br>'+esc(n)+(rn[n]>1?' <span class="times">×'+rn[n]+'</span>':"")+"</h3>"}
@@ -1663,10 +1661,13 @@ addEventListener("pagehide",saveRst);document.addEventListener("visibilitychange
 let rstY=RST?RST.y:0;
 function render(){setTimeout(saveRst,0);if(tab==="sett")renderWeek();else{const d0=parseYmd(wk),d6=addDays(d0,6);$("#wklabel").textContent=d0.getDate()+" – "+d6.getDate()+" "+MESI[d6.getMonth()]+" "+d6.getFullYear()}
  if(tab==="spesa")renderShop();if(tab==="frutta")renderFrutta();if(tab==="piatti")renderPiatti();if(tab==="diario")renderDiario();if(tab==="ricette")renderRicette();if(tab==="garmin")renderGarmin();
- const td=$("#tabdia");if(td)td.hidden=OWNER===false;if(tab==="diario"&&OWNER===false)tab="sett";
- document.body.classList.toggle("hidewk",tab==="spesa"||tab==="frutta"||tab==="diario"||tab==="ricette"||tab==="garmin");document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
- ["sett","spesa","frutta","piatti","diario","ricette","garmin"].forEach(t=>$("#v-"+t).hidden=t!==tab);
- const tg=$("#tabgar");if(tg)tg.hidden=!(FBM&&window.FB&&window.FB.garminHas&&window.FB.garminHas())}
+ const td=$("#tabdia");if(td)td.hidden=OWNER===false&&!garOn();if(tab==="diario"&&OWNER===false)tab=garOn()?"garmin":"sett";if(tab==="garmin"&&!garOn())tab=OWNER===false?"sett":"diario";
+ document.body.classList.toggle("hidewk",tab==="spesa"||tab==="frutta"||tab==="diario"||tab==="ricette"||tab==="garmin");
+ const grp=TGRP[tab]||"menu";document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.g===grp));
+ if(grp!=="menu"){gLast[grp]=tab;try{localStorage.setItem("menu_sub",JSON.stringify(gLast))}catch(e){}}
+ const subs=(SUBS[grp]||[]).filter(x=>subOk(x[0])),sn=$("#subnav");sn.hidden=subs.length<2;
+ sn.innerHTML=subs.length<2?"":subs.map(([t,l])=>'<button type="button" data-st="'+t+'" aria-pressed="'+(t===tab)+'">'+esc(l)+'</button>').join("");
+ ["sett","spesa","frutta","piatti","diario","ricette","garmin"].forEach(t=>$("#v-"+t).hidden=t!==tab)}
 
 /* ---------- Diario ---------- */
 const DK=["kcal","prot","carb","zuc","grassi","saturi","fibre","sodio","potassio","calcio","ferro","magnesio","vitC","vitD","b12"];
@@ -1797,7 +1798,7 @@ function drawDiario(){[...document.querySelectorAll("#dmode button")].forEach(b=
  if(rows.length)h+=nutriBars(T,rows);
  h+='</div>';
  if(OWNER!==false){const have=new Set(rows.map(r=>r[1]));h+='<div style="margin:0 0 12px"><small style="color:var(--mut)">Aggiungi un pasto, anche se hai mangiato fuori:</small><div class="filt dfree" style="margin-top:6px">'+PORD.map(pp=>'<button type="button" data-free="'+esc(pp)+'"'+(have.has(pp)?' class="has" title="Già nel diario: tocca per aggiungere altro"':'')+'>'+esc(pp)+'</button>').join("")+'</div></div>'}
- h+=rows.length?rows.map((r,i)=>'<div class="mcard"><h3><span>'+esc(r[1])+'</span><span>'+fnum(num(r[3]))+' kcal</span></h3><div style="font-size:14px">'+esc(r[2]||"")+'</div><small style="color:var(--mut)">P '+fnum(num(r[4]),1)+' g · C '+fnum(num(r[5]),1)+' g · G '+fnum(num(r[7]),1)+' g · Fibre '+fnum(num(r[9]),1)+' g</small>'+(r[18]?'<small style="color:var(--mut)">Note: '+esc(r[18])+'</small>':"")+(OWNER!==false?'<div style="margin-top:6px"><button type="button" class="btn" data-dm="'+i+'">Modifica ingredienti e quantità</button></div>':"")+'</div>').join(""):'<p class="sub">Per questo giorno non c\'è ancora niente nel diario. Usa i pulsanti qui sopra per aggiungere un pasto, oppure da Settimana › tocca il pasto › Invia al diario.</p>';
+ h+=rows.length?rows.map((r,i)=>'<div class="mcard"><h3><span>'+esc(r[1])+'</span><span>'+fnum(num(r[3]))+' kcal</span></h3><div style="font-size:14px">'+esc(r[2]||"")+'</div><small style="color:var(--mut)">P '+fnum(num(r[4]),1)+' g · C '+fnum(num(r[5]),1)+' g · G '+fnum(num(r[7]),1)+' g · Fibre '+fnum(num(r[9]),1)+' g</small>'+(r[18]?'<small style="color:var(--mut)">Note: '+esc(r[18])+'</small>':"")+(OWNER!==false?'<div style="margin-top:6px"><button type="button" class="btn" data-dm="'+i+'">Modifica ingredienti e quantità</button></div>':"")+'</div>').join(""):'<p class="sub">Per questo giorno non c\'è ancora niente nel diario. Usa i pulsanti qui sopra per aggiungere un pasto, oppure da Menu › tocca il pasto › Invia al diario.</p>';
  $("#dbody").innerHTML=h;
  $("#dbody").onclick=async e=>{const nk=e.target.closest("[data-nk]");if(nk){openNutSrc(nk.dataset.nk,rows);return}const b=e.target.closest("[data-dm]");if(!b){const fb=e.target.closest("[data-free]");if(fb){const gg=GIORNI[(parseYmd(DIA.day).getDay()+6)%7];openDiario(gg,fb.dataset.free,{nome:"",pid:"",free:true,date:DIA.day})}return}const r=rows[+b.dataset.dm];b.disabled=true;b.textContent="Carico…";let rec=null;
   try{const iv=await readInviati();const x=iv.find((y,k)=>k>0&&y[0]===r[0]&&y[1]===r[1]);if(x)rec=JSON.parse(x[3]||"null")}catch(err){}
@@ -1988,7 +1989,15 @@ $("#rf").onclick=e=>{const b=e.target.closest("[data-sec]");if(b){RIC.sec=b.data
 $("#rbk").onclick=e=>{const b=e.target.closest("[data-bk]");if(b){RIC.book=b.dataset.bk;RIC.cat="";renderRicette()}};
 $("#rcat").onclick=e=>{const b=e.target.closest("[data-c]");if(b){RIC.cat=b.dataset.c;renderRicette()}};
 $("#rbody").onclick=e=>{const b=e.target.closest("[data-rt]");if(b)openRicetta(b.dataset.rt)};
-document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.t;render()}};
+// 4 schede: ognuna ricorda la sua vista interna (Spesa: supermercato/frutta; Ricette: ricettario/piatti; Diario: diario/Garmin)
+const TGRP={sett:"menu",spesa:"spesa",frutta:"spesa",ricette:"ricette",piatti:"ricette",diario:"diario",garmin:"diario"};
+const SUBS={spesa:[["spesa","Supermercato"],["frutta","Frutta e verdura"]],ricette:[["ricette","Ricettario"],["piatti","Piatti e alimenti"]],diario:[["diario","Diario"],["garmin","Garmin"]]};
+const gLast=(()=>{try{return JSON.parse(localStorage.getItem("menu_sub")||"{}")}catch(e){return{}}})();
+const garOn=()=>!!(FBM&&window.FB&&window.FB.garminHas&&window.FB.garminHas());
+function subOk(t){if(t==="garmin")return garOn();if(t==="diario")return OWNER!==false;return true}
+document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;const g=b.dataset.g;
+ let t=gLast[g]&&TGRP[gLast[g]]===g&&subOk(gLast[g])?gLast[g]:b.dataset.t;if(!subOk(t))t=(SUBS[g]||[]).map(x=>x[0]).find(subOk)||"sett";tab=t;render()};
+$("#subnav").onclick=e=>{const b=e.target.closest("[data-st]");if(b){tab=b.dataset.st;render()}};
 $("#prev").onclick=()=>{wk=ymd(addDays(parseYmd(wk),-7));render()};
 $("#next").onclick=()=>{wk=ymd(addDays(parseYmd(wk),7));render()};
 if($("#pcheck"))$("#pcheck").onclick=dataCheck;
@@ -2303,6 +2312,12 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
  #printv .prow{display:grid;grid-template-columns:30% 1fr;gap:10px;padding:6px 0;border-top:1px solid #eef0f5;font-size:11.5pt}
  #printv .prow b{color:#3b5bdb;font-weight:600}
 }
+
+/* ===== 4 schede + selettore interno ===== */
+.subnav{display:flex;gap:3px;padding:4px;background:var(--card);border-radius:999px;box-shadow:var(--sh);margin:0 0 14px}
+.subnav[hidden]{display:none}
+.subnav button{flex:1 1 0;min-width:0;min-height:38px;padding:0 8px;font:inherit;font-size:14px;font-weight:600;border-radius:999px;border:0;background:transparent;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.subnav button[aria-pressed=true]{background:var(--grad);color:#fff;box-shadow:0 3px 10px color-mix(in srgb,var(--acc) 35%,transparent)}
 </style>
 </body>
 </html>
