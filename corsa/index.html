@@ -241,22 +241,25 @@ pre{background:var(--bg);border-radius:14px}
 #printv{display:none}
 .tbar #prnt::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%209V3h10v6M7%2017H5a2%202%200%200%201-2-2v-4a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202v4a2%202%200%200%201-2%202h-2M7%2014h10v7H7z%22%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%209V3h10v6M7%2017H5a2%202%200%200%201-2-2v-4a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202v4a2%202%200%200%201-2%202h-2M7%2014h10v7H7z%22%2F%3E%3C%2Fsvg%3E")}
 .pchk{display:flex;gap:8px;align-items:center;margin:12px 0 4px;font-size:.95em}
+#printv{box-sizing:border-box;width:194mm;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2433;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printv.misura{display:block;position:absolute;left:-10000px;top:0;visibility:hidden}
 @media print{
  body.printing>*:not(#printv){display:none!important}
  html,body.printing{background:#fff!important;padding:0!important;margin:0!important;color:#1d2433;overflow:visible!important}
- body.printing #printv{display:block!important;padding:2mm;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2433;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.printing #printv{display:block!important;position:static;visibility:visible;overflow:hidden}
+}
  #printv .phd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #3b5bdb;padding-bottom:6px;margin-bottom:8px}
- #printv h1{font-size:22pt;margin:0;letter-spacing:-.02em;color:#1d2433;background:none;-webkit-text-fill-color:#1d2433}#printv .phd p{margin:2px 0 0;font-size:11pt;color:#5b6478}
+ #printv h1{font-size:20pt;margin:0;letter-spacing:-.02em;color:#1d2433;background:none;-webkit-text-fill-color:#1d2433}#printv .phd p{margin:2px 0 0;font-size:11pt;color:#5b6478}
  #printv .pkm{text-align:right}#printv .pkm b{display:block;font-size:18pt;color:#7c3aed}#printv .pkm span{font-size:9pt;color:#5b6478}
  #printv .ptema{margin:0 0 8px;font-size:10pt;color:#333}#printv .ptema b{color:#3b5bdb}
- #printv .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4mm}#printv .pgrid.one{grid-template-columns:1fr}
+ #printv .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3mm}#printv .pgrid.one{grid-template-columns:1fr}
  #printv .pcard{border-radius:12px;overflow:hidden;background:#fff;border:1px solid #e2e7f0;break-inside:avoid;page-break-inside:avoid}
  #printv .pcard h3{margin:0;padding:6px 12px;font-size:12.5pt;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
  #printv .pcard h3 small{font-size:9.5pt;font-weight:600}
- #printv .pslot{display:grid;grid-template-columns:28% 1fr;gap:8px;padding:5px 12px;border-top:1px solid #eef1f6;font-size:10pt;align-items:baseline;color:#1d2433}
+ #printv .pslot{display:grid;grid-template-columns:28% 1fr;gap:8px;padding:3px 10px;border-top:1px solid #eef1f6;font-size:9.5pt;align-items:baseline;color:#1d2433}
  #printv .pslot:first-of-type{border-top:0}#printv .pslot b{color:#3b5bdb;font-weight:600;font-size:9pt}
  #printv .pslot.pm span{font-size:9pt;color:#5b6478}
-}
+
 </style>
 </head>
 <body>
@@ -270,9 +273,9 @@ pre{background:var(--bg);border-radius:14px}
 <div class="ov" id="ov" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" hidden></div>
 <script>(function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();</script>
-<script src="calc.js?v=52"></script>
-<script src="app.js?v=52"></script>
-<script src="fb.js?v=52" defer></script>
+<script src="calc.js?v=53"></script>
+<script src="app.js?v=53"></script>
+<script src="fb.js?v=53" defer></script>
 <script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>

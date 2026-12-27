@@ -1038,6 +1038,10 @@ function stampa(lun, giorni, tap) {
   pv.innerHTML = html;
   let st = $("#printpage"); if (!st) { st = document.createElement("style"); st.id = "printpage"; document.head.appendChild(st); }
   st.textContent = "@page{size:A4 portrait;margin:8mm}";
+  // tutta la settimana in una pagina: misuro l'altezza a larghezza A4 e rimpicciolisco se serve (281 mm utili)
+  pv.style.zoom = ""; pv.classList.add("misura");
+  const mm = 96 / 25.4, alt = pv.scrollHeight / mm; pv.classList.remove("misura");
+  if (alt > 279) { const z = 279 / alt; pv.style.zoom = z; pv.style.width = (194 / z) + "mm"; } else pv.style.width = "";
   document.body.classList.add("printing");
   const end = () => { document.body.classList.remove("printing"); removeEventListener("afterprint", end); };
   addEventListener("afterprint", end);
