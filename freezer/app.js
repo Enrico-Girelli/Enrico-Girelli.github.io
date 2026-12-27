@@ -42,7 +42,7 @@ function start(h){H=h;ls("freezer.hid."+U.uid,h);if(off)off();seen=false;wait("L
   if(tab!=="old"&&!FR.some(f=>f.id===tab)){const l=ls("freezer.tab");tab=FR.some(f=>f.id===l)?l:FR[0].id}
   opts();if(!seen){seen=true;screen("");prev()}draw()},
  e=>{D=null;ls("freezer.hid."+U.uid,"");retry("Non riesco ad aprire l’inventario",e)})}
-async function user(u){U=u;if(off){off();off=null}H=D=null;if($("cfg").open)$("cfg").close();if(!u)return login();
+async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg","dlg","mv"])if($(g).open)$(g).close();if(!u)return login();
  const k=ls("freezer.hid."+u.uid);if(k)start(k);else wait("Cerco la tua famiglia…");
  try{const p=await A.get("users/"+u.uid);if(U!==u)return;if(p&&p.hid){if(p.hid!==H)start(p.hid)}else if(!k)family()}
  catch(e){if(!k&&U===u)retry("Non trovo la tua famiglia",e)}}
@@ -52,7 +52,7 @@ function opts(){const h=FR.map(f=>`<optgroup label="${esc(f.n)}">${drawers(f).ma
  if(h===opts.h)return;const one=!opts.h;opts.h=h;for(const s of [$("d"),$("ed")]){const v=s.value;s.innerHTML=h;if(v)s.value=v;if(!s.value)s.selectedIndex=0}
  if(one&&tab!=="old")$("d").value=tab+"-1"}
 function row(i,w){const sub=[w?fn(i.d)+", "+dn(i.d).toLowerCase():"",i.t?"congelato il "+day(i.t):w&&tab==="old"&&!$("q").value.trim()?"data non segnata":""].filter(Boolean).join(" · "),e=esc(i.n),k=esc(i.id);
- return `<div class="it"><button class="nm" data-a="edit" data-i="${k}">${esc(cap(i.n))}${sub?`<small>${esc(sub)}</small>`:""}</button><div class="st"><button data-a="dec" data-i="${k}" aria-label="Togli: ${e}">−</button><b>${i.q==null?"c’è":esc(num(i.q))}</b><button data-a="inc" data-i="${k}" aria-label="Aggiungi uno: ${e}">+</button></div></div>`}
+ return `<div class="it"><button class="nm" data-a="edit" data-i="${k}">${esc(cap(i.n))}${sub?`<small>${esc(sub)}</small>`:""}</button><button class="mb" data-a="move" data-i="${k}" aria-label="Sposta: ${e}" title="Sposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button><div class="st"><button data-a="dec" data-i="${k}" aria-label="Togli: ${e}">−</button><b>${i.q==null?"c’è":esc(num(i.q))}</b><button data-a="inc" data-i="${k}" aria-label="Aggiungi uno: ${e}">+</button></div></div>`}
 function draw(){if(!seen)return;
  const q=norm($("q").value),F=document.activeElement,fk=F&&F.dataset&&F.dataset.i?[F.dataset.a,F.dataset.i]:null,none=t=>`<p class="no">${t}</p>`;
  const net=navigator.onLine===false?"Senza rete: le modifiche partono appena torna":meta.pending?"Salvo…":"";
@@ -79,10 +79,22 @@ $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.
  const x=I.find(i=>i.id===b.dataset.i);if(!x)return;
  if(a==="inc"){$("toast").hidden=true;save({items:{[x.id]:{q:x.q==null?1:A.inc(1)}}})}
  if(a==="dec"){if(x.q==null||x.q<=1)put({[x.id]:null},cap(x.n)+": finito");else{$("toast").hidden=true;save({items:{[x.id]:{q:A.inc(-1)}}})}}
+ if(a==="move"){cur=x.id;$("mh").textContent="Sposta "+x.n;$("mql").hidden=!(x.q>1);$("mq").value=x.q>1?num(x.q):"";$("me").hidden=true;
+  $("ml").innerHTML=FR.map(f=>`<h3>${esc(f.n)}</h3><div class="mg">${drawers(f).map(d=>`<button type="button" data-d="${esc(d)}"${d===x.d?" disabled":""} aria-label="${esc(f.n)}, ${dn(d).toLowerCase()}">${d===x.d?"È qui":dn(d)}</button>`).join("")}</div>`).join("");$("mv").showModal();$("mv").scrollTop=0}
  if(a==="edit"){cur=x.id;$("en").value=x.n;$("eq").value=x.q==null?"":num(x.q);$("ed").value=x.d;$("et").value=x.t||"";$("dlg").showModal()}};
 $("fed").onsubmit=e=>{e.preventDefault();const n=$("en").value.trim(),r=$("eq").value.trim().replace(",","."),q=r===""?null:+r;if(!n)return;if(q!==null&&!(q>=0)){$("eq").focus();return}
  $("dlg").close();if(!I.some(i=>i.id===cur)){toast("Questa voce è stata appena tolta da un altro dispositivo");return}
  put({[cur]:q===0?null:{n,q,d:$("ed").value,t:$("et").value}},q===0?cap(n)+": finito":"Salvato",[n])};
+// Sposta tutta la voce o solo una parte; se nel cassetto di arrivo c'è già lo stesso alimento, somma le quantità.
+$("ml").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset.d,x=I.find(i=>i.id===cur);
+ if(!x){$("mv").close();toast("Questa voce è stata appena tolta da un altro dispositivo");return}
+ let q=x.q;if(x.q>1){q=+$("mq").value.trim().replace(",",".");if(!(q>0&&q<=x.q)){$("me").hidden=false;$("me").textContent="Scrivi un numero da 1 a "+num(x.q)+".";$("mv").scrollTop=0;return}}
+ const y=I.find(i=>i.d===d&&i.id!==x.id&&norm(i.n)===norm(x.n)),part=x.q>1&&q<x.q,m={};
+ if(y){m[y.id]={...clean(y),q:y.q==null&&q==null?null:r2((y.q||0)+(q||0)),t:[x.t,y.t].filter(Boolean).sort()[0]||""};m[x.id]=part?{...clean(x),q:r2(x.q-q)}:null}
+ else if(part){m[x.id]={...clean(x),q:r2(x.q-q)};m[uid()]={...clean(x),d,q}}
+ else m[x.id]={...clean(x),d};
+ $("mv").close();put(m,(q>1||part?num(q)+" × ":"")+cap(x.n)+" in "+fn(d)+", "+dn(d).toLowerCase())};
+$("mx").onclick=()=>$("mv").close();
 $("no").onclick=()=>$("dlg").close();
 $("del").onclick=()=>{$("dlg").close();if(I.some(i=>i.id===cur))put({[cur]:null},"Eliminato")};
 $("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save({items:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v||A.del()]))})};

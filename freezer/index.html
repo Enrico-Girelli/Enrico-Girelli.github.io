@@ -39,6 +39,7 @@ main{padding-bottom:210px}
 .dr h2+.it{border:0}
 .nm{flex:1;text-align:left;min-height:48px;padding:4px 0;font-weight:600;overflow-wrap:anywhere}
 .nm small{display:block;font-size:13.5px;font-weight:400;color:var(--mut)}
+.mb{flex:none;width:40px;height:44px;padding:9px;color:var(--mut)}.mb svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .st{display:flex;align-items:center;flex:none}
 .st button{width:44px;height:44px;border-radius:12px;background:var(--ice);font-size:22px;font-weight:600;line-height:1}
 .st b{min-width:44px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
@@ -82,10 +83,16 @@ dialog .f{margin-top:4px;color:var(--ink)}
 .fr button{grid-column:1/-1;justify-self:start;min-height:44px;padding:0;color:var(--act);font-weight:600}
 #code{font-size:26px;font-weight:800;letter-spacing:.08em}
 </style>
+<style>
+#mv h2{overflow-wrap:anywhere}#mv h3{font-size:16px;margin:14px 0 6px}#mx{margin-top:12px}
+.mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.mg button{min-height:46px;border-radius:12px;background:var(--ice);font-weight:600}.mg button:disabled{background:none;color:var(--mut);border:1px dashed var(--line);cursor:default}
+</style>
+<dialog id="mv" aria-labelledby="mh"><h2 id="mh"></h2><label id="mql">Quanti ne sposti<input class="f" id="mq" inputmode="decimal"></label><p class="err" id="me" hidden></p><div id="ml"></div><button class="pl" id="mx">Chiudi</button></dialog>
 <dialog id="cfg" aria-labelledby="ch"><div class="row"><h2 id="ch">Impostazioni</h2><button class="pl" id="cx">Chiudi</button></div>
 <h3>Famiglia</h3><div id="fam"></div>
 <h3>Freezer e numero di cassetti</h3><form id="ffr" autocomplete="off"><div id="frs"></div><p class="err" id="fe" hidden></p><div class="row"><button type="button" class="pl" id="nf">Nuovo freezer</button><button class="go">Salva</button></div></form>
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=1"></script><script src="app.js?v=1"></script></body></html>
+<script src="fb.js?v=2"></script><script src="app.js?v=2"></script></body></html>
