@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612281832";
+window.APPV="202612282122";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612281832" defer></script>
+<script src="fb.js?v=202612282122" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -474,8 +474,8 @@ function openDish(g,pa){const m=slot(wk,g,pa),p=m&&byId(m.pid);if(!p){openPick(g
   (used.length?'<ul style="margin:0 0 6px;padding-left:20px">'+used.map(i=>'<li>'+esc(i.n)+(fq(i)?' <b>'+esc(fq(i))+'</b>':"")+'</li>').join("")+'</ul>':'<p class="sub">Nessun ingrediente inserito.</p>')+
   (zero.length?'<p class="sub" style="font-size:13px">Se servono: '+esc(zero.map(i=>i.n).join(", "))+'</p>':"")+
   '<h3 style="margin:14px 0 6px">Preparazione</h3><div id="dsteps"><p class="sub">…</p></div>'+
-  '<div class="acts" style="flex-wrap:wrap;gap:8px"><button class="btn" id="dchg">Cambia piatto</button><span style="display:flex;gap:8px;flex-wrap:wrap">'+(pa!==KIDS&&CHI()==="Enrico"?'<button class="btn" id="ddia">Invia al diario</button>':"")+'<button class="btn" id="dedit">Modifica piatto</button><button class="btn pri" id="dclose">Chiudi</button></span></div>';
- openOv();$("#dchg").onclick=()=>openPick(g,pa);$("#dclose").onclick=closeOv;$("#dedit").onclick=()=>openEdit(p.id);if($("#ddia"))$("#ddia").onclick=()=>openDiario(g,pa,m);
+  '<div class="acts" style="flex-wrap:wrap;gap:8px"><button class="btn" id="dchg">Cambia piatto</button><span style="display:flex;gap:8px;flex-wrap:wrap">'+(pa!==KIDS&&CHI()==="Enrico"?'<button class="btn" id="ddia">Invia al diario</button>':"")+'<button class="btn" id="dedit">Modifica piatto</button><button class="btn warn" id="ddel">Togli dal menu</button><button class="btn pri" id="dclose">Chiudi</button></span></div>';
+ openOv();$("#dchg").onclick=()=>openPick(g,pa);$("#ddel").onclick=()=>{closeOv();setSlot(g,pa,"","");toast("Tolto: "+p.nome+" · "+PL(pa).toLowerCase()+" di "+g.toLowerCase())};$("#dclose").onclick=closeOv;$("#dedit").onclick=()=>openEdit(p.id);if($("#ddia"))$("#ddia").onclick=()=>openDiario(g,pa,m);
  const showSteps=(txt,src)=>{const L=String(txt||"").split("\n").map(x=>x.trim()).filter(Boolean),tm=L[0]&&/^Tempo:/i.test(L[0])?L.shift():"";
   $("#dsteps").innerHTML=(tm?'<p class="sub" style="margin:0 0 6px">⏱ '+esc(tm.replace(/^Tempo:\s*/i,""))+'</p>':"")+'<ol style="margin:0;padding-left:22px">'+L.map(x=>'<li style="margin-bottom:6px">'+esc(x.replace(/^\s*\d+[.)]\s*/,""))+'</li>').join("")+'</ol>'+
    (src==="ric"?"":'<p style="margin-top:8px"><button type="button" class="btn" id="dsed" style="min-height:36px">Modifica i passaggi</button> <button type="button" class="btn" id="dsre" style="min-height:36px">Riscrivi con l\'IA</button></p>');
@@ -1250,6 +1250,10 @@ function fzHtml(i){if(i.preso||i.xm)return"";const T=[["❄ In freezer: ",fzFind
  return'<span class="fzw"><small class="fz">'+T.map(([t,L])=>t+esc(txt(L))).join("<br>")+'</small><button type="button" class="btn fzok" data-fzok="'+esc(i.voce)+'" data-m="'+(i.man?1:0)+'">Ce l\'ho</button></span>'}
 window.__fzChanged=()=>{if(tab==="spesa")renderShop()};
 let SHOPI=[];
+// con la tastiera aperta il primo tocco chiude la tastiera e l'elenco si sposta: il tocco su un risultato vale subito
+(()=>{let st=null;const SEL="#pk button,#rbody button,#pfs button,#pprev button,#mpa button,#mdays button";
+ document.addEventListener("touchstart",e=>{const a=document.activeElement,b=e.target.closest&&e.target.closest(SEL);st=b&&a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")?{b,x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
+ document.addEventListener("touchend",e=>{if(!st)return;const t=e.changedTouches[0],b=st.b;const moved=Math.abs(t.clientX-st.x)>10||Math.abs(t.clientY-st.y)>10;st=null;if(moved||!b.isConnected)return;e.preventDefault();try{document.activeElement.blur()}catch(_){}b.click()},{passive:false})})();
 // tocco su una voce della spesa: in quali pasti serve
 function shopInfo(i){const ml=(i.ml||[]).slice().sort((a,b)=>a.wk.localeCompare(b.wk)||GIORNI.indexOf(a.g)-GIORNI.indexOf(b.g)||PASTI.indexOf(a.pa)-PASTI.indexOf(b.pa));
  const day=m=>{const d=addDays(parseYmd(m.wk),GIORNI.indexOf(m.g)),t=d.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"short"});return t.charAt(0).toUpperCase()+t.slice(1)};
@@ -1723,7 +1727,7 @@ async function loadGarmin(){try{const r=await call("get_values",{spreadsheetId:D
 let gBackMsg="";
 function garminBack(){if(!window.FB.garminDone||window.FB.garminDone())return;window.FB.garminBackfill(d=>{gBackMsg="Sto leggendo lo storico di Garmin: arrivato al "+parseYmd(d).toLocaleDateString("it-IT",{month:"long",year:"numeric"})+"…";loadGarmin().then(()=>{if(tab==="garmin")renderGarmin()})}).then(()=>{gBackMsg="";loadGarmin().then(()=>{if(tab==="garmin")renderGarmin()})}).catch(()=>{gBackMsg=""})}
 function garminMaybeSync(force){if(!FBM||gBusy||!window.FB||!window.FB.garminHas||!window.FB.garminHas())return Promise.resolve();let last=0;try{last=+localStorage.getItem("gsync")||0}catch(e){}
- if(!force&&Date.now()-last<15*60e3){garminBack();return Promise.resolve()}gBusy=true;if(tab==="garmin")renderGarmin();return window.FB.garminSync().then(loadGarmin).then(()=>{if(tab==="diario")drawDiario();if(tab==="garmin")renderGarmin();garminBack()}).catch(e=>{if(e&&e.code==="CHIAVE_GARMIN")toast("Garmin: la chiave è scaduta o non valida. Ricollegalo dalle impostazioni.")}).finally(()=>{gBusy=false;if(tab==="garmin")renderGarmin()})}
+ if(!force&&Date.now()-last<15*60e3){garminBack();return Promise.resolve()}gBusy=true;if(tab==="garmin")renderGarmin();return window.FB.garminSync().then(loadGarmin).then(()=>{if(tab==="diario")drawDiario();if(tab==="garmin")renderGarmin();garminBack()}).catch(e=>{if(e&&e.code==="CHIAVE_GARMIN")toast("Garmin: la chiave è scaduta o non valida. Ricollegalo dalle impostazioni.");else if(force)toast("Garmin non ha risposto ("+(e&&(e.code||e.message)||"errore")+"): riprova tra poco")}).finally(()=>{gBusy=false;if(tab==="garmin")renderGarmin()})}
 const fabMid=()=>{const en=(DIA.ref||{})["energia"]||{};return en.min&&en.min.v&&en.max&&en.max.v?(en.min.v+en.max.v)/2:null};
 function burnOf(d){const k=ymd(d),g=GARM[k];if(g&&g.tot)return{v:g.tot,src:"garmin",act:g.act,bmr:g.bmr};const f=fabMid();return f?{v:f,src:"stima"}:null}
 async function loadDiario0(){
@@ -1839,7 +1843,8 @@ $("#dprev").onclick=()=>dStep(-1);$("#dnext").onclick=()=>dStep(1);
 $("#dmode").onclick=e=>{const b=e.target.closest("[data-m]");if(!b)return;DIA.mode=b.dataset.m;renderDiario()};
 $("#dtoday").onclick=()=>{DIA.day=ymd(new Date());renderDiario()};
 $("#dday").onchange=()=>{if($("#dday").value){DIA.day=$("#dday").value;renderDiario()}};
-$("#drel").onclick=()=>{$("#dbody").innerHTML='<p class="sub">Leggo il diario…</p>';DIA.t=0;loadDiario(true).then(drawDiario,()=>{$("#dbody").innerHTML='<p class="sub">Non riesco a leggere il diario adesso.</p>'})};
+$("#drel").onclick=()=>{$("#dbody").innerHTML='<p class="sub">Leggo il diario e aggiorno Garmin…</p>';DIA.t=0;
+ Promise.resolve(typeof garminMaybeSync==="function"?garminMaybeSync(true):null).catch(()=>{}).then(()=>loadDiario(true)).then(drawDiario,()=>{$("#dbody").innerHTML='<p class="sub">Non riesco a leggere il diario adesso.</p>'})};
 
 /* ---------- Ricette ---------- */
 let RIC={list:null,cat:"",sec:"",book:"",q:"",busy:false,cache:{}};
