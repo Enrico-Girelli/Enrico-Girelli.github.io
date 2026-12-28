@@ -29,17 +29,26 @@ function first(){screen('<h2>Prepara l’inventario</h2><p>Basta farlo una volta
 
 // ---- database
 function save(p){A.save(H,p).catch(e=>toast("Non salvato: "+why(e)))}
-// m: {id: voce intera, oppure null per toglierla}. Ricorda com'era prima, per "Annulla".
-function put(m,msg,add){const old={};Object.keys(m).forEach(k=>{const x=I.find(i=>i.id===k);old[k]=x?clean(x):null});
- const p={items:Object.fromEntries(Object.entries(m).map(([k,v])=>[k,v||A.del()]))};if(add)p.names=A.add(...add);
- undo=old;save(p);toast(msg,1)}
+// m: {id: voce intera, oppure null per toglierla}; z: lo stesso per i finiti. Ricorda com'era prima, per "Annulla".
+const orDel=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v||A.del()])),some=o=>o&&Object.keys(o).length;
+const patch=(m,z)=>({...(some(m)?{items:orDel(m)}:{}),...(some(z)?{done:orDel(z)}:{})}); // mai mappe vuote: cancellerebbero tutto
+function put(m,msg,add,z){const old={},oz={},had=D&&D.done||{};z=Object.fromEntries(Object.entries(z||{}).filter(([k,v])=>v||had[k]));
+ Object.keys(m).forEach(k=>{const x=I.find(i=>i.id===k);old[k]=x?clean(x):null});Object.keys(z).forEach(k=>{oz[k]=had[k]||null});
+ const p=patch(m,z);if(add)p.names=A.add(...add);undo=[old,oz];save(p);toast(msg,1)}
+// Finiti: una voce per nome, solo se quell'alimento non c'è in nessun altro cassetto
+const zk=n=>"k "+norm(n);
+function finish(x){const y=I.find(i=>i.id!==x.id&&norm(i.n)===norm(x.n));
+ put({[x.id]:null},cap(x.n)+(y?": finito qui, ce n’è ancora in "+fn(y.d)+", "+dn(y.d).toLowerCase():": finito, è nella lista Finiti"),null,y?{}:{[zk(x.n)]:{n:x.n,d:x.d,t:today()}})}
+const fins=()=>Object.entries(D&&D.done||{}).map(([k,z])=>({k,...z})).filter(z=>z.n&&!I.some(i=>norm(i.n)===norm(z.n))).sort((a,b)=>(b.t||"").localeCompare(a.t||"")||a.n.localeCompare(b.n,"it"));
+function zrow(z){const f=z.d&&FR.some(f=>f.id===fid(z.d)),e=esc(z.n),k=esc(z.k);
+ return `<div class="it"><div class="nm">${esc(cap(z.n))}<small>${z.t?"finito il "+esc(day(z.t)):"finito"}${f?" · era in "+esc(fn(z.d))+", "+dn(z.d).toLowerCase():""}</small></div><button class="rb" data-a="back" data-k="${k}" aria-label="Ricomprato: ${e}">Ricomprato</button><button class="mb" data-a="forget" data-k="${k}" aria-label="Togli dai finiti: ${e}" title="Non mi serve"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`}
 function start(h){H=h;ls("freezer.hid."+U.uid,h);if(off)off();seen=false;wait("Leggo l’inventario…");
  off=A.listen(h,(d,m)=>{meta=m;
   if(!d&&m.cache){if(!seen)wait(navigator.onLine===false?"Manca la connessione. La prima volta serve per scaricare l’inventario.":"Leggo l’inventario…");return}
   D=d;if(!d||!d.fr||!Object.keys(d.fr).length){seen=false;D=null;if(!$("f1"))first();return}
   FR=Object.entries(d.fr).map(([id,f])=>({id,...f})).filter(f=>f.n&&f.c>0).sort((a,b)=>(a.o||0)-(b.o||0));
   I=Object.entries(d.items||{}).map(([id,i])=>({id,...i})).filter(i=>i.n&&i.d).sort((a,b)=>a.id<b.id?-1:1);
-  if(tab!=="old"&&!FR.some(f=>f.id===tab)){const l=ls("freezer.tab");tab=FR.some(f=>f.id===l)?l:FR[0].id}
+  if(tab!=="old"&&tab!=="fin"&&!FR.some(f=>f.id===tab)){const l=ls("freezer.tab");tab=FR.some(f=>f.id===l)?l:FR[0].id}
   opts();if(!seen){seen=true;screen("");prev()}draw()},
  e=>{D=null;ls("freezer.hid."+U.uid,"");retry("Non riesco ad aprire l’inventario",e)})}
 async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg","dlg","mv"])if($(g).open)$(g).close();if(!u)return login();
@@ -50,16 +59,17 @@ async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg"
 // ---- elenco
 function opts(){const h=FR.map(f=>`<optgroup label="${esc(f.n)}">${drawers(f).map(d=>`<option value="${esc(d)}">${esc(f.n)}, ${dn(d).toLowerCase()}</option>`).join("")}</optgroup>`).join("");
  if(h===opts.h)return;const one=!opts.h;opts.h=h;for(const s of [$("d"),$("ed")]){const v=s.value;s.innerHTML=h;if(v)s.value=v;if(!s.value)s.selectedIndex=0}
- if(one&&tab!=="old")$("d").value=tab+"-1"}
+ if(one&&FR.some(f=>f.id===tab))$("d").value=tab+"-1"}
 function row(i,w){const sub=[w?fn(i.d)+", "+dn(i.d).toLowerCase():"",i.t?"congelato il "+day(i.t):w&&tab==="old"&&!$("q").value.trim()?"data non segnata":""].filter(Boolean).join(" · "),e=esc(i.n),k=esc(i.id);
  return `<div class="it"><button class="nm" data-a="edit" data-i="${k}">${esc(cap(i.n))}${sub?`<small>${esc(sub)}</small>`:""}</button><button class="mb" data-a="move" data-i="${k}" aria-label="Sposta: ${e}" title="Sposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button><div class="st"><button data-a="dec" data-i="${k}" aria-label="Togli: ${e}">−</button><b>${i.q==null?"c’è":esc(num(i.q))}</b><button data-a="inc" data-i="${k}" aria-label="Aggiungi uno: ${e}">+</button></div></div>`}
 function draw(){if(!seen)return;
  const q=norm($("q").value),F=document.activeElement,fk=F&&F.dataset&&F.dataset.i?[F.dataset.a,F.dataset.i]:null,none=t=>`<p class="no">${t}</p>`;
  const net=navigator.onLine===false?"Senza rete: le modifiche partono appena torna":meta.pending?"Salvo…":"";
  $("sum").textContent=net||I.length+(I.length===1?" alimento, condiviso":" alimenti, condivisi")+" con la famiglia";
- $("tabs").innerHTML=[...FR.map(f=>[f.id,f.n]),["old","Da consumare prima"]].map(f=>`<button data-t="${esc(f[0])}" aria-pressed="${!q&&tab===f[0]}">${esc(f[1])}</button>`).join("");
+ const Z=fins();$("tabs").innerHTML=[["fin","Finiti"+(Z.length?" ("+Z.length+")":"")],...FR.map(f=>[f.id,f.n]),["old","Da consumare prima"]].map(f=>`<button data-t="${esc(f[0])}" aria-pressed="${!q&&tab===f[0]}">${esc(f[1])}</button>`).join("");
  let h;
- if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));h=`<section class="dr">${L.map(i=>row(i,1)).join("")||none("In freezer non c’è.")}</section>`}
+ if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));const W=Z.filter(z=>q.split(/\s+/).every(w=>norm(z.n).includes(w)));h=`<section class="dr">${L.map(i=>row(i,1)).join("")||none("In freezer non c’è.")}${W.map(zrow).join("")}</section>`}
+ else if(tab==="fin")h=`<section class="dr">${Z.map(zrow).join("")||none("Non è finito niente. Quando un alimento arriva a zero, lo trovi qui.")}</section>`;
  else if(tab==="old"){const k=i=>i.t||"9";h=`<section class="dr">${[...I].sort((a,b)=>k(a)<k(b)?-1:k(a)>k(b)?1:0).map(i=>row(i,1)).join("")||none("I freezer sono vuoti.")}</section>`}
  else h=drawers(FR.find(f=>f.id===tab)).map(d=>{const L=I.filter(i=>i.d===d);return `<section class="dr"><h2><span>${dn(d)} ${L.length?"":"<em>vuoto</em>"}</span><button data-a="here" data-d="${esc(d)}" aria-label="Aggiungi in ${dn(d).toLowerCase()}">Aggiungi qui</button></h2>${L.map(i=>row(i)).join("")}</section>`}).join("");
  $("list").innerHTML=h;
@@ -68,23 +78,27 @@ function draw(){if(!seen)return;
 function toast(t,u){$("tt").textContent=t;$("undo").hidden=!u;$("toast").hidden=false;clearTimeout(tm);tm=setTimeout(()=>$("toast").hidden=true,7000)}
 function prev(){const p=parse($("n").value);$("prev").textContent=p.n?(p.q==null?"Senza quantità: ":num(p.q)+" × ")+p.n:"Scrivi nome e quantità, poi scegli il cassetto"}
 const go=t=>{tab=t;ls("freezer.tab",t);$("q").value=""};
-$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;go(b.dataset.t);if(tab!=="old"&&fid($("d").value)!==tab)$("d").value=tab+"-1";draw()};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;go(b.dataset.t);if(FR.some(f=>f.id===tab)&&fid($("d").value)!==tab)$("d").value=tab+"-1";draw()};
 $("q").oninput=draw;$("n").oninput=prev;
 $("fadd").onsubmit=e=>{e.preventDefault();const p=parse($("n").value),d=$("d").value;if(!p.n){$("n").focus();return}if(p.q===0){toast("Con quantità zero non c’è niente da aggiungere");return}
- const x=I.find(i=>i.d===d&&norm(i.n)===norm(p.n));go(fid(d));
- put(x?{[x.id]:{...clean(x),q:p.q==null?x.q??null:r2((x.q||0)+p.q)}}:{[uid()]:{d,n:p.n,q:p.q,t:today()}},cap(p.n)+" in "+fn(d)+", "+dn(d).toLowerCase(),[p.n]);
+ const x=I.find(i=>i.d===d&&norm(i.n)===norm(p.n));if(tab==="fin")$("q").value="";else go(fid(d));
+ put(x?{[x.id]:{...clean(x),q:p.q==null?x.q??null:r2((x.q||0)+p.q)}}:{[uid()]:{d,n:p.n,q:p.q,t:today()}},cap(p.n)+" in "+fn(d)+", "+dn(d).toLowerCase(),[p.n],{[zk(p.n)]:null});
  $("n").value="";prev();draw();$("n").focus()};
 $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
  if(a==="here"){$("d").value=b.dataset.d;$("n").focus();return}
+ if(a==="back"||a==="forget"){const z=fins().find(z=>z.k===b.dataset.k);if(!z)return;
+  if(a==="forget")return put({},cap(z.n)+": tolto dai finiti",null,{[z.k]:null});
+  $("n").value=z.n+" ";if(z.d&&FR.some(f=>drawers(f).includes(z.d)))$("d").value=z.d;prev();$("n").focus();return}
  const x=I.find(i=>i.id===b.dataset.i);if(!x)return;
  if(a==="inc"){$("toast").hidden=true;save({items:{[x.id]:{q:x.q==null?1:A.inc(1)}}})}
- if(a==="dec"){if(x.q==null||x.q<=1)put({[x.id]:null},cap(x.n)+": finito");else{$("toast").hidden=true;save({items:{[x.id]:{q:A.inc(-1)}}})}}
+ if(a==="dec"){if(x.q==null||x.q<=1)finish(x);else{$("toast").hidden=true;save({items:{[x.id]:{q:A.inc(-1)}}})}}
  if(a==="move"){cur=x.id;$("mh").textContent="Sposta "+x.n;$("mql").hidden=!(x.q>1);$("mq").value=x.q>1?num(x.q):"";$("me").hidden=true;
   $("ml").innerHTML=FR.map(f=>`<h3>${esc(f.n)}</h3><div class="mg">${drawers(f).map(d=>`<button type="button" data-d="${esc(d)}"${d===x.d?" disabled":""} aria-label="${esc(f.n)}, ${dn(d).toLowerCase()}">${d===x.d?"È qui":dn(d)}</button>`).join("")}</div>`).join("");$("mv").showModal();$("mv").scrollTop=0}
  if(a==="edit"){cur=x.id;$("en").value=x.n;$("eq").value=x.q==null?"":num(x.q);$("ed").value=x.d;$("et").value=x.t||"";$("dlg").showModal()}};
 $("fed").onsubmit=e=>{e.preventDefault();const n=$("en").value.trim(),r=$("eq").value.trim().replace(",","."),q=r===""?null:+r;if(!n)return;if(q!==null&&!(q>=0)){$("eq").focus();return}
  $("dlg").close();if(!I.some(i=>i.id===cur)){toast("Questa voce è stata appena tolta da un altro dispositivo");return}
- put({[cur]:q===0?null:{n,q,d:$("ed").value,t:$("et").value}},q===0?cap(n)+": finito":"Salvato",[n])};
+ if(q===0)return finish(I.find(i=>i.id===cur));
+ put({[cur]:{n,q,d:$("ed").value,t:$("et").value}},"Salvato",[n])};
 // Sposta tutta la voce o solo una parte; se nel cassetto di arrivo c'è già lo stesso alimento, somma le quantità.
 $("ml").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset.d,x=I.find(i=>i.id===cur);
  if(!x){$("mv").close();toast("Questa voce è stata appena tolta da un altro dispositivo");return}
@@ -97,7 +111,7 @@ $("ml").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.da
 $("mx").onclick=()=>$("mv").close();
 $("no").onclick=()=>$("dlg").close();
 $("del").onclick=()=>{$("dlg").close();if(I.some(i=>i.id===cur))put({[cur]:null},"Eliminato")};
-$("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save({items:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v||A.del()]))})};
+$("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save(patch(...o))};
 
 // ---- elenco in testo: copia di sicurezza e importazione
 const text=()=>FR.map(f=>f.n+"\n"+drawers(f).map(d=>"  "+dn(d)+": "+(I.filter(i=>i.d===d).map(i=>i.n.replace(/, /g," ")+(i.q==null?"":" "+num(i.q))+(i.t?" ["+day(i.t)+"]":"")).join(", ")||"vuoto")).join("\n")).join("\n\n");
