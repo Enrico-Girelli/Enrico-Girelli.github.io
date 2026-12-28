@@ -25,6 +25,7 @@ h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
 #tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 12px;scrollbar-width:none}
 #tabs button{flex:none;min-height:44px;padding:0 15px;border-radius:12px;background:#ffffff26;color:#fff;font-weight:600}
 #tabs button[aria-pressed=true]{background:#fff;color:#0c3f94}
+#tabs .nb{display:inline-block;min-width:22px;margin-left:4px;padding:0 6px;border-radius:11px;background:#c2185b;color:#fff;font-size:14px;line-height:22px;text-align:center}
 </style>
 <header><div class="w"><div id="top"><h1>Dispensa</h1><button id="set" hidden>Impostazioni</button></div><p id="sum" role="status"></p><div id="find" hidden>
 <input class="f" id="q" type="search" placeholder="Cerca in tutta la dispensa" aria-label="Cerca in tutta la dispensa" autocomplete="off">
@@ -36,6 +37,7 @@ main{padding-bottom:210px}
 .dr h2 span{flex:1}.dr h2 em{font-weight:400;font-style:normal;color:var(--mut)}
 .dr h2 button{min-height:44px;padding:0 12px;color:var(--act);font-weight:600}
 .dr h2 .sb{flex:1;display:block;text-align:left;padding:8px 0;color:inherit;font-weight:800;overflow-wrap:anywhere}.sb svg{display:inline-block;vertical-align:-3px;width:18px;height:18px;margin-left:8px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linejoin:round}
+.fi{display:flex;flex-direction:column;justify-content:center}.ok{flex:none;min-height:44px;padding:0 12px;border-radius:12px;background:var(--ice);font-weight:600}
 .ns{width:100%;min-height:48px;border:1.5px dashed #ffffff80;border-radius:16px;color:#fff;font-weight:600}
 .it{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 16px;border-top:1px solid var(--line)}
 .dr h2+.it{border:0}
@@ -98,4 +100,4 @@ dialog .f{margin-top:4px;color:var(--ink)}
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=3"></script><script src="app.js?v=3"></script></body></html>
+<script src="fb.js?v=4"></script><script src="app.js?v=4"></script></body></html>

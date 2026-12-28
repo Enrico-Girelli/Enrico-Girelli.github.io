@@ -1,6 +1,6 @@
 {
 const A=window.__FBMOCK||window.FBD;
-let U=null,H=null,D=null,FR=[],I=[],tab="",undo=null,cur=null,tm,off=null,meta={},seen=false;
+let U=null,H=null,D=null,FR=[],I=[],FA=[],FIN=[],tab="",undo=null,cur=null,tm,off=null,meta={},seen=false;
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
 const norm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -33,16 +33,26 @@ function first(){screen('<h2>Prepara la dispensa</h2><p>Basta farlo una volta: p
 // ---- database
 function save(p){A.save(H,p).catch(e=>toast("Non salvato: "+why(e)))}
 // m: {id: voce intera, oppure null per toglierla}. Ricorda com'era prima, per "Annulla".
-function put(m,msg,add){const old={};Object.keys(m).forEach(k=>{const x=I.find(i=>i.id===k);old[k]=x?clean(x):null});
- const p={items:Object.fromEntries(Object.entries(m).map(([k,v])=>[k,v||A.del()]))};if(add)p.names=A.add(...add);
- undo=old;save(p);toast(msg,1)}
+// f: lo stesso per i Finiti. Attenzione: una mappa vuota in save() azzererebbe tutto il campo, quindi si salva solo se c'è qualcosa.
+const some=o=>o&&Object.keys(o).length,upd=(m,f)=>{const g=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v||A.del()])),p={};if(some(m))p.items=g(m);if(some(f))p.fin=g(f);return p};
+function put(m,msg,add,f={}){const was=(o,L,c)=>Object.fromEntries(Object.keys(o).map(k=>{const x=L.find(i=>i.id===k);return[k,x?c(x):null]}));
+ const p=upd(m,f);if(add)p.names=A.add(...add);if(!some(p))return;undo=[was(m,I,clean),was(f,FA,cfin)];save(p);toast(msg,1)}
+// ---- finiti: FA tutti, FIN quelli da mostrare (non quelli che ci sono ancora da un'altra parte)
+const cfin=x=>({d:x.d,s:x.s||"",n:x.n,c:!!x.c,t:x.t||0}),same=(L,n)=>L.filter(i=>norm(i.n)===norm(n)),nofin=n=>Object.fromEntries(same(FA,n).map(x=>[x.id,null]));
+function finish(x,n=x.n){const y=same(I,n).find(i=>i.id!==x.id);
+ if(y)put({[x.id]:null},cap(n)+": qui è finito, ma c’è ancora in "+wh(loc(y.d,y.s)));
+ else put({[x.id]:null},cap(n)+": finito, lo trovi in Finiti",null,{...nofin(n),[x.id]:{d:x.d,s:x.s||"",n,c:x.q!=null,t:Date.now()}})}
+const home=x=>{const f=FR.find(f=>f.id===x.d)||FR[0];return{d:f.id,s:f.id===x.d&&subs(f).some(s=>s.id===x.s)?x.s:""}};
+const frow1=x=>{const h=home(x),e=esc(x.n),k=esc(x.id),g=x.t?new Date(x.t).toLocaleDateString("it-IT",{day:"numeric",month:"long"}):"";
+ return `<div class="it"><div class="nm fi">${esc(cap(x.n))}<small>${g?"finito il "+g+" · ":""}${esc(wh(loc(h.d,h.s)))}</small></div><button class="ok" data-a="back" data-i="${k}" aria-label="Ricomprato: ${e}">Ricomprato</button><button class="mb" data-a="drop" data-i="${k}" aria-label="Togli dai Finiti: ${e}" title="Non serve più"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`};
 function start(h){H=h;ls("dispensa.hid."+U.uid,h);if(off)off();seen=false;wait("Leggo l’inventario…");
  off=A.listen(h,(d,m)=>{meta=m;
   if(!d&&m.cache){if(!seen)wait(navigator.onLine===false?"Manca la connessione. La prima volta serve per scaricare l’inventario.":"Leggo l’inventario…");return}
   D=d;if(!d||!d.fr||!Object.keys(d.fr).length){seen=false;D=null;if(!$("f1"))first();return}
   FR=Object.entries(d.fr).map(([id,f])=>({id,...f})).filter(f=>f.n).sort((a,b)=>(a.o||0)-(b.o||0));
   I=Object.entries(d.items||{}).map(([id,i])=>({id,...i,s:subs(FR.find(f=>f.id===i.d)).some(s=>s.id===i.s)?i.s:""})).filter(i=>i.n&&i.d).sort((a,b)=>a.n.localeCompare(b.n,"it")||(a.id<b.id?-1:1));
-  if(!FR.some(f=>f.id===tab)){const l=ls("dispensa.tab");tab=FR.some(f=>f.id===l)?l:FR[0].id}
+  FA=Object.entries(d.fin||{}).map(([id,x])=>({id,...x})).filter(x=>x.n);FIN=FA.filter(x=>!same(I,x.n).length).sort((a,b)=>(b.t||0)-(a.t||0));
+  const okt=t=>t==="fin"||FR.some(f=>f.id===t);if(!okt(tab)){const l=ls("dispensa.tab");tab=okt(l)?l:FR[0].id}
   opts();if(!seen){seen=true;screen("");prev();menuNames();draw();show()}else draw()},
  e=>{D=null;ls("dispensa.hid."+U.uid,"");retry("Non riesco ad aprire l’inventario",e)})}
 async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg","dlg","mv","sub"])if($(g).open)$(g).close();if(!u)return login();
@@ -53,7 +63,7 @@ async function user(u){U=u;if(off){off();off=null}H=D=null;for(const g of ["cfg"
 // ---- elenco
 function opts(){const h=places().map(p=>`<option value="${esc(p.v)}">${esc(p.n)}</option>`).join("");if(h===opts.h)return;const one=!opts.h;opts.h=h;
  for(const s of [$("d"),$("ed")]){const v=s.value;s.innerHTML=h;if(v)s.value=v;if(!s.value)s.selectedIndex=0}
- if(one)$("d").value=tab}
+ if(one&&tab!=="fin")$("d").value=tab}
 // Suggerisce anche i nomi degli ingredienti di Menu di casa: con gli stessi nomi la Spesa riconosce cosa c'è già. Solo lettura.
 let MN=[];
 async function menuNames(){const h=H,out=new Set();try{for(let i=0;i<20;i++){const x=await A.get("households/"+h+"/tabs/app~Ingredienti~"+i);if(!x)break;for(const r of JSON.parse(x.rows||"[]"))if(r[1]&&r[1]!=="Ingrediente"&&!/^(Frutta e verdura|Carne|Surgelati)/.test(r[4]||""))out.add(String(r[1]).trim())}}catch(e){}if(H===h){MN=[...out];names()}}
@@ -63,10 +73,11 @@ function row(i,w){const e=esc(i.n),k=esc(i.id);
 function draw(){if(!seen)return;
  const q=norm($("q").value),F=document.activeElement,fk=F&&F.dataset&&(F.dataset.i||F.dataset.d)?[F.dataset.a,F.dataset.i||F.dataset.d]:null;
  const net=navigator.onLine===false?"Senza rete: le modifiche partono appena torna":meta.pending?"Salvo…":"";
- $("sum").textContent=net||I.length+(I.length===1?" alimento, condiviso":" alimenti, condivisi")+" con la famiglia";
- $("tabs").innerHTML=FR.map(f=>`<button data-t="${esc(f.id)}" aria-pressed="${!q&&tab===f.id}">${esc(short(f.n))}</button>`).join("");
+ $("sum").textContent=net||I.length+(I.length===1?" alimento":" alimenti")+(FIN.length?" · "+FIN.length+(FIN.length===1?" finito":" finiti"):", condivisi con la famiglia");
+ $("tabs").innerHTML=`<button data-t="fin" aria-pressed="${!q&&tab==="fin"}">Finiti${FIN.length?` <b class="nb">${FIN.length}</b>`:""}</button>`+FR.map(f=>`<button data-t="${esc(f.id)}" aria-pressed="${!q&&tab===f.id}">${esc(short(f.n))}</button>`).join("");
  let h;
- if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));h=`<section class="dr">${L.map(i=>row(i,1)).join("")||'<p class="no">In dispensa non c’è.</p>'}</section>`}
+ if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));h=`<section class="dr">${(L.map(i=>row(i,1)).join("")+FIN.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w))).map(frow1).join(""))||'<p class="no">In dispensa non c’è.</p>'}</section>`}
+ else if(tab==="fin")h=`<section class="dr"><h2><span>Finiti${FIN.length?"":" <em>niente da ricomprare</em>"}</span></h2>${FIN.map(frow1).join("")||'<p class="no">Quando un alimento arriva a zero lo trovi qui.</p>'}</section>`;
  else{const f=FR.find(f=>f.id===tab),card=(s,t)=>{const L=I.filter(i=>i.d===tab&&i.s===s),e=esc(t),em=L.length?"":" <em>vuoto</em>",k=esc(loc(tab,s));
   return `<section class="dr"><h2>${s?`<button class="sb" data-a="sub" data-d="${k}" aria-label="Modifica la sottosezione ${e}">${e}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>${em}</button>`:`<span>${e}${em}</span>`}<button data-a="here" data-d="${k}" aria-label="Aggiungi in ${e}">Aggiungi qui</button></h2>${L.map(i=>row(i)).join("")}</section>`};
   h=card("",f.n)+subs(f).map(s=>card(s.id,s.n)).join("")+'<button class="ns" data-a="newsub">Nuova sottosezione</button>'}
@@ -76,26 +87,28 @@ function draw(){if(!seen)return;
 const short=n=>cap(n.replace(/^sportello\s+(?=\S)/i,""));
 const go=t=>{tab=t;ls("dispensa.tab",t);$("q").value=""};
 const show=()=>{const b=$("tabs").querySelector("[aria-pressed=true]");if(b)$("tabs").scrollLeft=b.offsetLeft-$("tabs").offsetLeft-16};
-$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;go(b.dataset.t);$("d").value=tab;draw();show()};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;go(b.dataset.t);if(tab!=="fin")$("d").value=tab;draw();show()};
 function toast(t,u){$("tt").textContent=t;$("undo").hidden=!u;$("toast").hidden=false;clearTimeout(tm);tm=setTimeout(()=>$("toast").hidden=true,7000)}
 function prev(){const p=parse($("n").value);$("prev").textContent=p.n?(p.q==null?"Senza quantità: ":num(p.q)+" × ")+p.n:"Scrivi nome e quantità, poi scegli lo sportello"}
 $("q").oninput=draw;$("n").oninput=prev;
 $("fadd").onsubmit=e=>{e.preventDefault();const p=parse($("n").value),{d,s}=at($("d").value);if(!p.n){$("n").focus();return}
  const x=I.find(i=>i.d===d&&i.s===s&&norm(i.n)===norm(p.n));go(d);
- put(x?{[x.id]:{...clean(x),q:p.q==null?x.q??null:r2((x.q||0)+p.q)}}:{[uid()]:{d,s,n:p.n,q:p.q}},cap(p.n)+": "+wh(loc(d,s)),[p.n]);
+ put(x?{[x.id]:{...clean(x),q:p.q==null?x.q??null:r2((x.q||0)+p.q)}}:{[uid()]:{d,s,n:p.n,q:p.q}},cap(p.n)+": "+wh(loc(d,s)),[p.n],nofin(p.n));
  $("n").value="";prev();draw();show();$("n").focus()};
 $("list").onclick=e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a;
  if(a==="newsub"||a==="sub"){openSub(b.dataset.d);return}
  if(a==="here"){$("d").value=b.dataset.d;$("n").focus();return}
+ if(a==="back"||a==="drop"){const x=FA.find(i=>i.id===b.dataset.i);if(!x)return;const h=home(x);
+  if(a==="drop")put({},cap(x.n)+": tolto dai Finiti",null,{[x.id]:null});else put({[uid()]:{...h,n:x.n,q:x.c?1:null}},cap(x.n)+": di nuovo in "+wh(loc(h.d,h.s)),null,nofin(x.n));return}
  const x=I.find(i=>i.id===b.dataset.i);if(!x)return;
  if(a==="inc"){$("toast").hidden=true;save({items:{[x.id]:{q:x.q==null?1:A.inc(1)}}})}
- if(a==="dec"){if(x.q==null||x.q<=1)put({[x.id]:null},cap(x.n)+": finito");else{$("toast").hidden=true;save({items:{[x.id]:{q:A.inc(-1)}}})}}
+ if(a==="dec"){if(x.q==null||x.q<=1)finish(x);else{$("toast").hidden=true;save({items:{[x.id]:{q:A.inc(-1)}}})}}
  if(a==="move"){cur=x.id;$("mh").textContent="Sposta "+x.n;$("mql").hidden=!(x.q>1);$("mq").value=x.q>1?num(x.q):"";$("me").hidden=true;
   $("ml").innerHTML='<div class="mg">'+places().map(p=>{const q=p.v===loc(x.d,x.s);return `<button type="button" data-d="${esc(p.v)}"${q?" disabled":""}>${esc(p.n)}${q?" (è qui)":""}</button>`}).join("")+"</div>";$("mv").showModal();$("mv").scrollTop=0}
  if(a==="edit"){cur=x.id;$("en").value=x.n;$("eq").value=x.q==null?"":num(x.q);$("ed").value=loc(x.d,x.s);$("dlg").showModal()}};
 $("fed").onsubmit=e=>{e.preventDefault();const n=$("en").value.trim(),r=$("eq").value.trim().replace(",","."),q=r===""?null:+r;if(!n)return;if(q!==null&&!(q>=0)){$("eq").focus();return}
  $("dlg").close();if(!I.some(i=>i.id===cur)){toast("Questa voce è stata appena tolta da un altro dispositivo");return}
- put({[cur]:q===0?null:{n,q,...at($("ed").value)}},q===0?cap(n)+": finito":"Salvato",[n])};
+ if(q===0)finish(I.find(i=>i.id===cur),n);else put({[cur]:{n,q,...at($("ed").value)}},"Salvato",[n])};
 // Sposta tutta la voce o solo una parte; se nello sportello di arrivo c'è già lo stesso alimento, somma le quantità.
 $("ml").onclick=e=>{const b=e.target.closest("button");if(!b)return;const{d,s}=at(b.dataset.d),x=I.find(i=>i.id===cur);
  if(!x){$("mv").close();toast("Questa voce è stata appena tolta da un altro dispositivo");return}
@@ -108,7 +121,7 @@ $("ml").onclick=e=>{const b=e.target.closest("button");if(!b)return;const{d,s}=a
 $("mx").onclick=()=>$("mv").close();
 $("no").onclick=()=>$("dlg").close();
 $("del").onclick=()=>{$("dlg").close();if(I.some(i=>i.id===cur))put({[cur]:null},"Eliminato")};
-$("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save({items:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v||A.del()]))})};
+$("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save(upd(...o))};
 
 // ---- sottosezioni
 let cs=null;
