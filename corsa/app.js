@@ -1155,13 +1155,14 @@ function corsaMenu(d) {
     <p class="sub">${esc(C.tipoCorsa(s, S.regole))}: ${esc(C.descrCorsa(s, c))}</p>
     <h3>Scambia con un altro giorno</h3>
     <p class="sub">Si scambia solo la corsa: la forza resta nel suo giorno.</p>
+    <label class="fl"><span>Nel nuovo giorno</span><select id="cqn"><option${q === "Mattina" ? " selected" : ""}>Mattina</option><option${q === "Pomeriggio" ? " selected" : ""}>Pomeriggio</option></select></label>
     <div class="glist">${giorni.map(g => `<button class="btn sw" data-cs="${g}"><b>${C.GG[C.dow(g)]} ${C.dm(g)}</b> <span>${esc(nome(g))}</span></button>`).join("")}</div>
     <h3>Altro</h3>
     <div class="row wrap"><button class="btn" id="cq">Sposta ${q === "Pomeriggio" ? "alla mattina" : "al pomeriggio"}</button><button class="btn" id="cman">Scrivila tu</button><button class="btn" id="cia">Chiedi all'IA</button><button class="btn" data-close>Chiudi</button></div>`, close => {
     $$("[data-cs]").forEach(b => b.onclick = () => {
       const d2 = b.dataset.cs; snapshot("Scambio corsa " + C.dm(d) + " ↔ " + C.dm(d2));
       const a = Object.assign({ data: d }, sed(d)), z = Object.assign({ data: d2 }, sed(d2)), ca = corsaDi(a), cz = corsaDi(z);
-      if (ca) { ca.fatto = false; } if (cz) { cz.fatto = false; }
+      if (ca) { ca.fatto = false; ca.quando = $("#cqn").value; } if (cz) { cz.fatto = false; }
       setDay(d, conCorsa(a, cz)); setDay(d2, conCorsa(z, ca)); close(); renderWeeks(); toast("Corse scambiate: " + C.dm(d) + " ↔ " + C.dm(d2));
     });
     $("#cq").onclick = () => { const x = sed(d); x.quando = q === "Pomeriggio" ? "Mattina" : "Pomeriggio"; setDay(d, x); close(); renderWeeks(); };
@@ -1193,7 +1194,8 @@ function spostaForza(d) {
   const lun = C.monday(d), giorni = [...Array(7)].map((_, k) => C.add(lun, k));
   const qF = s.forzaQuando || (hasRun(s) ? (s.quando === "Pomeriggio" ? "Pomeriggio" : "Mattina") : "Mattina");
   modal(`<h2>Sposta ${esc(C.forzaTxt(Object.assign({}, s, { forza: f }), S.regole) || "Forza " + f)}</h2>
-    <p class="sub">Si sposta solo la forza: la corsa resta dov'è.</p>
+    <p class="sub">Si sposta solo la forza: la corsa resta dov'è. Scegli prima se la vuoi fare la mattina o il pomeriggio, poi il giorno.</p>
+    <label class="fl"><span>Nel nuovo giorno</span><select id="fqn"><option${qF === "Mattina" ? " selected" : ""}>Mattina</option><option${qF === "Pomeriggio" ? " selected" : ""}>Pomeriggio</option></select></label>
     <div class="row wrap">${giorni.filter(g => g !== d).map(g => { const x = sed(g), occ = C.forzaDi(x); return `<button class="btn" data-fd="${g}" ${occ ? "disabled" : ""}>${C.GG[C.dow(g)]} ${C.dm(g)}${occ ? " (c'è già Forza " + occ + ")" : ""}</button>`; }).join("")}</div>
     <div class="row wrap"><label class="fl"><span>Oppure un'altra data</span><input type="date" id="fdx"></label><button class="btn" id="fdxb">Sposta</button></div>
     <div class="row wrap"><button class="btn" id="fq">Stesso giorno, ${qF === "Pomeriggio" ? "alla mattina" : "al pomeriggio"}</button><button class="btn" data-close>Annulla</button></div>`, close => {
@@ -1202,10 +1204,10 @@ function spostaForza(d) {
       const b = sed(d2); if (C.forzaDi(b)) return toast("Quel giorno c'è già la forza");
       snapshot("Forza " + f + " " + C.dm(d) + " → " + C.dm(d2));
       const a = sed(d), o = togliForza(a);
-      b.forza = o.forza; if (o.forzaFacolt) b.forzaFacolt = true; if (o.forzaLeggera) b.forzaLeggera = true; if (o.forzaFatto) b.forzaFatto = true;
+      b.forza = o.forza; b.forzaQuando = $("#fqn").value; if (o.forzaFacolt) b.forzaFacolt = true; if (o.forzaLeggera) b.forzaLeggera = true; if (o.forzaFatto) b.forzaFatto = true;
       if (!hasRun(b) && /^(riposo|jolly)\b/i.test(b.tipo || "")) delete b.tipo;
       if (b.imp && !hasRun(b)) { delete b.tipo; }
-      setDay(d, a); setDay(d2, b); close(); renderWeeks(); toast("Forza " + f + " spostata a " + C.GIORNI[C.dow(d2)] + " " + C.dm(d2));
+      setDay(d, a); setDay(d2, b); close(); renderWeeks(); toast("Forza " + f + " spostata a " + C.GIORNI[C.dow(d2)] + " " + C.dm(d2) + ", " + b.forzaQuando.toLowerCase());
     };
     $$("[data-fd]").forEach(b => b.onclick = () => vai(b.dataset.fd));
     $("#fdxb").onclick = () => vai($("#fdx").value);
