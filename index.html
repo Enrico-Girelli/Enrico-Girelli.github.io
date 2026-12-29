@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612282122";
+window.APPV="202612290726";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612282122" defer></script>
+<script src="fb.js?v=202612290726" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -532,7 +532,7 @@ function openPick(g,pa){
   let RR=[];if(q.length>=2&&pickRic){const have=new Set(S.piatti.map(p=>p.ric).concat(S.piatti.map(p=>p.nome)).filter(Boolean).map(x=>norm(x))),nq=norm(q);
    RR=pickRic.filter(r=>r&&r.t&&!have.has(norm(r.t))&&norm(r.t+" "+(r.cat||"")).includes(nq)).slice(0,15)}
   pickR=RR;
-  if(RR.length)$("#pk").innerHTML+='<p class="sub" style="margin:10px 0 4px;font-weight:600">Dal ricettario</p>'+RR.map((r,i)=>'<button data-ric="'+i+'"><span>'+esc(r.t)+"</span><small>"+esc(r.cat)+" · lo aggiungo anche ai piatti</small></button>").join("");
+  if(RR.length)$("#pk").innerHTML+='<p class="sub" style="margin:10px 0 4px;font-weight:600">Dal ricettario</p>'+RR.map((r,i)=>'<button data-ric="'+i+'"><span>'+esc(r.t)+"</span><small>"+esc(r.cat)+(r.nonveg?" · vegetariana, non vegana":"")+" · lo aggiungo anche ai piatti</small></button>").join("");
   if(!L.length&&!F.length&&!RR.length)$("#pk").innerHTML='<p class="sub">Nessun piatto o alimento trovato.'+(q.length>=2?' Puoi scriverlo a mano qui sotto, scansionare il codice a barre, oppure aggiungerlo in Ricette → Piatti e alimenti → Alimenti.':"")+'</p>'};
  let pickF=[],pickR=[];
  if(!pickRic||!pickRic.length){if(RIC.list&&RIC.list.length)pickRic=RIC.list;else if(mcp){pickRic=[];loadRicList().then(()=>{pickRic=RIC.list||[];if($("#pk"))draw()}).catch(()=>{pickRic=null})}}
@@ -605,7 +605,7 @@ function autoFill(){
   let fresh=[];if(useAI){$("#fmsg").textContent="Invento qualche piatto nuovo…";const n=Math.max(1,Math.min(4,Math.round(days.length*2/5)));
    try{fresh=await aiIdeas(n,Array.from({length:n},(_,i)=>i%2?"Cena":"Pranzo"))}catch(e){toast(e.message==="QUOTA"?"Idee IA non disponibili ora (limite gratuito): uso solo i tuoi piatti":"Idee IA non disponibili ora: uso solo i tuoi piatti")}}
   let virt=[];try{if(!RIC.list&&mcp){$("#fmsg").textContent="Guardo anche il ricettario per il weekend…";await loadRicList()}
-   const lk=new Set(S.piatti.map(p=>p.ric).filter(Boolean));virt=(RIC.list||[]).filter(r=>(r.cat==="Primi"||r.cat==="Secondi")&&!lk.has(r.t)).map(r=>({ric:r.t,nome:r.t}))}catch(e){}
+   const lk=new Set(S.piatti.map(p=>p.ric).filter(Boolean));virt=(RIC.list||[]).filter(r=>(r.cat==="Primi"||r.cat==="Secondi")&&!r.nonveg&&!lk.has(r.t)).map(r=>({ric:r.t,nome:r.t}))}catch(e){}
   closeOv();fillWeek(all,fresh,virt)};
  if($("#fempty"))$("#fempty").onclick=()=>go(false);if($("#fall"))$("#fall").onclick=()=>go(true)}
 function fillWeek(all,fresh,virt){virt=virt||[];const usedR=new Set();
@@ -1933,8 +1933,9 @@ function ricToDiary(t){const now=new Date(),h=now.getHours(),pa=h<10?"Colazione"
  ricToDish(t,pa).then(id=>{const p=byId(id);if(!p||!p.val||!p.val.g){toast("Questa ricetta non ha ancora peso e valori: aprila e controllala");return}openDiario(GIORNI[(now.getDay()+6)%7],pa,{date:ymd(now),nome:t,pid:id})}).catch(e=>toast("Non riesco a leggere la ricetta ("+(e&&e.code||"errore")+")"))}
 async function loadRicList(){const p=await call("get_values",{spreadsheetId:RICETTE,range:"Ricette!A1:E3000"});let cat="",sec="",book="";const out=[];
  (p.values||[]).slice(3).forEach(r=>{if(!r[0])return;const x=String(r[0]).trim();if(r.filter(c=>String(c||"").trim()).length===1){
-   if(/^Cucina botanica/i.test(x)){sec="cb";book="";cat="";return}if(/^Libro:/i.test(x)){book=x.replace(/^Libro:\s*/i,"");cat="";return}cat=x;return}
-  if(cat)out.push({t:x,cat,sec:sec||"mie",book,k100:num(r[1]),p100:num(r[2]),kp:num(r[3]),porz:num(r[4])})});RIC.list=out}
+   if(/^Cucina botanica/i.test(x)){sec="Cucina botanica";book="";cat="";return}if(/^Sezione:/i.test(x)){sec=x.replace(/^Sezione:\s*/i,"").trim();book="";cat="";return}
+   if(/^(Libro|Parte|Sottosezione):/i.test(x)){book=x.replace(/^(Libro|Parte|Sottosezione):\s*/i,"").trim();cat="";return}cat=x;return}
+  if(cat)out.push({t:x,cat,sec:sec||"mie",book,nonveg:/vegetarian/i.test(book)&&!/vegan/i.test(book),k100:num(r[1]),p100:num(r[2]),kp:num(r[3]),porz:num(r[4])})});RIC.list=out}
 // ---------- Ricette: archivio unico (piatti, ricette del ricettario, alimenti, comunità) ----------
 let RV={f:"tutto",pasto:"",tipo:"",orig:"",book:"",cat:"",noingr:false};
 function rvExtMove(){const x=$("#rext");if(!x||x.dataset.ok)return;["alview","comview"].forEach(id=>{const e=$("#"+id);if(e)x.appendChild(e)});x.dataset.ok="1"}
@@ -1947,12 +1948,12 @@ function renderRicette(){rvExtMove();
  if(!RIC.list&&mcp){if(!RIC.busy){RIC.busy=true;loadRicList().then(()=>{RIC.busy=false;if(tab==="ricette")renderRicette()},()=>{RIC.busy=false;RIC.list=[];if(tab==="ricette")renderRicette()})}}
  const RL=RIC.list||[],linked=new Map(S.piatti.filter(p=>p.ric).map(p=>[p.ric,p])),rinfo=new Map(RL.map(r=>[r.t,r]));
  // pannello filtri
- const books=[...new Set(RL.filter(r=>r.sec==="cb"&&r.book).map(r=>r.book))],cats=[...new Set(RL.map(r=>r.cat))];
+ const secs=[...new Set(RL.map(r=>r.sec).filter(x=>x&&x!=="mie"))],books=[...new Set(RL.filter(r=>r.sec===RV.orig&&r.book).map(r=>r.book))],cats=[...new Set(RL.map(r=>r.cat))];
  const grp=(t,attr,cur,opts)=>'<div class="rfg"><b>'+t+'</b><div class="filt">'+opts.map(([v,l])=>chip(attr,v,cur,l)).join("")+'</div></div>';
  $("#rpanel").innerHTML=grp("Pasto","data-fp",RV.pasto,[["","Tutti"],["Pranzo","Pranzo"],["Cena","Cena"],["Colazione","Colazione"],["Spuntino","Spuntino"]].concat(CFG.bimbi?[["Bimbi",PL(KIDS)]]:[]))
   +grp("Tempo","data-ft",RV.tipo,[["","Tutti"],["Veloce","Veloci"],["Weekend","Più elaborati"]])
-  +grp("Da dove","data-fo",RV.orig,[["","Tutto"],["piatti","I miei piatti"],["mie","Le mie ricette"]].concat(books.length?[["cb","Cucina botanica"]]:[]))
-  +(RV.orig==="cb"&&books.length>1?grp("Libro","data-fb",RV.book,[["","Tutti i libri"]].concat(books.map(b=>[b,b]))):"")
+  +grp("Da dove","data-fo",RV.orig,[["","Tutto"],["piatti","I miei piatti"],["mie","Le mie ricette"]].concat(secs.map(x=>[x,x])))
+  +(books.length>1?grp(RV.orig==="Cucina botanica"?"Libro":"Sezione del libro","data-fb",RV.book,[["","Tutto"]].concat(books.map(b=>[b,b]))):"")
   +(cats.length?grp("Categoria del ricettario","data-fc",RV.cat,[["","Tutte"]].concat(cats.map(c=>[c,c]))):"")
   +'<div class="rfg"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fnoi"'+(RV.noingr?" checked":"")+'> Solo piatti senza ingredienti</label></div>'
   +'<div class="bar" style="margin:6px 0 0"><button type="button" class="btn" id="fclr">Togli i filtri</button><button type="button" class="btn" id="pdeleted2">Piatti eliminati</button>'+(typeof dataCheck==="function"?'<button type="button" class="btn" id="pcheck2">Controlla i dati</button>':'')+'</div>';
@@ -1963,13 +1964,13 @@ function renderRicette(){rvExtMove();
  RL.forEach(r=>{if(!linked.has(r.t))items.push({k:"r",r,nome:r.t,txt:r.t+" "+r.cat})});
  const mealOk=(it)=>{if(!RV.pasto)return true;if(it.k==="p")return it.p.pasto===RV.pasto||(it.p.pasto==="Entrambi"&&(RV.pasto==="Pranzo"||RV.pasto==="Cena"));const m=CAT[it.r.cat];return m===RV.pasto||(RV.pasto==="Pranzo"&&(it.r.cat==="Primi"||it.r.cat==="Secondi"))};
  const tipoOf=it=>it.k==="p"?it.p.tipo:"Weekend";
- const origOk=it=>{if(!RV.orig)return true;const r=it.r;if(RV.orig==="piatti")return it.k==="p"&&!it.p.ric;if(!r)return false;if(RV.orig==="mie")return r.sec!=="cb";return r.sec==="cb"&&(!RV.book||r.book===RV.book)};
+ const origOk=it=>{if(!RV.orig)return true;const r=it.r;if(RV.orig==="piatti")return it.k==="p"&&!it.p.ric;if(!r)return false;if(RV.orig==="mie")return r.sec==="mie";return r.sec===RV.orig&&(!RV.book||r.book===RV.book)};
  let L=items.filter(it=>mealOk(it)&&(!RV.tipo||tipoOf(it)===RV.tipo)&&origOk(it)&&(!RV.cat||(it.r&&it.r.cat===RV.cat))&&(!RV.noingr||(it.k==="p"&&!it.p.ingr.some(i=>i.n)))&&(!q||norm(it.txt).includes(q)));
  L.sort((a,b)=>a.nome.localeCompare(b.nome,"it"));
  let foods=[];if(RV.f==="tutto"&&q.length>=2&&!RV.noingr&&!RV.orig&&!RV.cat){const seen=new Set(S.piatti.map(p=>norm(p.nome)));foods=ALIM.filter(f=>!seen.has(norm(f.n))&&norm([f.n,...(f.syn||[])].join(" ")).includes(q)).slice(0,30)}
  const tag=(t,c)=>'<span class="tag'+(c?" "+c:"")+'">'+esc(t)+'</span>';
- const card=it=>{if(it.k==="p"){const p=it.p,r=it.r;return'<button class="pc" data-pid="'+esc(p.id)+'"><b>'+esc(p.nome)+'</b><span class="tags">'+tag(p.pasto)+(p.ric?tag(r&&r.sec==="cb"?"Cucina botanica":"Ricettario","w"):"")+tag(p.tipo,p.tipo==="Weekend"?"w":"")+(p.prot?tag(p.prot,"p"):"")+'</span><small style="color:var(--mut)">'+(r?esc(r.cat)+" · "+fnum(r.k100)+" kcal per 100 g":p.ingr.some(i=>i.n)?esc(p.ingr.map(i=>i.n).filter(Boolean).join(", ")):"Ingredienti da aggiungere")+'</small></button>'}
-  const r=it.r;return'<button class="pc" data-rt="'+esc(r.t)+'"><b>'+esc(r.t)+'</b><span class="tags">'+tag(r.sec==="cb"?(r.book||"Cucina botanica"):"Ricettario","w")+tag(r.cat)+'</span><small style="color:var(--mut)">'+fnum(r.k100)+' kcal e '+fnum(r.p100,1)+' g proteine per 100 g · '+fnum(r.porz)+' porzioni</small></button>'};
+ const card=it=>{if(it.k==="p"){const p=it.p,r=it.r;return'<button class="pc" data-pid="'+esc(p.id)+'"><b>'+esc(p.nome)+'</b><span class="tags">'+tag(p.pasto)+(p.ric?tag(r&&r.sec!=="mie"?r.sec:"Ricettario","w")+(r&&r.nonveg?tag("Vegetariana","nv"):""):"")+tag(p.tipo,p.tipo==="Weekend"?"w":"")+(p.prot?tag(p.prot,"p"):"")+'</span><small style="color:var(--mut)">'+(r?esc(r.cat)+" · "+fnum(r.k100)+" kcal per 100 g":p.ingr.some(i=>i.n)?esc(p.ingr.map(i=>i.n).filter(Boolean).join(", ")):"Ingredienti da aggiungere")+'</small></button>'}
+  const r=it.r;return'<button class="pc" data-rt="'+esc(r.t)+'"><b>'+esc(r.t)+'</b><span class="tags">'+tag(r.sec!=="mie"?(r.book&&r.sec==="Cucina botanica"?r.book:r.sec):"Ricettario","w")+(r.sec!=="mie"&&r.sec!=="Cucina botanica"&&r.book?tag(r.book,r.nonveg?"nv":""):"")+tag(r.cat)+'</span><small style="color:var(--mut)">'+fnum(r.k100)+' kcal e '+fnum(r.p100,1)+' g proteine per 100 g · '+fnum(r.porz)+' porzioni</small></button>'};
  const fcard=f=>'<button class="pc" data-af="'+esc(f.n)+'"><b>'+esc(f.n)+'</b><span class="tags">'+tag("Alimento")+'</span><small style="color:var(--mut)">'+fnum(f.v&&f.v.kcal)+' kcal per 100 g</small></button>';
  const busy=!RIC.list&&mcp?'<p class="sub">Leggo il ricettario…</p>':"";
  $("#rbody").innerHTML=(L.length||foods.length?'<p class="sub" style="margin:0 0 6px">'+L.length+(L.length===1?" piatto o ricetta":" piatti e ricette")+(foods.length?" · "+foods.length+" alimenti":"")+'</p><div class="plist">'+L.slice(0,400).map(card).join("")+(foods.length?'<h3 class="rgrp">Alimenti</h3>'+foods.map(fcard).join(""):"")+'</div>'+(L.length>400?'<p class="sub">Ne mostro 400: cerca o filtra per vedere gli altri.</p>':""):'<p class="sub">Niente trovato.'+(nf?' Prova a togliere i filtri.':'')+'</p>')+busy}
@@ -2423,6 +2424,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .rfg .filt{display:flex;flex-wrap:wrap;gap:6px}.rfg .filt button{min-height:32px;padding:0 12px;font-size:13px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .rfg .filt button[aria-pressed=true]{background:var(--grad);color:#fff;border-color:transparent}
 .rvals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.rvals div{background:var(--card);border-radius:14px;padding:8px;display:grid}.rvals b{font-size:16px}.rvals span{font-size:12px;color:var(--mut)}
+.tag.nv{background:color-mix(in srgb,#e5534b 22%,var(--card));color:var(--ink)}
 .ringr{margin:0;padding-left:18px;display:grid;gap:3px}
 .addany{display:grid;gap:10px;margin:10px 0}.addany .btn{display:grid!important;text-align:left;justify-items:start;gap:2px;padding:12px 16px!important;min-height:0!important;border-radius:16px!important}.addany small{color:var(--mut);font-weight:400}
 #mpa{display:flex;flex-wrap:wrap;gap:6px}#mpa button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px}#mpa button[aria-pressed=true]{background:var(--grad);color:#fff;border-color:transparent}
