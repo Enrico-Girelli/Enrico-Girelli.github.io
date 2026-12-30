@@ -105,7 +105,7 @@ dialog .f{margin-top:4px;color:var(--ink)}
 .ic{min-height:46px;padding:0 16px;border-radius:12px;background:var(--ice);font-weight:600}.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #pi,#ph2{font-size:14px;color:var(--mut)}#ph2{color:var(--ink);font-weight:600}#pi:empty,#ph2:empty{display:none}
 </style>
-<dialog id="scan" aria-labelledby="sh2"><h2 id="sh2"></h2><p id="sm" role="status"></p>
+<dialog id="scan" aria-labelledby="sh2"><h2 id="sh2" tabindex="-1" autofocus style="outline:0"></h2><p id="sm" role="status"></p>
 <div id="sv"><div id="vb" hidden><video id="vid" muted playsinline></video><button type="button" id="tl" aria-pressed="false" hidden>Luce</button></div>
 <label id="ph" hidden>Scatta una foto al codice<input type="file" id="pf" accept="image/*" capture="environment"></label>
 <form id="fc" autocomplete="off"><label>Oppure scrivi le cifre<input class="f" id="sc" inputmode="numeric" required></label><button class="ic">Cerca</button></form></div>
