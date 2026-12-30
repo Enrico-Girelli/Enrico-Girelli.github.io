@@ -6,3 +6,5 @@
 - Legge (e non scrive mai) `tabs/app~Ingredienti~N` per suggerire gli stessi nomi usati dalla Spesa.
 - `avviso-spesa.py`: aggiunge l'avviso «In dispensa» ai sorgenti di Menu di casa. Da lanciare solo dove stanno quei sorgenti.
 - A ogni pubblicazione aumentare la versione in `sw.js` (nome della cache e `?v=`) e in `index.html` (`?v=`).
+- Codici a barre: `codes.{codice}` = `{n nome}`, i nomi scelti in famiglia per ogni codice (EAN-13, EAN-8; UPC-A con uno 0 davanti). Ordine di ricerca: `codes`, codici degli alimenti di Menu di casa (`tabs/app~Alimenti~N`, colonna 22, solo lettura), Open Food Facts. I codici interni dei negozi (iniziano con 2 o 02) non si salvano.
+- Lettore: `BarcodeDetector` se il telefono lo ha, altrimenti `codici.js` + `zxing_reader.wasm`, caricati solo quando servono. Si generano con `npm i zxing-wasm@3.1.9 esbuild && npx esbuild codici-src.js --bundle --minify --format=iife --target=es2020 --outfile=../codici.js`; il file wasm si copia da `node_modules/zxing-wasm/dist/reader/`. La versione di `codici.js?v=` è anche in `app.js`.

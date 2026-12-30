@@ -58,7 +58,7 @@ textarea.f{min-height:130px;padding:12px 14px;resize:vertical}.err{color:var(--a
 <style>
 #dock{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003}
 #add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-#add select{grid-column:1/-1;grid-row:2}
+#sb{border-radius:12px;background:var(--ice);font-weight:600;padding:0 10px}
 .go{min-height:46px;padding:0 18px;border-radius:12px;background:var(--act);color:var(--onact);font-weight:800}
 #prev{margin:0 0 6px;font-size:14px;color:var(--mut)}
 #toast{position:fixed;left:50%;translate:-50%;bottom:calc(160px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:6px;background:#06122a;color:#fff;border-radius:12px;padding:4px 6px 4px 16px;border:1px solid #ffffff40}
@@ -74,7 +74,7 @@ dialog .f{margin-top:4px;color:var(--ink)}
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Annulla</button></div>
 <div id="dock" hidden><form class="w" id="fadd" autocomplete="off"><p id="prev"></p><div id="add">
 <input class="f" id="n" list="names" placeholder="Es. pasta 3" aria-label="Alimento e quantità" enterkeyhint="done"><button class="go">Aggiungi</button>
-<select class="f" id="d" aria-label="Sportello"></select></div><datalist id="names"></datalist></form></div>
+<select class="f" id="d" aria-label="Sportello"></select><button type="button" id="sb" aria-label="Scansiona un codice a barre">Scansiona</button></div><datalist id="names"></datalist></form></div>
 <dialog id="dlg" aria-labelledby="dh"><form id="fed" autocomplete="off"><h2 id="dh">Modifica</h2>
 <label>Alimento<input class="f" id="en" required></label>
 <label>Quantità (vuota se non la conti)<input class="f" id="eq" inputmode="decimal"></label>
@@ -94,10 +94,29 @@ dialog .f{margin-top:4px;color:var(--ink)}
 <dialog id="mv" aria-labelledby="mh"><h2 id="mh"></h2><label id="mql">Quanti ne sposti<input class="f" id="mq" inputmode="decimal"></label><p class="err" id="me" hidden></p><div id="ml"></div><button class="pl" id="mx">Chiudi</button></dialog>
 <dialog id="sub" aria-labelledby="sh"><form id="fs" autocomplete="off"><h2 id="sh"></h2><p id="sw" style="margin:0 0 12px"></p><label>Nome<input class="f" id="sn" placeholder="Es. Alimenti aperti" required></label><p class="err" id="se" hidden></p><p id="si" style="font-size:14px;color:var(--mut);margin:0 0 12px">Se la elimini, gli alimenti restano nello sportello.</p>
 <div class="row"><button type="button" class="pl" id="sd">Elimina</button><span style="margin-left:auto"><button type="button" class="pl" id="sx">Chiudi</button> <button class="go">Salva</button></span></div></form></dialog>
+<style>
+#scan p{margin:0 0 12px}#scan h2{margin-bottom:6px}
+#vb{position:relative;margin-bottom:12px;border-radius:14px;overflow:hidden;background:#06122a}
+#vid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+#vb::after{content:"";position:absolute;inset:28% 10%;border:3px solid #ffd54a;border-radius:12px;pointer-events:none}
+#tl{position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 14px;border-radius:12px;background:#06122acc;color:#fff;font-weight:600}#tl[aria-pressed=true]{background:#ffd54a;color:#06122a}
+#fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:12px}#fc label{margin:0}
+#ph{display:grid;place-items:center;min-height:46px;border-radius:12px;background:var(--ice);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}#ph:focus-within{outline:3px solid #ffd54a}#pf{position:absolute;opacity:0;width:1px;height:1px}
+.ic{min-height:46px;padding:0 16px;border-radius:12px;background:var(--ice);font-weight:600}.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pi,#ph2{font-size:14px;color:var(--mut)}#ph2{color:var(--ink);font-weight:600}#pi:empty,#ph2:empty{display:none}
+</style>
+<dialog id="scan" aria-labelledby="sh2"><h2 id="sh2"></h2><p id="sm" role="status"></p>
+<div id="sv"><div id="vb" hidden><video id="vid" muted playsinline></video><button type="button" id="tl" aria-pressed="false" hidden>Luce</button></div>
+<label id="ph" hidden>Scatta una foto al codice<input type="file" id="pf" accept="image/*" capture="environment"></label>
+<form id="fc" autocomplete="off"><label>Oppure scrivi le cifre<input class="f" id="sc" inputmode="numeric" required></label><button class="ic">Cerca</button></form></div>
+<form id="fp" autocomplete="off"><div id="sp"><p id="pi" role="status"></p><label>Alimento<input class="f" id="pn" list="names" required></label><p id="ph2"></p>
+<label>Quantità (vuota se non la conti)<input class="f" id="pq" inputmode="decimal"></label><label>Dove lo metti<select class="f" id="pd"></select></label>
+<div class="pg"><button class="go" id="pb">Aggiungi</button><button class="ic" id="pa">Aggiungi e scansiona</button></div><button type="button" class="pl" id="pr" style="margin-top:4px;padding-left:0">Rifai la scansione</button></div></form>
+<button type="button" class="pl" id="sx2" style="padding-left:0">Chiudi</button></dialog>
 <dialog id="cfg" aria-labelledby="ch"><div class="row"><h2 id="ch">Impostazioni</h2><button class="pl" id="cx">Chiudi</button></div>
 <h3>Famiglia</h3><div id="fam"></div>
 <h3>Sportelli</h3><form id="ffr" autocomplete="off"><div id="frs"></div><p class="err" id="fe" hidden></p><div class="row"><button type="button" class="pl" id="nf">Nuovo sportello</button><button class="go">Salva</button></div></form>
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=4"></script><script src="app.js?v=4"></script></body></html>
+<script src="fb.js?v=5"></script><script src="app.js?v=5"></script></body></html>
