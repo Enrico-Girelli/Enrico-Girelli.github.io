@@ -127,27 +127,17 @@ $("del").onclick=()=>{$("dlg").close();if(I.some(i=>i.id===cur))put({[cur]:null}
 $("undo").onclick=()=>{if(!undo)return;const o=undo;undo=null;$("toast").hidden=true;save(upd(...o))};
 
 // ---- codici a barre
-// EAN-13, EAN-8 e UPC-A (12 cifre, diventa EAN-13) con cifra di controllo giusta; altrimenti ""
-const gtin=c=>{c=String(c||"").replace(/\D/g,"");if(c.length===12)c="0"+c;if(c.length!==8&&c.length!==13)return"";return[...c].reverse().reduce((t,x,i)=>t+x*(i%2?3:1),0)%10?"":c};
+const gtin=c=>SCAN.good(c)||"";
 const interno=c=>c.length===13&&/^0?2/.test(c); // etichette stampate dal negozio (peso o prezzo dentro il codice)
-let run=0,cam=null,rd=null,code="",mean=null;
+let run=0,code="",mean=null;
 const msg=t=>{$("sm").textContent=t};
-// lettore del telefono se c'è (Android), altrimenti il nostro (iPhone)
-function reader(){return rd=rd||(async()=>{try{if("BarcodeDetector"in window&&(await BarcodeDetector.getSupportedFormats()).includes("ean_13")){const b=new BarcodeDetector({formats:["ean_13","ean_8","upc_a"]});return async v=>{const r=await b.detect(v);return r[0]&&r[0].rawValue}}}catch(e){}
-  if(!window.CODICI)await new Promise((ok,no)=>{const s=document.createElement("script");s.src="codici.js?v=5";s.onload=ok;s.onerror=()=>{s.remove();no({code:"network"})};document.head.append(s)});
-  const c=document.createElement("canvas"),g=c.getContext("2d",{willReadFrequently:true});
-  return async v=>{const w=v.videoWidth||v.width,h=v.videoHeight||v.height;if(!w)return null;const k=Math.min(1,1600/Math.max(w,h));c.width=w*k;c.height=h*k;g.drawImage(v,0,0,c.width,c.height);return window.CODICI.read(g.getImageData(0,0,c.width,c.height))}})().catch(e=>{rd=null;throw e})}
-function camOff(){run++;if(cam)cam.getTracks().forEach(t=>t.stop());cam=null;$("vid").srcObject=null;$("vb").hidden=true}
-async function camOn(t){camOff();const me=run;$("sv").hidden=false;$("sp").hidden=true;$("ph").hidden=true;$("sc").value="";$("sh2").textContent="Scansiona il codice a barre";msg(t||"Apro la fotocamera…");
- try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw{name:"NotFoundError"};
-  const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});if(me!==run){s.getTracks().forEach(t=>t.stop());return}
-  cam=s;$("vid").srcObject=s;$("vb").hidden=false;$("vid").play().catch(()=>{});
-  const tr=s.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{};$("tl").hidden=!cp.torch;$("tl").setAttribute("aria-pressed","false");
-  const read=await reader(),t0=Date.now();if(me!==run)return;msg((t?t+" ":"")+"Inquadra il codice da circa 15 cm.");let last="";
-  while(me===run){let c="";try{c=gtin(await read($("vid")))}catch(e){}if(me!==run)return;if(t&&c===code&&Date.now()-t0<3000)c="";/* il prodotto appena aggiunto è ancora davanti */if(c&&c===last){found(c);return}if(c)last=c;await new Promise(r=>setTimeout(r,c?30:120))}}
- catch(e){if(me!==run)return;camOff();$("ph").hidden=false;msg((t?t+" ":"")+(e&&e.name==="NotAllowedError"?"La fotocamera è bloccata per questo sito: consentila nelle impostazioni del browser, oppure scatta una foto o scrivi le cifre.":e&&e.code==="network"?"Manca la connessione per caricare il lettore: scrivi le cifre.":"Non riesco ad aprire la fotocamera: scatta una foto o scrivi le cifre."))}}
-$("tl").onclick=async()=>{const on=$("tl").getAttribute("aria-pressed")!=="true";try{await cam.getVideoTracks()[0].applyConstraints({advanced:[{torch:on}]});$("tl").setAttribute("aria-pressed",on)}catch(e){}};
-$("pf").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;msg("Leggo la foto…");let c="";try{c=gtin(await(await reader())(await createImageBitmap(f)))}catch(x){}if(!$("scan").open)return;c?found(c):msg("Non leggo il codice in questa foto: riprova più da vicino e con più luce, oppure scrivi le cifre.")};
+// fotocamera e lettura: scan.js, lo stesso file del Freezer
+function camOff(){run++;SCAN.stop();$("vid").srcObject=null;$("vb").hidden=true}
+async function camOn(t){camOff();const me=run;$("sv").hidden=false;$("sp").hidden=true;$("vb").hidden=false;$("tl").hidden=true;$("sc").value="";$("sh2").textContent="Scansiona il codice a barre";msg(t?t+" Inquadra il prossimo.":"Inquadra il codice a barre");
+ try{const r=await SCAN.start($("vid"),found,e=>msg(cap(e.message||"lettura non riuscita")+". Scrivi le cifre qui sotto."));if(me===run&&r&&r.light){$("tl").hidden=false;$("tl").setAttribute("aria-pressed","false")}}
+ catch(e){if(me!==run)return;$("vb").hidden=true;msg((t?t+" ":"")+(/NotAllowed|Permission/i.test(e.name||"")?"La fotocamera è bloccata per questo sito: consentila nelle impostazioni del browser, oppure usa una foto o scrivi le cifre.":"Non riesco ad aprire la fotocamera: usa una foto o scrivi le cifre."))}}
+$("tl").onclick=async()=>{const on=$("tl").getAttribute("aria-pressed")!=="true";try{await SCAN.light(on);$("tl").setAttribute("aria-pressed",on)}catch(e){}};
+$("pf").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;camOff();const me=run;msg("Leggo la foto…");let c=null;try{c=await SCAN.photo(f)}catch(x){}if(me!==run||!$("scan").open)return;c?found(c):msg("Nella foto non leggo il codice: riprova da vicino, dritto e con più luce, oppure scrivi le cifre.")};
 $("fc").onsubmit=e=>{e.preventDefault();const c=gtin($("sc").value);c?found(c):msg("Controlla le cifre: sono 13, oppure 8, sotto le barre.")};
 // codici già salvati con gli alimenti di Menu di casa (solo lettura)
 function menuCodes(){const h=H;return mean=mean||(async()=>{const o={};for(let i=0;i<20;i++){const x=await A.get("households/"+h+"/tabs/app~Alimenti~"+i);if(!x)break;for(const r of JSON.parse(x.rows||"[]")){const c=gtin(r[21]);if(c&&r[0])o[c]=String(r[0]).trim()}}return o})().catch(()=>{mean=null;return{}})}
@@ -174,7 +164,7 @@ $("fp").onsubmit=e=>{e.preventDefault();const n=$("pn").value.trim(),r=$("pq").v
  if(more)camOn("Aggiunto: "+(q==null?"":num(q)+" × ")+n+".");else $("scan").close()};
 $("sb").onclick=()=>{$("scan").showModal();camOn();menuCodes()};
 $("pr").onclick=()=>camOn();$("sx2").onclick=()=>$("scan").close();$("scan").addEventListener("close",camOff);
-document.addEventListener("visibilitychange",()=>{if(!$("scan").open||$("sv").hidden)return;if(document.hidden)camOff();else if(!cam&&$("ph").hidden)camOn()});
+document.addEventListener("visibilitychange",()=>{if(!$("scan").open||$("sv").hidden)return;if(document.hidden)camOff();else camOn()});
 
 // ---- sottosezioni
 let cs=null;

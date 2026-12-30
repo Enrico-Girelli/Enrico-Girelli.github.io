@@ -101,13 +101,13 @@ dialog .f{margin-top:4px;color:var(--ink)}
 #vb::after{content:"";position:absolute;inset:28% 10%;border:3px solid #ffd54a;border-radius:12px;pointer-events:none}
 #tl{position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 14px;border-radius:12px;background:#06122acc;color:#fff;font-weight:600}#tl[aria-pressed=true]{background:#ffd54a;color:#06122a}
 #fc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:12px}#fc label{margin:0}
-#ph{display:grid;place-items:center;min-height:46px;border-radius:12px;background:var(--ice);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}#ph:focus-within{outline:3px solid #ffd54a}#pf{position:absolute;opacity:0;width:1px;height:1px}
+#ph{display:grid;margin-bottom:12px;place-items:center;min-height:46px;border-radius:12px;background:var(--ice);color:var(--ink);font-size:16px;font-weight:600;cursor:pointer}#ph:focus-within{outline:3px solid #ffd54a}#pf{position:absolute;opacity:0;width:1px;height:1px}
 .ic{min-height:46px;padding:0 16px;border-radius:12px;background:var(--ice);font-weight:600}.pg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #pi,#ph2{font-size:14px;color:var(--mut)}#ph2{color:var(--ink);font-weight:600}#pi:empty,#ph2:empty{display:none}
 </style>
 <dialog id="scan" aria-labelledby="sh2"><h2 id="sh2" tabindex="-1" autofocus style="outline:0"></h2><p id="sm" role="status"></p>
 <div id="sv"><div id="vb" hidden><video id="vid" muted playsinline></video><button type="button" id="tl" aria-pressed="false" hidden>Luce</button></div>
-<label id="ph" hidden>Scatta una foto al codice<input type="file" id="pf" accept="image/*" capture="environment"></label>
+<label id="ph">Usa una foto<input type="file" id="pf" accept="image/*"></label>
 <form id="fc" autocomplete="off"><label>Oppure scrivi le cifre<input class="f" id="sc" inputmode="numeric" required></label><button class="ic">Cerca</button></form></div>
 <form id="fp" autocomplete="off"><div id="sp"><p id="pi" role="status"></p><label>Alimento<input class="f" id="pn" list="names" required></label><p id="ph2"></p>
 <label>Quantità (vuota se non la conti)<input class="f" id="pq" inputmode="decimal"></label><label>Dove lo metti<select class="f" id="pd"></select></label>
@@ -119,4 +119,4 @@ dialog .f{margin-top:4px;color:var(--ink)}
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=5"></script><script src="app.js?v=5"></script></body></html>
+<script src="fb.js?v=6"></script><script src="scan.js?v=6"></script><script src="app.js?v=6"></script></body></html>
