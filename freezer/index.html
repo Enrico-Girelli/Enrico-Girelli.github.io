@@ -54,7 +54,8 @@ textarea.f{min-height:130px;padding:12px 14px;resize:vertical}.err{color:var(--a
 <section id="scr" class="dr"></section></main>
 <style>
 #dock{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003}
-#add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#add{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+#cam{width:50px;min-height:46px;padding:10px;border-radius:12px;background:var(--ice)}#cam svg{display:block;width:30px;height:26px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #add select{grid-column:1/-1;grid-row:2}
 .go{min-height:46px;padding:0 18px;border-radius:12px;background:var(--act);color:var(--onact);font-weight:800}
 #prev{margin:0 0 6px;font-size:14px;color:var(--mut)}
@@ -70,7 +71,7 @@ dialog .f{margin-top:4px;color:var(--ink)}
 </style>
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Annulla</button></div>
 <div id="dock" hidden><form class="w" id="fadd" autocomplete="off"><p id="prev"></p><div id="add">
-<input class="f" id="n" list="names" placeholder="Es. pane 4" aria-label="Alimento e quantità" enterkeyhint="done"><button class="go">Aggiungi</button>
+<input class="f" id="n" list="names" placeholder="Es. pane 4" aria-label="Alimento e quantità" enterkeyhint="done"><button type="button" id="cam" aria-label="Aggiungi con il codice a barre" title="Codice a barre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5h3M18 5h3v3M21 16v3h-3M6 19H3v-3M7 9v6M10 9v6M13.5 9v6M17 9v6"/></svg></button><button class="go">Aggiungi</button>
 <select class="f" id="d" aria-label="Cassetto"></select></div><datalist id="names"></datalist></form></div>
 <dialog id="dlg" aria-labelledby="dh"><form id="fed" autocomplete="off"><h2 id="dh">Modifica</h2>
 <label>Alimento<input class="f" id="en" required></label>
@@ -90,10 +91,28 @@ dialog .f{margin-top:4px;color:var(--ink)}
 .mg button{min-height:46px;border-radius:12px;background:var(--ice);font-weight:600}.mg button:disabled{background:none;color:var(--mut);border:1px dashed var(--line);cursor:default}
 </style>
 <dialog id="mv" aria-labelledby="mh"><h2 id="mh"></h2><label id="mql">Quanti ne sposti<input class="f" id="mq" inputmode="decimal"></label><p class="err" id="me" hidden></p><div id="ml"></div><button class="pl" id="mx">Chiudi</button></dialog>
+<style>
+#bc h2{margin:0;align-self:center}#bm{margin:6px 0 12px;min-height:1.45em}
+#vid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#06122a;margin-bottom:10px}
+#b1 .row{margin-bottom:12px}#bd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}#bd .f{margin:0}
+.alt{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 14px;border-radius:12px;background:var(--ice);font-weight:600;cursor:pointer}
+dialog label.alt{margin:0;font-size:16px;color:var(--ink)}#bl[aria-pressed=true]{background:#ffd54a;color:#0c1f3f}
+.alt:focus-within{outline:3px solid #ffd54a;outline-offset:2px}#bf{position:absolute;width:1px;height:1px;opacity:0}
+.qt{display:grid;grid-template-columns:50px minmax(0,1fr) 50px;gap:8px;margin:4px 0 12px}.qt .f{margin:0;text-align:center;font-weight:600}.qt button{border-radius:12px;background:var(--ice);font-size:22px;font-weight:600}
+#sw{margin:-4px 0 12px;font-weight:600}#sw:empty{display:none}.lq{font-size:14px;color:var(--mut)}
+#b2 .row>*{flex:1 1 auto}
+</style>
+<dialog id="bc" aria-labelledby="bh"><div class="row"><h2 id="bh">Codice a barre</h2><button class="pl" id="bx">Chiudi</button></div><p id="bm" role="status"></p>
+<div id="b1"><video id="vid" playsinline muted></video><div class="row"><label class="alt">Usa una foto<input type="file" id="bf" accept="image/*"></label><button class="alt" id="bl" aria-pressed="false" hidden>Luce</button></div>
+<form id="bd" autocomplete="off"><input class="f" id="bn" inputmode="numeric" placeholder="Oppure scrivi le cifre" aria-label="Cifre del codice a barre"><button class="alt">Cerca</button></form></div>
+<form id="b2" autocomplete="off" hidden><label>Alimento<input class="f" id="sn" list="names"></label><p id="sw"></p>
+<span class="lq">Quantità</span><div class="qt"><button type="button" id="sm" aria-label="Uno in meno">−</button><input class="f" id="sq" inputmode="decimal" aria-label="Quantità"><button type="button" id="sp" aria-label="Uno in più">+</button></div>
+<label>Dove lo metti<select class="f" id="sd"></select></label>
+<div class="row"><button class="go" id="so2">Aggiungi</button><button class="alt" id="sa">Aggiungi e scansiona ancora</button></div></form></dialog>
 <dialog id="cfg" aria-labelledby="ch"><div class="row"><h2 id="ch">Impostazioni</h2><button class="pl" id="cx">Chiudi</button></div>
 <h3>Famiglia</h3><div id="fam"></div>
 <h3>Freezer e numero di cassetti</h3><form id="ffr" autocomplete="off"><div id="frs"></div><p class="err" id="fe" hidden></p><div class="row"><button type="button" class="pl" id="nf">Nuovo freezer</button><button class="go">Salva</button></div></form>
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=3"></script><script src="app.js?v=3"></script></body></html>
+<script src="fb.js?v=4"></script><script src="scan.js?v=4"></script><script src="app.js?v=4"></script></body></html>
