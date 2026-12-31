@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612290855";
+window.APPV="202612311009";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612290855" defer></script>
+<script src="fb.js?v=202612311009" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -2064,7 +2064,7 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
  const rowH=(n,g)=>'<div class="ing ingb" style="grid-template-columns:minmax(0,1fr) 6em auto"><input data-k="n" placeholder="Ingrediente" value="'+esc(n)+'"><input data-k="q" inputmode="decimal" placeholder="g" value="'+esc(g)+'"><button type="button" class="x" aria-label="Togli">×</button><select data-k="u" hidden><option>g</option></select><div class="est" style="grid-column:1/-1;font-size:13px;color:var(--mut)"></div></div>';
  $("#sh").innerHTML='<div id="dwrap"><h2>Modifica: '+esc(t)+'</h2><p class="sub">Cambia gli ingredienti e i grammi della ricetta intera. I totali, i valori per 100 g e per porzione si ricalcolano nel foglio del ricettario, e l\'app aggiorna il piatto da sola.</p>'+
   '<div class="two"><div class="fld"><label for="rporz">Porzioni</label><input id="rporz" inputmode="decimal" value="'+esc(porz)+'"></div><div class="fld"><label for="rpeso">Peso finale cotto (g)</label><input id="rpeso" inputmode="decimal" value="'+esc(peso)+'"><small style="color:var(--mut)">Se l\'hai pesato scrivi il peso vero; se no lascialo com\'è.</small></div></div>'+
-  '<div class="fld"><label>Ingredienti (grammi per tutta la ricetta)</label><div id="ril2">'+orig.map(r=>rowH(r[0],r[1])).join("")+'</div><div class="bar" style="margin:0"><button type="button" class="btn" id="radd">+ Ingrediente</button><button type="button" class="btn" id="rweb">Cerca su internet</button>'+AIFILL+'</div></div>'+
+  '<div class="fld"><label>Ingredienti (grammi per tutta la ricetta)</label><div id="ril2">'+orig.map(r=>rowH(r[0],r[1])).join("")+'</div><div class="bar" style="margin:0"><button type="button" class="btn" id="riadd">+ Ingrediente</button><button type="button" class="btn" id="riweb">Cerca su internet</button>'+AIFILL+'</div></div>'+
   '<div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px"></div><p class="sub" id="rmsg2" role="status"></p><div class="acts"><button type="button" class="btn" id="rback">Annulla</button><button type="button" class="btn pri" id="rsave">Salva nel ricettario</button></div></div>';
  const origBy=new Map(orig.map(r=>[String(r[0]).trim().toLowerCase(),r]));
  const est=row=>{const st=row.querySelector(".est"),n=row.querySelector("[data-k=n]").value.trim();if(!n){st.innerHTML="";return}
@@ -2074,8 +2074,8 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
  $("#ril2").addEventListener("change",e=>{const r=e.target.closest(".ing");if(r)est(r)});
  $("#ril2").onclick=e=>{const r=e.target.closest(".ing");if(!r)return;if(e.target.classList.contains("x")){r.remove();return}const d=e.target.dataset||{};
   if(d.web)webSearch(d.web,r,()=>est(r));if(d.add)openFoodForm(d.add,n=>{r.querySelector("[data-k=n]").value=n;est(r)});if(d.alt)altBox(r,()=>est(r))};
- $("#radd").onclick=()=>{$("#ril2").insertAdjacentHTML("beforeend",rowH("",""));$("#ril2").lastElementChild.querySelector("input").focus()};
- $("#rweb").onclick=()=>{$("#ril2").insertAdjacentHTML("beforeend",rowH("",""));const r=$("#ril2").lastElementChild;webSearch("",r,()=>{est(r);r.querySelector("[data-k=q]").focus()})};
+ $("#riadd").onclick=()=>{$("#ril2").insertAdjacentHTML("beforeend",rowH("",""));const i=$("#ril2").lastElementChild.querySelector("input");i.focus();i.scrollIntoView({block:"center",behavior:"smooth"})};
+ $("#riweb").onclick=()=>{$("#ril2").insertAdjacentHTML("beforeend",rowH("",""));const r=$("#ril2").lastElementChild;webSearch("",r,()=>{est(r);r.querySelector("[data-k=q]").focus()})};
  $("#rback").onclick=()=>openRicetta(t);
  $("#rsave").onclick=async()=>{const msg=$("#rmsg2"),L=rows().map(r=>({n:r.querySelector("[data-k=n]").value.trim(),g:r.querySelector("[data-k=q]").value.trim()})).filter(x=>x.n);
   const bad=L.filter(x=>!num(x.g)&&x.g!=="0").map(x=>x.n),miss=L.filter(x=>!origBy.has(x.n.toLowerCase())&&!matchFood(x.n)).map(x=>x.n);
