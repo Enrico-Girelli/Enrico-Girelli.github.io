@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612311009";
+window.APPV="202612311016";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612311009" defer></script>
+<script src="fb.js?v=202612311016" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -533,7 +533,7 @@ function openPick(g,pa){
    RR=pickRic.filter(r=>r&&r.t&&!have.has(norm(r.t))&&norm(r.t+" "+(r.cat||"")).includes(nq)).slice(0,15)}
   pickR=RR;
   if(RR.length)$("#pk").innerHTML+='<p class="sub" style="margin:10px 0 4px;font-weight:600">Dal ricettario</p>'+RR.map((r,i)=>'<button data-ric="'+i+'"><span>'+esc(r.t)+"</span><small>"+esc(r.cat)+(r.nonveg?" · vegetariana, non vegana":"")+" · lo aggiungo anche ai piatti</small></button>").join("");
-  if(!L.length&&!F.length&&!RR.length)$("#pk").innerHTML='<p class="sub">Nessun piatto o alimento trovato.'+(q.length>=2?' Puoi scriverlo a mano qui sotto, scansionare il codice a barre, oppure aggiungerlo in Ricette → Piatti e alimenti → Alimenti.':"")+'</p>'};
+  if(!L.length&&!F.length&&!RR.length)$("#pk").innerHTML='<p class="sub">Nessun piatto o alimento trovato.'+(q.length>=2?' Puoi scriverlo a mano qui sotto, scansionare il codice a barre, oppure aggiungerlo in Ricette → Alimenti.':"")+'</p>'};
  let pickF=[],pickR=[];
  if(!pickRic||!pickRic.length){if(RIC.list&&RIC.list.length)pickRic=RIC.list;else if(mcp){pickRic=[];loadRicList().then(()=>{pickRic=RIC.list||[];if($("#pk"))draw()}).catch(()=>{pickRic=null})}}
  $("#sh").innerHTML='<h2>'+g+" · "+esc(PL(pa))+'</h2><p class="sub">'+(m?"Ora: "+esc(m.nome):"Vuoto")+'</p><input class="srch" id="pq" placeholder="Cerca" autocomplete="off"><div class="filt"><button id="pall" aria-pressed="false">Mostra anche gli altri pasti</button></div><div class="pick" id="pk"></div><div class="fld" style="margin-top:14px"><label for="pfree">Oppure scrivi a mano</label><div class="add" style="grid-template-columns:1fr auto;margin:0"><input id="pfree" placeholder="Es. pizza, avanzi, fuori"><button class="btn" id="pfok">Metti</button></div></div><div class="fld"><label>Oppure da un prodotto confezionato</label>'+codeUI("pscan","Scansiona il codice a barre")+'<p class="sub" id="pmsg" role="status"></p></div><div class="acts"><button class="btn warn" id="pdel">Togli il piatto</button><span style="display:flex;gap:8px;flex-wrap:wrap">'+(m&&pa!=="Cena Fede e bambini"&&CHI()==="Enrico"?'<button class="btn pri" id="pdia">Invia al diario</button>':"")+'<button class="btn" id="pclose">Chiudi</button></span></div>';
@@ -767,7 +767,7 @@ async function aiFillMissing(btn){const box=btn.closest("#sh,#dwrap,form,.card")
     ALIM.push({n,syn:[],gpz:p.gpz||"",gconf:p.gconf||"",gcuc:"",v:Object.fromEntries(KN.map(k=>[k,p.v[k]!=null&&isFinite(p.v[k])?Math.round(p.v[k]*100)/100:0])),src:p.src||"Ricerca web con Gemini"});FIDX=null}ok++}
   catch(e){ko.push(n);if(/chiave|richieste/i.test(aiErr(e))){msg.textContent=aiErr(e);break}}}
  if(ok){ensureList();save("Alimenti");links.forEach(a=>{const row=a.closest(".ing,.ingb,[data-row]");const inp=row&&row.querySelector('[data-k="n"],[data-k=n]');if(inp){inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
- if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali toccando l'ingrediente in Ricette → Piatti e alimenti → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
+ if(!/chiave|richieste/i.test(msg.textContent))msg.textContent=(ok?"Valori trovati per "+ok+" ingredient"+(ok===1?"e":"i")+": controllali in Ricette → Alimenti.":"")+(ko.length?" Non trovati: "+ko.join(", ")+".":"");
  btn.disabled=false}
 document.addEventListener("click",e=>{const gl=e.target.closest(".glink");if(gl&&window.FB){e.preventDefault();window.FB.garminGuide(()=>{loadGarmin().then(()=>{if(tab==="diario")drawDiario()})})}const gn=e.target.closest(".gno");if(gn){e.preventDefault();try{localStorage.setItem("gnohint","1")}catch(err){}drawDiario()}
  const b=e.target.closest(".aifill");if(b)aiFillMissing(b);const di=e.target.closest(".dinteg");if(di&&window.__openInteg){e.preventDefault();window.__openInteg()}});
@@ -786,7 +786,7 @@ async function aiWeight(name,ean){const nn=v=>v===null||v===undefined||v===""||!
  if(web)return web;
  let o;try{o=await aiJson(ask(false).replace("Rispondi solo JSON","Devi SEMPRE dare un numero maggiore di zero per gpz: se non conosci il prodotto preciso usa il prodotto generico più simile e il formato più comune. Rispondi solo JSON"))}catch(e){throw err&&/QUOTA|CHIAVE/.test(err.message)?err:e}
  const g=nn(o&&o.gpz);if(!(g>0))throw err||new Error("nessuna risposta");return{gpz:g,gconf:nn(o.gconf)||0,pezzo:o.pezzo||"",fonti:[],web:false}}
-let FOODBOX=null;const foodBox=()=>FOODBOX&&!FOODBOX.parentElement.closest("[hidden]")?FOODBOX:$("#dfood");
+let FOODBOX=null;const foodBox=()=>{const ov=$("#ov"),inSh=$("#sh #dfood");if(inSh&&ov&&!ov.hidden)return inSh;return FOODBOX&&!FOODBOX.parentElement.closest("[hidden]")?FOODBOX:$("#dfood")};   // se una finestra è aperta, i moduli vanno lì dentro
 function openFoodForm(name,done){
  const box=foodBox();const F=[["kcal","Kcal"],["prot","Proteine (g)"],["carb","Carboidrati (g)"],["zuc","di cui zuccheri (g)"],["grassi","Grassi (g)"],["saturi","di cui saturi (g)"],["fibre","Fibre (g)"],["sale","Sale (g)"]];
  box.hidden=false;box.innerHTML='<h3 style="font-size:17px;margin-bottom:4px">Nuovo alimento</h3><p class="sub">Copia i valori per 100 g dall\'etichetta. Lo salvo nella tabella Alimenti e la prossima volta lo trovo da solo.</p>'+
@@ -2063,13 +2063,13 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
  const cap=itot-hi-1,orig=v.slice(hi+1,itot).filter(r=>r&&r[0]),porz=(v[2]||[])[1]||"",peso=ipeso>=0?(v[ipeso]||[])[1]||"":"";
  const rowH=(n,g)=>'<div class="ing ingb" style="grid-template-columns:minmax(0,1fr) 6em auto"><input data-k="n" placeholder="Ingrediente" value="'+esc(n)+'"><input data-k="q" inputmode="decimal" placeholder="g" value="'+esc(g)+'"><button type="button" class="x" aria-label="Togli">×</button><select data-k="u" hidden><option>g</option></select><div class="est" style="grid-column:1/-1;font-size:13px;color:var(--mut)"></div></div>';
  $("#sh").innerHTML='<div id="dwrap"><h2>Modifica: '+esc(t)+'</h2><p class="sub">Cambia gli ingredienti e i grammi della ricetta intera. I totali, i valori per 100 g e per porzione si ricalcolano nel foglio del ricettario, e l\'app aggiorna il piatto da sola.</p>'+
-  '<div class="two"><div class="fld"><label for="rporz">Porzioni</label><input id="rporz" inputmode="decimal" value="'+esc(porz)+'"></div><div class="fld"><label for="rpeso">Peso finale cotto (g)</label><input id="rpeso" inputmode="decimal" value="'+esc(peso)+'"><small style="color:var(--mut)">Se l\'hai pesato scrivi il peso vero; se no lascialo com\'è.</small></div></div>'+
+  '<div class="two"><div class="fld"><label for="rporz">Porzioni</label><input id="rporz" inputmode="decimal" value="'+esc(porz)+'"></div><div class="fld"><label for="rpeso">Peso finale cotto (g)</label><input id="rpeso" inputmode="decimal" value="'+esc(peso)+'"><small style="color:var(--mut)">Se l\'hai pesato scrivi il peso vero; se lo lasci com\'è e cambi le dosi, lo adeguo io in proporzione.</small></div></div>'+
   '<div class="fld"><label>Ingredienti (grammi per tutta la ricetta)</label><div id="ril2">'+orig.map(r=>rowH(r[0],r[1])).join("")+'</div><div class="bar" style="margin:0"><button type="button" class="btn" id="riadd">+ Ingrediente</button><button type="button" class="btn" id="riweb">Cerca su internet</button>'+AIFILL+'</div></div>'+
   '<div id="dfood" hidden style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px"></div><p class="sub" id="rmsg2" role="status"></p><div class="acts"><button type="button" class="btn" id="rback">Annulla</button><button type="button" class="btn pri" id="rsave">Salva nel ricettario</button></div></div>';
  const origBy=new Map(orig.map(r=>[String(r[0]).trim().toLowerCase(),r]));
- const est=row=>{const st=row.querySelector(".est"),n=row.querySelector("[data-k=n]").value.trim();if(!n){st.innerHTML="";return}
-  if(origBy.has(n.toLowerCase())){st.innerHTML="";return}const f=matchFood(n);
-  st.innerHTML=f?'→ valori di <b>'+esc(f.n)+'</b> ('+Math.round(f.v.kcal)+' kcal/100 g) · <button type="button" class="lnk" data-alt="1">cambia alimento</button>':'Non è nella tabella: <button type="button" class="lnk" data-web="'+esc(n)+'">scansiona o cerca su internet</button>, <button type="button" class="lnk" data-alt="1">scegline uno simile</button> o <button type="button" class="lnk" data-add="'+esc(n)+'">inserisci i valori</button>'};
+ const est=row=>{const st=row.querySelector(".est"),n=row.querySelector("[data-k=n]").value.trim(),put=h=>{if(st.dataset.h!==h){st.dataset.h=h;st.innerHTML=h}};if(!n){put("");return}   // riscrive solo se cambia: così il tocco su un link non va perso
+  if(origBy.has(n.toLowerCase())){put("");return}const f=matchFood(n);
+  put(f?'→ valori di <b>'+esc(f.n)+'</b> ('+Math.round(f.v.kcal)+' kcal/100 g) · <button type="button" class="lnk" data-alt="1">cambia alimento</button>':'Non è nella tabella: <button type="button" class="lnk" data-web="'+esc(n)+'">scansiona o cerca su internet</button>, <button type="button" class="lnk" data-alt="1">scegline uno simile</button> o <button type="button" class="lnk" data-add="'+esc(n)+'">inserisci i valori</button>')};
  const rows=()=>[...document.querySelectorAll("#ril2 .ing")];rows().forEach(est);
  $("#ril2").addEventListener("change",e=>{const r=e.target.closest(".ing");if(r)est(r)});
  $("#ril2").onclick=e=>{const r=e.target.closest(".ing");if(!r)return;if(e.target.classList.contains("x")){r.remove();return}const d=e.target.dataset||{};
@@ -2079,7 +2079,9 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
  $("#rback").onclick=()=>openRicetta(t);
  $("#rsave").onclick=async()=>{const msg=$("#rmsg2"),L=rows().map(r=>({n:r.querySelector("[data-k=n]").value.trim(),g:r.querySelector("[data-k=q]").value.trim()})).filter(x=>x.n);
   const bad=L.filter(x=>!num(x.g)&&x.g!=="0").map(x=>x.n),miss=L.filter(x=>!origBy.has(x.n.toLowerCase())&&!matchFood(x.n)).map(x=>x.n);
-  if(!L.length){msg.textContent="Serve almeno un ingrediente.";return}if(bad.length){msg.textContent="Scrivi i grammi di: "+bad.join(", ");return}if(miss.length){msg.textContent="Non conosco i valori di: "+miss.join(", ")+". Cercali o inseriscili prima di salvare.";return}
+  const stop=(t,names)=>{msg.textContent=t;msg.style.color="#e5534b";rows().forEach(r=>{const n=r.querySelector("[data-k=n]").value.trim();r.classList.toggle("rbad",!!names&&names.includes(n))});const fr=rows().find(r=>r.classList.contains("rbad"));(fr||msg).scrollIntoView({block:"center",behavior:"smooth"})};
+  if(!L.length){stop("Serve almeno un ingrediente.");return}if(bad.length){stop("Scrivi i grammi di: "+bad.join(", ")+".",bad);return}if(miss.length){stop("Prima di salvare servono i valori di: "+miss.join(", ")+". Sotto ogni riga in rosso usa «scansiona o cerca su internet», «scegline uno simile» o «inserisci i valori», oppure tocca «✨ Completa i valori mancanti».",miss);return}
+  msg.style.color="";rows().forEach(r=>r.classList.remove("rbad"));
   const out=L.map(x=>{const o=origBy.get(x.n.toLowerCase());if(o){const r=[o[0],num(x.g),...o.slice(2,head.length).map(y=>String(y).trim()===""?0:num(y))];while(r.length<head.length)r.push(0);return r}
    const f=matchFood(x.n);return[x.n,num(x.g),...head.slice(2).map(h=>{const k=Object.keys(RCOL).find(k=>RCOL[k].test(String(h)));return k&&f.v[k]!=null?f.v[k]:0})]});
   $("#rsave").disabled=true;msg.textContent="Salvo nel ricettario…";const q="'"+t.replace(/'/g,"''")+"'";
@@ -2088,7 +2090,9 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
    const blank=new Array(head.length).fill("");const body=out.concat(Array.from({length:c-out.length},()=>blank.slice()));
    await call("update_values",{spreadsheetId:RICETTE,range:q+"!A"+(hi+2)+":"+String.fromCharCode(64+head.length)+(hi+1+c),values:body});
    const np=$("#rporz").value.trim();if(np&&np!==String(porz))await call("update_values",{spreadsheetId:RICETTE,range:q+"!B3",values:[[num(np)]]});
-   const nw=$("#rpeso").value.trim();if(ipeso>=0&&nw&&nw!==String(peso)){const shift=Math.max(0,out.length-cap);await call("update_values",{spreadsheetId:RICETTE,range:q+"!B"+(ipeso+1+shift),values:[[num(nw)]]})}
+   let nw=$("#rpeso").value.trim();const sumO=orig.reduce((a,r)=>a+num(r[1]),0),sumN=out.reduce((a,r)=>a+num(r[1]),0);
+   if(ipeso>=0&&nw===String(peso)&&num(peso)&&sumO&&Math.abs(sumN-sumO)>0.5)nw=String(Math.round(num(peso)*sumN/sumO));   // peso finale non pesato: lo adeguo in proporzione agli ingredienti cambiati
+   if(ipeso>=0&&nw&&nw!==String(peso)){const shift=Math.max(0,out.length-cap);await call("update_values",{spreadsheetId:RICETTE,range:q+"!B"+(ipeso+1+shift),values:[[num(nw)]]})}
    try{await ricRewriteIngr(t,out)}catch(e){console.warn("testo ingredienti",e)}
    delete RIC.cache[t];RIC.list=null;toast("Ricetta aggiornata");openRicetta(t);setTimeout(()=>checkRic(),1500)}
   catch(e){$("#rsave").disabled=false;msg.textContent="Non sono riuscito a salvare ("+(e&&(e.message||e.code)||"errore")+")."+(/sheetName|Foglio non trovato|sheetId/i.test(e&&e.message||"")?" Per aggiungere ingredienti va aggiornato Codice.gs.":"")}}}
@@ -2445,6 +2449,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .rfg .filt button[aria-pressed=true]{background:var(--grad);color:#fff;border-color:transparent}
 .rvals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.rvals div{background:var(--card);border-radius:14px;padding:8px;display:grid}.rvals b{font-size:16px}.rvals span{font-size:12px;color:var(--mut)}
 .tag.nv{background:color-mix(in srgb,#e5534b 22%,var(--card));color:var(--ink)}
+.ing.rbad{outline:2px solid #e5534b;border-radius:14px}
 .ringr{margin:0;padding-left:18px;display:grid;gap:3px}
 .addany{display:grid;gap:10px;margin:10px 0}.addany .btn{display:grid!important;text-align:left;justify-items:start;gap:2px;padding:12px 16px!important;min-height:0!important;border-radius:16px!important}.addany small{color:var(--mut);font-weight:400}
 #mpa{display:flex;flex-wrap:wrap;gap:6px}#mpa button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px}#mpa button[aria-pressed=true]{background:var(--grad);color:#fff;border-color:transparent}
