@@ -248,9 +248,9 @@ button{cursor:pointer;border:0;background:none}
  <div id="gbody"></div>
 </section>
 <section class="view" id="v-ricette" hidden>
- <div id="raddw" style="margin-bottom:12px"><div class="bar" style="margin:0"><button class="btn pri" id="radd" type="button">+ Aggiungi</button><button class="btn" id="rimp" type="button" hidden>⟳ Aggiorna dal foglio Google</button></div><p class="sub" id="rimpm" role="status"></p></div>
- <div class="filt" id="rf"></div>
- <div id="rmain"><div class="rsrow"><input class="srch" id="rs" placeholder="Cerca piatto, ricetta o ingrediente" autocomplete="off"><button type="button" class="btn" id="rfil" aria-expanded="false">Filtra</button></div>
+ <div class="subnav" id="rf" role="tablist"></div>
+ <div id="raddw" style="margin-bottom:12px"><div class="bar" style="margin:0"><button class="btn pri rsm" id="radd" type="button">+ Aggiungi</button><button class="btn rsm" id="rimp" title="Aggiorna il ricettario dal foglio Google" type="button" hidden>⟳ Aggiorna dal foglio</button></div><p class="sub" id="rimpm" role="status"></p></div>
+ <div id="rmain"><div id="rbk" hidden></div><div id="rpart" hidden></div><div id="rcat" hidden></div><div class="rsrow"><input class="srch" id="rs" placeholder="Cerca piatto, ricetta o ingrediente" autocomplete="off"><button type="button" class="btn" id="rfil" aria-expanded="false">Filtra</button></div>
  <div id="rpanel" hidden></div>
  <div id="rbody"><p class="sub">Leggo il ricettario…</p></div></div>
  <div id="rext"></div>
@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612311636";
+window.APPV="202612311644";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612311636" defer></script>
+<script src="fb.js?v=202612311644" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -1720,7 +1720,7 @@ function renderGarmin(){
 /* ---------- Generale ---------- */
 function openOv(){$("#ov").hidden=false;document.body.style.overflow="hidden"}
 function closeOv(){$("#ov").hidden=true;document.body.style.overflow=""}
-function saveRst(){try{sessionStorage.setItem("menu_rst",JSON.stringify({tab,wk,y:Math.round(scrollY),dm:typeof DIA!=="undefined"?DIA.mode:"",dd:typeof DIA!=="undefined"?DIA.day:"",t:Date.now()}))}catch(e){}}
+function saveRst(){try{sessionStorage.setItem("menu_rst",JSON.stringify({tab,wk,y:Math.round(scrollY),dm:typeof DIA!=="undefined"?DIA.mode:"",dd:typeof DIA!=="undefined"?DIA.day:"",rv:typeof RV!=="undefined"?{f:RV.f,orig:RV.orig,book:RV.book,cat:RV.cat}:null,t:Date.now()}))}catch(e){}}
 addEventListener("pagehide",saveRst);document.addEventListener("visibilitychange",()=>{if(document.hidden)saveRst()});addEventListener("beforeunload",saveRst);
 let rstY=RST?RST.y:0;
 function render(){if(tab==="piatti")tab="ricette";setTimeout(saveRst,0);if(tab==="sett")renderWeek();else{const d0=parseYmd(wk),d6=addDays(d0,6);$("#wklabel").textContent=d0.getDate()+" – "+d6.getDate()+" "+MESI[d6.getMonth()]+" "+d6.getFullYear()}
@@ -1968,43 +1968,56 @@ async function loadRicList(){const p=await call("get_values",{spreadsheetId:RICE
    if(/^(Libro|Parte|Sottosezione):/i.test(x)){book=x.replace(/^(Libro|Parte|Sottosezione):\s*/i,"").trim();cat="";return}cat=x;return}
   if(cat)out.push({t:x,cat,sec:sec||"mie",book,nonveg:/vegetarian/i.test(book)&&!/vegan/i.test(book),k100:num(r[1]),p100:num(r[2]),kp:num(r[3]),porz:num(r[4])})});RIC.list=out}
 // ---------- Ricette: archivio unico (piatti, ricette del ricettario, alimenti, comunità) ----------
-let RV={f:"tutto",pasto:"",tipo:"",orig:"",book:"",cat:"",noingr:false};
+let RV={f:"piatti",pasto:"",tipo:"",orig:"",book:"",cat:"",noingr:false};
+try{if(RST&&RST.rv)Object.assign(RV,RST.rv);if(!["piatti","ric","al","com"].includes(RV.f))RV.f="piatti"}catch(e){}
 function rvExtMove(){const x=$("#rext");if(!x||x.dataset.ok)return;["alview","comview"].forEach(id=>{const e=$("#"+id);if(e)x.appendChild(e)});x.dataset.ok="1"}
 function renderRicette(){rvExtMove();
  const chip=(attr,val,cur,lbl)=>'<button type="button" '+attr+'="'+esc(val)+'" aria-pressed="'+(cur===val)+'">'+esc(lbl)+'</button>';
- $("#rf").innerHTML=[["tutto","Tutto"],["pr","Piatti e ricette"],["al","Alimenti"]].concat(FBM?[["com","Dalla comunità"]]:[]).map(([v,l])=>chip("data-rv",v,RV.f,l)).join("");
+ // sottosezioni: Piatti · Ricettario · Alimenti · Comunità
+ $("#rf").innerHTML=[["piatti","Piatti"],["ric","Ricettario"],["al","Alimenti"]].concat(FBM?[["com","Comunità"]]:[]).map(([v,l])=>chip("data-rv",v,RV.f,l)).join("");
  $("#rmain").hidden=RV.f==="al"||RV.f==="com";if($("#alview"))$("#alview").hidden=RV.f!=="al";if($("#comview"))$("#comview").hidden=RV.f!=="com";
- if(RV.f==="al"){renderAlimenti();if(!AV.rec)loadRecIngr().then(()=>{if(RV.f==="al")renderAlimenti()}).catch(()=>{});return}
+ if(window.__showImp)window.__showImp();if(RV.f==="al"){renderAlimenti();if(!AV.rec)loadRecIngr().then(()=>{if(RV.f==="al")renderAlimenti()}).catch(()=>{});return}
  if(RV.f==="com"){comStart();renderCom();return}
+ const RIF=RV.f==="ric";if(window.__showImp)window.__showImp();
  if(!RIC.list&&mcp){if(!RIC.busy){RIC.busy=true;loadRicList().then(()=>{RIC.busy=false;if(tab==="ricette")renderRicette()},()=>{RIC.busy=false;RIC.list=[];if(tab==="ricette")renderRicette()})}}
- const RL=RIC.list||[],linked=new Map(S.piatti.filter(p=>p.ric).map(p=>[p.ric,p])),rinfo=new Map(RL.map(r=>[r.t,r]));
- // pannello filtri
- const secs=[...new Set(RL.map(r=>r.sec).filter(x=>x&&x!=="mie"))],books=[...new Set(RL.filter(r=>r.sec===RV.orig&&r.book).map(r=>r.book))],cats=[...new Set(RL.map(r=>r.cat))];
+ const RL=RIC.list||[],rinfo=new Map(RL.map(r=>[r.t,r]));
+ // Ricettario: libro → parte → categoria
+ const secs=[...new Set(RL.map(r=>r.sec).filter(x=>x&&x!=="mie"))];if(RV.orig&&RV.orig!=="mie"&&!secs.includes(RV.orig)&&RL.length){RV.orig="";RV.book="";RV.cat=""}
+ const inSec=r=>!RV.orig||r.sec===RV.orig,parts=RV.orig&&RV.orig!=="mie"?[...new Set(RL.filter(r=>r.sec===RV.orig&&r.book).map(r=>r.book))]:[];if(RV.book&&!parts.includes(RV.book))RV.book="";
+ const inPart=r=>inSec(r)&&(!RV.book||r.book===RV.book),cats=[...new Set(RL.filter(inPart).map(r=>r.cat))];if(RV.cat&&!cats.includes(RV.cat))RV.cat="";
+ $("#rbk").hidden=!RIF;$("#rpart").hidden=!RIF||parts.length<2;$("#rcat").hidden=!RIF||cats.length<2;
+ if(RIF){$("#rbk").innerHTML=[["","Tutti"],["mie","Le mie ricette"]].concat(secs.map(x=>[x,x])).map(([v,l])=>chip("data-fo",v,RV.orig,l)).join("");
+  $("#rpart").innerHTML=[["",RV.orig==="Cucina botanica"?"Tutti i libri":"Tutte le parti"]].concat(parts.map(b=>[b,b])).map(([v,l])=>chip("data-fb",v,RV.book,l)).join("");
+  $("#rcat").innerHTML=[["","Tutte le categorie"]].concat(cats.map(c=>[c,c])).map(([v,l])=>chip("data-fc",v,RV.cat,l)).join("");
+  ["#rbk","#rpart","#rcat"].forEach(id=>{const b=$(id+" [aria-pressed=true]");if(b&&b.parentElement.scrollWidth>b.parentElement.clientWidth){const P=b.parentElement;P.scrollLeft=Math.max(0,b.offsetLeft-P.offsetLeft-(P.clientWidth-b.offsetWidth)/2)}})}
+ $("#rs").placeholder=RIF?"Cerca nel ricettario":"Cerca piatto o ingrediente";
+ // pannello filtri (solo quelli fini)
  const grp=(t,attr,cur,opts)=>'<div class="rfg"><b>'+t+'</b><div class="filt">'+opts.map(([v,l])=>chip(attr,v,cur,l)).join("")+'</div></div>';
- $("#rpanel").innerHTML=grp("Pasto","data-fp",RV.pasto,[["","Tutti"],["Pranzo","Pranzo"],["Cena","Cena"],["Colazione","Colazione"],["Spuntino","Spuntino"]].concat(CFG.bimbi?[["Bimbi",PL(KIDS)]]:[]))
-  +grp("Tempo","data-ft",RV.tipo,[["","Tutti"],["Veloce","Veloci"],["Weekend","Più elaborati"]])
-  +grp("Da dove","data-fo",RV.orig,[["","Tutto"],["piatti","I miei piatti"],["mie","Le mie ricette"]].concat(secs.map(x=>[x,x])))
-  +(books.length>1?grp(RV.orig==="Cucina botanica"?"Libro":"Sezione del libro","data-fb",RV.book,[["","Tutto"]].concat(books.map(b=>[b,b]))):"")
-  +(cats.length?grp("Categoria del ricettario","data-fc",RV.cat,[["","Tutte"]].concat(cats.map(c=>[c,c]))):"")
-  +'<div class="rfg"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fnoi"'+(RV.noingr?" checked":"")+'> Solo piatti senza ingredienti</label></div>'
-  +'<div class="bar" style="margin:6px 0 0"><button type="button" class="btn" id="fclr">Togli i filtri</button><button type="button" class="btn" id="pdeleted2">Piatti eliminati</button>'+(typeof dataCheck==="function"?'<button type="button" class="btn" id="pcheck2">Controlla i dati</button>':'')+'</div>';
- const nf=[RV.pasto,RV.tipo,RV.orig,RV.cat,RV.noingr?"x":""].filter(Boolean).length;$("#rfil").textContent=nf?"Filtra ("+nf+")":"Filtra";
+ $("#rpanel").innerHTML=grp("Pasto","data-fp",RV.pasto,[["","Tutti"],["Pranzo","Pranzo"],["Cena","Cena"],["Colazione","Colazione"],["Spuntino","Spuntino"]].concat(CFG.bimbi&&!RIF?[["Bimbi",PL(KIDS)]]:[]))
+  +(RIF?"":grp("Tempo","data-ft",RV.tipo,[["","Tutti"],["Veloce","Veloci"],["Weekend","Più elaborati"]])
+   +grp("Quali piatti","data-fo2",RV.orig2||"",[["","Tutti"],["miei","Solo i miei"],["ric","Presi dal ricettario"]])
+   +'<div class="rfg"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fnoi"'+(RV.noingr?" checked":"")+'> Solo piatti senza ingredienti</label></div>')
+  +'<div class="bar" style="margin:6px 0 0"><button type="button" class="btn" id="fclr">Togli i filtri</button>'+(RIF?"":'<button type="button" class="btn" id="pdeleted2">Piatti eliminati</button>'+(typeof dataCheck==="function"?'<button type="button" class="btn" id="pcheck2">Controlla i dati</button>':''))+'</div>';
+ const nf=(RIF?[RV.pasto]:[RV.pasto,RV.tipo,RV.orig2,RV.noingr?"x":""]).filter(Boolean).length;$("#rfil").textContent=nf?"Filtra ("+nf+")":"Filtra";
  // elenco
- const q=norm(RIC.q||""),items=[];
- S.piatti.forEach(p=>{const r=p.ric?rinfo.get(p.ric):null;items.push({k:"p",p,r,nome:p.nome,txt:p.nome+" "+(p.prot||"")+" "+p.ingr.map(i=>i.n).join(" ")+" "+(p.ric||"")})});
- RL.forEach(r=>{if(!linked.has(r.t))items.push({k:"r",r,nome:r.t,txt:r.t+" "+r.cat})});
- const mealOk=(it)=>{if(!RV.pasto)return true;if(it.k==="p")return it.p.pasto===RV.pasto||(it.p.pasto==="Entrambi"&&(RV.pasto==="Pranzo"||RV.pasto==="Cena"));const m=CAT[it.r.cat];return m===RV.pasto||(RV.pasto==="Pranzo"&&(it.r.cat==="Primi"||it.r.cat==="Secondi"))};
- const tipoOf=it=>it.k==="p"?it.p.tipo:"Weekend";
- const origOk=it=>{if(!RV.orig)return true;const r=it.r;if(RV.orig==="piatti")return it.k==="p"&&!it.p.ric;if(!r)return false;if(RV.orig==="mie")return r.sec==="mie";return r.sec===RV.orig&&(!RV.book||r.book===RV.book)};
- let L=items.filter(it=>mealOk(it)&&(!RV.tipo||tipoOf(it)===RV.tipo)&&origOk(it)&&(!RV.cat||(it.r&&it.r.cat===RV.cat))&&(!RV.noingr||(it.k==="p"&&!it.p.ingr.some(i=>i.n)))&&(!q||norm(it.txt).includes(q)));
- L.sort((a,b)=>a.nome.localeCompare(b.nome,"it"));
- let foods=[];if(RV.f==="tutto"&&q.length>=2&&!RV.noingr&&!RV.orig&&!RV.cat){const seen=new Set(S.piatti.map(p=>norm(p.nome)));foods=ALIM.filter(f=>!seen.has(norm(f.n))&&norm([f.n,...(f.syn||[])].join(" ")).includes(q)).slice(0,30)}
+ const q=norm(RIC.q||"");
+ const mealP=p=>!RV.pasto||p.pasto===RV.pasto||(p.pasto==="Entrambi"&&(RV.pasto==="Pranzo"||RV.pasto==="Cena"));
+ const mealR=r=>{if(!RV.pasto)return true;const m=CAT[r.cat];return m===RV.pasto||(RV.pasto==="Pranzo"&&(r.cat==="Primi"||r.cat==="Secondi"))};
+ const okP=p=>mealP(p)&&(!RV.tipo||p.tipo===RV.tipo)&&(!RV.orig2||(RV.orig2==="ric")===!!p.ric)&&(!RV.noingr||!p.ingr.some(i=>i.n));
+ const txtP=p=>p.nome+" "+(p.prot||"")+" "+p.ingr.map(i=>i.n).join(" ")+" "+(p.ric||""),txtR=r=>r.t+" "+r.cat+" "+(r.book||"");
+ const LP=S.piatti.filter(p=>okP(p)&&(!q||norm(txtP(p)).includes(q))).map(p=>({k:"p",p,r:p.ric?rinfo.get(p.ric):null,nome:p.nome}));
+ const LR=RL.filter(r=>inPart(r)&&(!RV.cat||r.cat===RV.cat)&&mealR(r)&&(!q||norm(txtR(r)).includes(q))).map(r=>({k:"r",r,nome:r.t}));
+ const L=(RIF?LR:LP).sort((a,b)=>a.nome.localeCompare(b.nome,"it"));
  const tag=(t,c)=>'<span class="tag'+(c?" "+c:"")+'">'+esc(t)+'</span>';
  const card=it=>{if(it.k==="p"){const p=it.p,r=it.r;return'<button class="pc" data-pid="'+esc(p.id)+'"><b>'+esc(p.nome)+'</b><span class="tags">'+tag(p.pasto)+(p.ric?tag(r&&r.sec!=="mie"?r.sec:"Ricettario","w")+(r&&r.nonveg?tag("Vegetariana","nv"):""):"")+tag(p.tipo,p.tipo==="Weekend"?"w":"")+(p.prot?tag(p.prot,"p"):"")+'</span><small style="color:var(--mut)">'+(r?esc(r.cat)+" · "+fnum(r.k100)+" kcal per 100 g":p.ingr.some(i=>i.n)?esc(p.ingr.map(i=>i.n).filter(Boolean).join(", ")):"Ingredienti da aggiungere")+'</small></button>'}
-  const r=it.r;return'<button class="pc" data-rt="'+esc(r.t)+'"><b>'+esc(r.t)+'</b><span class="tags">'+tag(r.sec!=="mie"?(r.book&&r.sec==="Cucina botanica"?r.book:r.sec):"Ricettario","w")+(r.sec!=="mie"&&r.sec!=="Cucina botanica"&&r.book?tag(r.book,r.nonveg?"nv":""):"")+tag(r.cat)+'</span><small style="color:var(--mut)">'+fnum(r.k100)+' kcal e '+fnum(r.p100,1)+' g proteine per 100 g · '+fnum(r.porz)+' porzioni</small></button>'};
- const fcard=f=>'<button class="pc" data-af="'+esc(f.n)+'"><b>'+esc(f.n)+'</b><span class="tags">'+tag("Alimento")+'</span><small style="color:var(--mut)">'+fnum(f.v&&f.v.kcal)+' kcal per 100 g</small></button>';
- const busy=!RIC.list&&mcp?'<p class="sub">Leggo il ricettario…</p>':"";
- $("#rbody").innerHTML=(L.length||foods.length?'<p class="sub" style="margin:0 0 6px">'+L.length+(L.length===1?" piatto o ricetta":" piatti e ricette")+(foods.length?" · "+foods.length+" alimenti":"")+'</p><div class="plist">'+L.slice(0,400).map(card).join("")+(foods.length?'<h3 class="rgrp">Alimenti</h3>'+foods.map(fcard).join(""):"")+'</div>'+(L.length>400?'<p class="sub">Ne mostro 400: cerca o filtra per vedere gli altri.</p>':""):'<p class="sub">Niente trovato.'+(nf?' Prova a togliere i filtri.':'')+'</p>')+busy}
+  const r=it.r,inMenu=S.piatti.some(p=>p.ric===r.t);return'<button class="pc" data-rt="'+esc(r.t)+'"><b>'+esc(r.t)+'</b><span class="tags">'+(!RV.orig?tag(r.sec!=="mie"?r.sec:"Le mie","w"):"")+(r.book&&RV.orig&&!RV.book&&parts.length>1?tag(r.book,r.nonveg?"nv":""):r.nonveg?tag("Vegetariana","nv"):"")+(RV.cat?"":tag(r.cat))+(inMenu?tag("già tra i piatti"):"")+'</span><small style="color:var(--mut)">'+fnum(r.k100)+' kcal e '+fnum(r.p100,1)+' g proteine per 100 g · '+fnum(r.porz)+' porzioni</small></button>'};
+ // se cerchi e qui non c'è, dimmi se c'è nell'altra sottosezione
+ let other="";if(q.length>=2){const n=RIF?S.piatti.filter(p=>norm(txtP(p)).includes(q)).length:RL.filter(r=>norm(txtR(r)).includes(q)).length;
+  if(n)other='<p class="sub" style="margin:8px 0 0"><button type="button" class="lnk" id="rother">'+(RIF?n+(n===1?" piatto":" piatti")+" con «"+esc(RIC.q.trim())+"» in Piatti":n+(n===1?" ricetta":" ricette")+" con «"+esc(RIC.q.trim())+"» nel Ricettario")+' →</button></p>'}
+ const busy=RIF&&!RIC.list&&mcp?'<p class="sub">Leggo il ricettario…</p>':"";
+ const what=RIF?(L.length===1?" ricetta":" ricette"):(L.length===1?" piatto":" piatti");
+ $("#rbody").innerHTML=(L.length?'<p class="sub" style="margin:0 0 6px">'+L.length+what+'</p><div class="plist">'+L.slice(0,400).map(card).join("")+'</div>'+(L.length>400?'<p class="sub">Ne mostro 400: cerca o filtra per vedere gli altri.</p>':""):busy?"":'<p class="sub">Niente trovato.'+(nf?' Prova a togliere i filtri.':'')+'</p>')+other+busy;
+ if($("#rother"))$("#rother").onclick=()=>{RV.f=RIF?"piatti":"ric";if(!RIF){RV.orig="";RV.book="";RV.cat=""}renderRicette()}}
 // scheda di un piatto (non collegato al ricettario)
 function openDishCard(id){const p=byId(id);if(!p)return;if(p.ric){openRicetta(p.ric);return}
  const I=p.ingr.filter(i=>i.n);let t={},ok=0;KN.forEach(k=>t[k]=0);I.forEach(i=>{const f=matchFood(i.n),g=f?gramsOf(i.q,i.u,f):null;if(f&&g!=null&&f.v){ok++;KN.forEach(k=>t[k]+=(num(f.v[k])||0)*g/100)}});
@@ -2128,17 +2141,20 @@ function openRicEdit(t,v){const hi=v.findIndex(r=>r[0]==="Ingrediente"&&r[1]==="
    delete RIC.cache[t];RIC.list=null;toast("Ricetta aggiornata");openRicetta(t);setTimeout(()=>checkRic(),1500)}
   catch(e){$("#rsave").disabled=false;msg.textContent="Non sono riuscito a salvare ("+(e&&(e.message||e.code)||"errore")+")."+(/sheetName|Foglio non trovato|sheetId/i.test(e&&e.message||"")?" Per aggiungere ingredienti va aggiornato Codice.gs.":"")}}}
 $("#rs").oninput=e=>{RIC.q=e.target.value;renderRicette()};$("#radd").onclick=openAddAny;if(window.FBAPI){
- const showImp=()=>{const ok=!!(window.FB&&window.FB.ricOwner&&window.FB.ricOwner());$("#rimp").hidden=!ok;return ok};showImp();setTimeout(showImp,3000);
+ const showImp=()=>{const ok=!!(window.FB&&window.FB.ricOwner&&window.FB.ricOwner());$("#rimp").hidden=!ok||RV.f!=="ric";return ok};window.__showImp=showImp;showImp();setTimeout(showImp,3000);
  $("#rimp").onclick=async e=>{const b=e.currentTarget,m=$("#rimpm"),force=b.dataset.force==="1";b.disabled=true;
   try{const r=await window.FB.ricImport(t=>{m.textContent=t},force);RIC.list=null;RIC.cache={};pickRic=null;renderRicette();
    m.innerHTML=esc("Fatto: "+r.nuove.length+" ricette nuove, "+r.aggiornate.length+" aggiornate, "+r.uguali+" già uguali.")+(r.tenute.length?' '+esc(r.tenute.length+" le ho lasciate come sono nell'app, perché lì le avevi già modificate o erano già complete ("+r.tenute.slice(0,6).join(", ")+(r.tenute.length>6?"…":"")+").")+' <button type="button" class="lnk" id="rimpf">Sovrascrivi anche queste con il foglio</button>':"");
    if($("#rimpf"))$("#rimpf").onclick=()=>{b.dataset.force="1";b.click()}}
   catch(er){m.textContent="Non sono riuscito a importare: "+(er&&er.message||er)}finally{b.disabled=false;b.dataset.force=""}}}
+$("#rbk").onclick=e=>{const b=e.target.closest("[data-fo]");if(b){RV.orig=b.dataset.fo;RV.book="";RV.cat="";renderRicette()}};
+$("#rpart").onclick=e=>{const b=e.target.closest("[data-fb]");if(b){RV.book=b.dataset.fb;RV.cat="";renderRicette()}};
+$("#rcat").onclick=e=>{const b=e.target.closest("[data-fc]");if(b){RV.cat=b.dataset.fc;renderRicette()}};
 $("#rf").onclick=e=>{const b=e.target.closest("[data-rv]");if(b){RV.f=b.dataset.rv;if(RV.f==="al"&&RIC.q){AV.q=RIC.q;if($("#aaq"))$("#aaq").value=RIC.q}if(RV.f==="com"&&RIC.q){CV.q=RIC.q;if($("#comq"))$("#comq").value=RIC.q}renderRicette()}};
 $("#rfil").onclick=()=>{const p=$("#rpanel");p.hidden=!p.hidden;$("#rfil").setAttribute("aria-expanded",String(!p.hidden))};
 $("#rpanel").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
- if(d.fp!=null)RV.pasto=d.fp;else if(d.ft!=null)RV.tipo=d.ft;else if(d.fo!=null){RV.orig=d.fo;RV.book=""}else if(d.fb!=null)RV.book=d.fb;else if(d.fc!=null)RV.cat=d.fc;
- else if(b.id==="fclr")RV={...RV,pasto:"",tipo:"",orig:"",book:"",cat:"",noingr:false};else if(b.id==="pdeleted2"){$("#pdeleted").click();return}else if(b.id==="pcheck2"){dataCheck();return}else return;renderRicette()};
+ if(d.fp!=null)RV.pasto=d.fp;else if(d.ft!=null)RV.tipo=d.ft;else if(d.fo2!=null)RV.orig2=d.fo2;
+ else if(b.id==="fclr")RV={...RV,pasto:"",tipo:"",orig2:"",noingr:false};else if(b.id==="pdeleted2"){$("#pdeleted").click();return}else if(b.id==="pcheck2"){dataCheck();return}else return;renderRicette()};
 $("#rpanel").onchange=e=>{if(e.target.id==="fnoi"){RV.noingr=e.target.checked;renderRicette()}};
 $("#rbody").onclick=e=>{const r=e.target.closest("[data-rt]"),p=e.target.closest("[data-pid]"),f=e.target.closest("[data-af]");
  if(r)openRicetta(r.dataset.rt);else if(p)openDishCard(p.dataset.pid);else if(f){const x=ALIM.find(a=>a.n===f.dataset.af);if(x){editAlim(x,true,()=>{closeOv();renderRicette()});openOv()}}};
@@ -2495,6 +2511,15 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 #scvid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 #scvb::after{content:"";position:absolute;inset:28% 10%;border:3px solid #ffd54a;border-radius:12px;pointer-events:none}
 #sctl{position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 14px;border-radius:12px;border:0;background:#06122acc;color:#fff;font-weight:600}#sctl[aria-pressed=true]{background:#ffd54a;color:#06122a}
+#rf.subnav{display:flex!important;flex-wrap:nowrap!important;overflow:hidden;gap:3px!important;padding:4px!important;margin:0 0 12px!important}
+#rf.subnav button{flex:1 1 0!important;min-width:0;min-height:38px!important;padding:0 6px!important;font-size:14px;font-weight:600;border-radius:999px;border:0!important;background:transparent!important;color:var(--mut)!important;box-shadow:none!important;overflow:hidden;text-overflow:ellipsis}
+#rf.subnav button[aria-pressed=true]{background:var(--grad)!important;color:#fff!important}
+#rpart{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:6px!important;padding:2px 2px 6px;margin-bottom:4px}#rpart::-webkit-scrollbar{display:none}#rpart[hidden],#rcat[hidden]{display:none!important}
+#rpart button{flex:0 0 auto;min-height:30px;padding:0 12px;font:inherit;font-size:13px;border-radius:999px;border:1px dashed var(--line);background:transparent;color:inherit;white-space:nowrap;cursor:pointer}
+#rpart button[aria-pressed=true]{border-style:solid;border-color:var(--acc);color:var(--acc);font-weight:600}
+#rcat button{font-size:13px!important;min-height:30px!important}
+#rbk button{border-radius:999px!important}
+#raddw .bar{flex-wrap:nowrap;gap:8px}#raddw .rsm{min-height:40px;padding:0 16px;font-size:15px}
 </style>
 </body>
 </html>
