@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202612311016";
+window.APPV="202612311636";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202612311016" defer></script>
+<script src="fb.js?v=202612311636" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -835,11 +835,45 @@ async function aiSearch(q){
    src:g?"Ricerca web con Gemini"+(fonti[0]?": "+fonti[0].u:""):"Stima di Gemini senza ricerca web: da verificare",
    v:{kcal:nn(o.kcal),prot:nn(o.prot),carb:nn(o.carb),zuc:nn(o.zuc),grassi:nn(o.grassi),saturi:nn(o.saturi),fibre:nn(o.fibre),sodio:sale==null?null:Math.round(sale*393),potassio:null,calcio:null,ferro:null,magnesio:null,vitC:null,vitD:null,b12:null}}]}
  throw{message:quota?"QUOTA":last||"nessun modello disponibile"}}
-let ZX=null;
-function loadZX(){if(ZX)return ZX;ZX=new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js";s.onload=()=>res(window.ZXing);s.onerror=()=>rej(new Error("lettore non caricato"));document.head.appendChild(s)});return ZX}
-async function decodeBarcode(file){
- if("BarcodeDetector" in window){try{const d=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128"]});const bmp=await createImageBitmap(file);const r=await d.detect(bmp);if(r&&r[0])return r[0].rawValue}catch(e){}}
- const Z=await loadZX();const url=URL.createObjectURL(file);try{const reader=new Z.BrowserMultiFormatReader();const r=await reader.decodeFromImageUrl(url);return r&&r.getText()}catch(e){return null}finally{URL.revokeObjectURL(url)}}
+// ---- lettore di codici a barre: stessa logica di Dispensa e Freezer (fotocamera dal vivo, cifra di controllo, luce, foto, cifre a mano)
+const SCAN=(()=>{let stream=null,run=0,lib=null,det;const F=["ean_13","ean_8","upc_a","upc_e"];
+ function good(c){c=String(c||"").replace(/\D/g,"");if(![8,12,13].includes(c.length))return null;const s=[...c].reverse().reduce((a,x,i)=>a+x*(i%2?3:1),0);if(s%10)return null;return c.length===12?"0"+c:c}
+ async function native(){if(det!==undefined)return det;det=null;try{if("BarcodeDetector"in window){const f=await BarcodeDetector.getSupportedFormats();if(f.includes("ean_13"))det=new BarcodeDetector({formats:F.filter(x=>f.includes(x))})}}catch(e){}return det}
+ function zx(){if(!lib)lib=new Promise((ok,no)=>{const s=document.createElement("script");s.src="zxing.js?v=1";s.onload=()=>{const Z=window.ZXing,r=new Z.MultiFormatReader(),B=Z.BarcodeFormat;
+   r.setHints(new Map([[Z.DecodeHintType.POSSIBLE_FORMATS,[B.EAN_13,B.EAN_8,B.UPC_A,B.UPC_E]],[Z.DecodeHintType.TRY_HARDER,true]]));
+   ok(c=>{try{return r.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))).getText()}catch(e){return null}finally{r.reset()}})};
+   s.onerror=()=>{lib=null;no(new Error("lettore non caricato: manca la connessione"))};document.head.appendChild(s)});return lib}
+ async function read(c){const d=await native();if(d){try{for(const r of await d.detect(c)){const g=good(r.rawValue);if(g)return g}}catch(e){}return null}return good((await zx())(c))}
+ function shot(src,w,h,sx,sy,sw,sh,rot){const c=document.createElement("canvas");c.width=rot?h:w;c.height=rot?w:h;const x=c.getContext("2d",{willReadFrequently:true});if(rot){x.translate(h,0);x.rotate(Math.PI/2)}x.drawImage(src,sx,sy,sw,sh,0,0,w,h);return c}
+ function stop(){run++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+ return{good,stop,
+  async start(video,found,fail){stop();const me=run;if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("questo browser non apre la fotocamera");
+   const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:"environment",width:{ideal:1280},height:{ideal:720}}});
+   if(me!==run){s.getTracks().forEach(t=>t.stop());return false}stream=s;video.srcObject=s;await video.play().catch(()=>{});
+   (async()=>{while(me===run){if(video.videoWidth){const W=video.videoWidth,H=video.videoHeight,w=Math.min(W,1000),k=w/W;let c=null;
+     try{c=await read(shot(video,w,Math.round(H*.6*k),0,H*.2,W,H*.6))}catch(e){if(me===run)fail(e);return}
+     if(me!==run)return;if(c){stop();try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}return found(c)}}
+    await new Promise(r=>setTimeout(r,120))}})();
+   const t=s.getVideoTracks()[0];return{light:!!(t.getCapabilities&&t.getCapabilities().torch)}},
+  async light(on){const t=stream&&stream.getVideoTracks()[0];if(t)await t.applyConstraints({advanced:[{torch:on}]})},
+  async photo(file){const u=URL.createObjectURL(file);try{const i=new Image();i.src=u;await i.decode();
+    for(const m of[1600,900])for(const rot of[0,1]){const k=Math.min(1,m/Math.max(i.naturalWidth,i.naturalHeight)),w=Math.round(i.naturalWidth*k),h=Math.round(i.naturalHeight*k);const c=await read(shot(i,w,h,0,0,i.naturalWidth,i.naturalHeight,rot));if(c)return c}
+    return null}finally{URL.revokeObjectURL(u)}}}})();
+// finestra di scansione: risponde con il codice letto (o scritto), oppure null se annulli
+function scanCode(title){return new Promise(done=>{let d=$("#scdlg");
+ if(!d){d=document.createElement("dialog");d.id="scdlg";d.setAttribute("aria-labelledby","scth");d.innerHTML='<h2 id="scth" tabindex="-1" style="outline:0;margin-bottom:6px"></h2><p id="scm" role="status" class="sub" style="margin:0 0 12px"></p><div id="scvb"><video id="scvid" muted playsinline></video><button type="button" id="sctl" aria-pressed="false" hidden>Luce</button></div><label class="btn" id="scph" style="display:flex;align-items:center;justify-content:center;cursor:pointer;margin-bottom:12px">Usa una foto<input type="file" id="scpf" accept="image/*" hidden></label><form id="scfc" autocomplete="off" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end"><label class="sub" style="margin:0">Oppure scrivi le cifre<input id="scsc" inputmode="numeric" style="display:block;width:100%;min-height:44px;margin-top:4px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink)"></label><button class="btn">Cerca</button></form><div class="acts" style="margin-top:14px"><span></span><button type="button" class="btn" id="scx">Annulla</button></div>';document.body.appendChild(d)}
+ let fin=false,me=0;const msg=t=>{$("#scm").textContent=t};
+ const end=c=>{if(fin)return;fin=true;me++;SCAN.stop();$("#scvid").srcObject=null;if(d.open)d.close();done(c||null)};
+ const found=c=>{if(!fin)end(c)};
+ $("#scth").textContent=title||"Scansiona il codice a barre";$("#scsc").value="";$("#sctl").hidden=true;$("#scvb").hidden=false;msg("Inquadra il codice a barre dentro il riquadro giallo.");
+ $("#scx").onclick=()=>end(null);d.oncancel=e=>{e.preventDefault();end(null)};
+ $("#sctl").onclick=async()=>{const on=$("#sctl").getAttribute("aria-pressed")!=="true";try{await SCAN.light(on);$("#sctl").setAttribute("aria-pressed",on)}catch(e){}};
+ $("#scpf").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;me++;SCAN.stop();$("#scvb").hidden=true;const my=me;msg("Leggo la foto…");let c=null;try{c=await SCAN.photo(f)}catch(x){}if(fin||my!==me)return;c?found(c):msg("Nella foto non leggo il codice: riprova da vicino, dritto e con più luce, oppure scrivi le cifre.")};
+ $("#scfc").onsubmit=e=>{e.preventDefault();const c=SCAN.good($("#scsc").value);c?found(c):msg("Controlla le cifre: sono 13, oppure 8, sotto le barre.")};
+ d.showModal();const my=++me;
+ SCAN.start($("#scvid"),found,e=>msg((e.message||"lettura non riuscita")+". Scrivi le cifre qui sotto.")).then(r=>{if(my===me&&r&&r.light)$("#sctl").hidden=false})
+  .catch(e=>{if(fin||my!==me)return;$("#scvb").hidden=true;msg(/NotAllowed|Permission/i.test(e.name||"")?"La fotocamera è bloccata per questa app: consentila nelle impostazioni del telefono, oppure usa una foto o scrivi le cifre.":"Non riesco ad aprire la fotocamera: usa una foto o scrivi le cifre.")})})}
+window.SCAN=SCAN;async function decodeBarcode(file){return SCAN.photo(file)}
 async function offByCode(code){const F="product_name,product_name_it,brands,quantity,product_quantity,serving_size,serving_quantity,nutriments";
  for(const host of ["world","it"]){const r=await run("leggiWeb","https://"+host+".openfoodfacts.org/api/v2/product/"+encodeURIComponent(code)+".json?fields="+F);
   if(r.code===404)return null;if(r.code!==200)continue;const j=JSON.parse(r.text);if(j.status!==1&&!j.product)return null;return offMap(j.product)}
@@ -887,17 +921,17 @@ function saveProduct(p){const b0=p.marca?p.marca.split(",")[0].trim():"";const n
  let nf=ALIM.find(x=>x.n.toLowerCase()===nn.toLowerCase());if(!nf){nf={n:nn,syn:[],gpz:"",gconf:"",gcuc:"",v:zero(),src:(p.src||"Open Food Facts (etichetta)")+"; valori mancanti = 0"};ALIM.push(nf)}
  KN.forEach(k=>{if(p.v[k]!=null&&isFinite(p.v[k]))nf.v[k]=Math.round(p.v[k]*100)/100});if(p.gpz)nf.gpz=p.gpz;if(p.gconf)nf.gconf=p.gconf;if(p.ean)nf.ean=p.ean;
  FIDX=null;ensureList();save("Alimenti");return nf}
-async function barcodeFlow(src,msg){if(!GAS&&typeof src!=="string"){msg("La lettura della foto funziona nella web app Google: qui scrivi le cifre del codice.");return null}
- let code=null;if(typeof src==="string")code=src.replace(/\D/g,"");else{msg("Leggo il codice a barre…");try{code=await decodeBarcode(src)}catch(err){}if(!code){msg("Non riesco a leggere il codice nella foto: riprova da più vicino, con il codice dritto e ben illuminato, oppure scrivi le cifre.");return null}}
+async function barcodeFlow(src,msg){
+ let code=null;if(typeof src==="string"){code=src.replace(/\D/g,"");code=SCAN.good(code)||code}else{msg("Leggo il codice a barre…");try{code=await decodeBarcode(src)}catch(err){}if(!code){msg("Non riesco a leggere il codice nella foto: riprova da più vicino, con il codice dritto e ben illuminato, oppure scrivi le cifre.");return null}}
  if(!code||code.length<8){msg("Il codice deve avere almeno 8 cifre (sono i numeri sotto le barre).");return null}
  const mine=ALIM.find(f=>f.ean===code);if(mine){msg("Trovato tra i tuoi alimenti: "+mine.n);return{p:{nome:mine.n,marca:"",v:mine.v,gpz:mine.gpz,gconf:mine.gconf,src:mine.src,ean:code},code}}
  const cm=COMF.find(f=>f.ean===code);if(cm){msg("Trovato tra gli alimenti della comunità: "+cm.n);return{p:{nome:cm.n,marca:"",v:cm.v,gpz:cm.gpz,gconf:cm.gconf,src:cm.src.replace(/^Comunità · /,""),ean:code},code}}
  if(!GAS){msg("Il codice "+code+" non è tra i tuoi alimenti: la ricerca su internet funziona nella web app Google.");return null}
  msg("Cerco il prodotto "+code+"…");let pr=null;try{pr=await offByCode(code)}catch(err){msg(/not a function|leggiWeb/i.test(err&&err.message||"")?"La ricerca non è ancora attiva: va aggiornato Codice.gs in Apps Script.":"Ricerca non riuscita: riprova tra poco.");return null}
  if(!pr){msg("Il codice "+code+" non è in Open Food Facts: inseriscilo a mano.");return null}pr.ean=code;return{p:pr,code}}
-const codeUI=(id,label)=>'<div class="bar" style="margin:0;align-items:center"><label class="btn'+(label?" pri":"")+'" style="display:inline-flex;align-items:center;cursor:pointer">'+(label||"+ Da codice a barre")+'<input type="file" id="'+id+'" accept="image/*" capture="environment" hidden></label><input id="'+id+'n" inputmode="numeric" placeholder="o scrivi il codice" style="min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink);width:11em"><button type="button" class="btn" id="'+id+'go">Cerca</button></div>';
+const codeUI=(id,label)=>'<div class="bar" style="margin:0;align-items:center"><button type="button" class="btn'+(label?" pri":"")+'" id="'+id+'">📷 '+(label||"Scansiona codice a barre")+'</button><input id="'+id+'n" inputmode="numeric" placeholder="o scrivi il codice" style="min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink);width:11em"><button type="button" class="btn" id="'+id+'go">Cerca</button></div>';
 function bindCode(id,msg,onFound){const run1=async src=>{const r=await barcodeFlow(src,msg);if(r)onFound(r.p,r.code)};
- $("#"+id).onchange=e=>{const fl=e.target.files&&e.target.files[0];e.target.value="";if(fl)run1(fl)};
+ $("#"+id).onclick=async()=>{const c=await scanCode();if(c){$("#"+id+"n").value=c;run1(c)}};
  $("#"+id+"go").onclick=()=>run1($("#"+id+"n").value);$("#"+id+"n").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run1(e.target.value)}})}
 function altFoods(name,cur){const w=t=>norm(t).split(/\s+/).filter(x=>x.length>=3&&!STOPW.test(x)).map(x=>x.slice(0,Math.max(4,x.length-2)));const keys=new Set(w(name).slice(0,1).concat(cur?w(cur.n).slice(0,1):[]));
  return[...ALIM,...ricFoods()].filter(f=>(!cur||f.n!==cur.n)&&w(f.n).slice(0,1).some(x=>[...keys].some(k=>x===k||x.startsWith(k)||k.startsWith(x)))).sort((a,b)=>a.n.localeCompare(b.n)).slice(0,12)}
@@ -908,7 +942,7 @@ function altBox(row,after){const old=row.querySelector(".altb");if(old){old.remo
  row.appendChild(b);b.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;if(t.dataset.ax){b.remove();return}if(t.dataset.ai!=null){inp.value=L[+t.dataset.ai].n;b.remove();inp.dispatchEvent(new Event("change",{bubbles:true}));after&&after()}})}
 function webSearch(q,row,done){const box=foodBox();box.hidden=false;
  if(!GAS){box.innerHTML='<p class="sub">La ricerca su internet funziona nella web app Google. Qui scrivi la quantità in grammi oppure inserisci i valori dell\'etichetta.</p><div class="bar"><button type="button" class="btn" id="wclose">Ok</button></div>';$("#wclose").onclick=()=>{box.hidden=true;box.innerHTML=""};return}
- box.innerHTML='<h3 style="font-size:17px;margin-bottom:4px">Cerca su internet</h3><p class="sub">Cerco il prodotto su Open Food Facts, il database libero delle etichette. Aggiungi la marca per trovarlo meglio.</p><div class="bar"><label class="btn pri" style="display:inline-flex;align-items:center;cursor:pointer">Scansiona il codice a barre<input type="file" id="wscan" accept="image/*" capture="environment" hidden></label></div><div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input id="wcode" inputmode="numeric" placeholder="oppure scrivi il codice (8 o 13 cifre)"><button type="button" class="btn" id="wcodego">Cerca codice</button></div><div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input id="wq" value="'+esc(q)+'"><button type="button" class="btn" id="wgo">Cerca per nome</button></div><div id="wres"></div><div class="bar" style="margin-top:8px"><button type="button" class="btn pri" id="wai">Cerca su tutto il web (Google)</button><button type="button" class="btn" id="wman">Inserisco io i valori dell\'etichetta</button><button type="button" class="btn" id="wclose">Chiudi</button></div>';
+ box.innerHTML='<h3 style="font-size:17px;margin-bottom:4px">Cerca su internet</h3><p class="sub">Cerco il prodotto su Open Food Facts, il database libero delle etichette. Aggiungi la marca per trovarlo meglio.</p><div class="bar"><button type="button" class="btn pri" id="wscan">📷 Scansiona il codice a barre</button></div><div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input id="wcode" inputmode="numeric" placeholder="oppure scrivi il codice (8 o 13 cifre)"><button type="button" class="btn" id="wcodego">Cerca codice</button></div><div class="add" style="grid-template-columns:minmax(0,1fr) auto"><input id="wq" value="'+esc(q)+'"><button type="button" class="btn" id="wgo">Cerca per nome</button></div><div id="wres"></div><div class="bar" style="margin-top:8px"><button type="button" class="btn pri" id="wai">Cerca su tutto il web (Google)</button><button type="button" class="btn" id="wman">Inserisco io i valori dell\'etichetta</button><button type="button" class="btn" id="wclose">Chiudi</button></div>';
  box.scrollIntoView({block:"nearest"});$("#wclose").onclick=()=>{box.hidden=true;box.innerHTML=""};
  $("#wman").onclick=()=>{const nm=(row&&row.querySelector("[data-k=n]")?row.querySelector("[data-k=n]").value.trim():"")||$("#wq").value.trim()||q;openFoodForm(nm,n=>{if(row&&row.querySelector("[data-k=n]"))row.querySelector("[data-k=n]").value=n;done&&done()})};
  let res=[];
@@ -924,10 +958,7 @@ function webSearch(q,row,done){const box=foodBox();box.hidden=false;
    p.ean=code;res=[p];list();const b=$('#wres button[data-i="0"]');if(b)b.click()}
   catch(e){const m=e&&e.message||"errore";$("#wres").innerHTML='<p class="sub">'+(/not a function|leggiWeb/i.test(m)?"La ricerca su internet non è ancora attiva: va aggiornato Codice.gs in Apps Script.":"Ricerca del codice non riuscita ("+esc(m)+"). Riprova tra poco.")+"</p>"}};
  $("#wcodego").onclick=()=>byCode($("#wcode").value);
- $("#wscan").onchange=async e=>{const fl=e.target.files&&e.target.files[0];e.target.value="";if(!fl)return;$("#wres").innerHTML='<p class="sub">Leggo il codice a barre…</p>';
-  let code=null;try{code=await decodeBarcode(fl)}catch(err){}
-  if(!code){$("#wres").innerHTML='<p class="sub">Non riesco a leggere il codice nella foto. Riprova da più vicino, con il codice dritto e ben illuminato, oppure scrivi le cifre sotto le barre.</p>';return}
-  byCode(code)};
+ $("#wscan").onclick=async()=>{const c=await scanCode();if(c)byCode(c)};
  $("#wgo").onclick=go;$("#wq").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}});
  $("#wres").onclick=e=>{const b=e.target.closest("button[data-i]"),ob=e.target.closest("button[data-o]");
   if(b){const p=res[+b.dataset.i];$("#wres").dataset.sel=b.dataset.i;
@@ -1224,12 +1255,12 @@ function renderShop(){
   $("#mealsel").innerHTML=h}
  const meals=mealsInRange(),items=shopItems();
  $("#shopinfo").textContent=meals.length?"Calcolata da "+meals.length+" pasti nei giorni accesi. ×2, ×3 = in quanti pasti serve quell'alimento. Per i piatti senza ingredienti li ricavo dal nome (tieni il dito o il mouse su una voce per vedere da quale piatto viene). Gli ingredienti delle ricette del ricettario sono in riquadri a parte. Le verdure di contorno aggiungile a mano.":"Nessun piatto nei giorni scelti: scegli i pasti nel Menu o cambia le date.";
- SHOPI=[];const grp={};items.forEach(i=>{const g=grpOf(i);(grp[g]=grp[g]||[]).push(i)});
+ SHOPI=[];let SHID=0;const grp={};items.forEach(i=>{const g=grpOf(i);(grp[g]=grp[g]||[]).push(i)});
  const rn={};meals.forEach(m=>{const p=dishOf(m);if(p&&p.ric&&p.ingr.some(i=>i.n))rn[p.nome]=(rn[p.nome]||0)+1});
  const head=g=>{if(/^Dal ricettario · /.test(g)){const n=g.slice(17);return'<h3><span style="font-weight:500;color:var(--mut)">Dal ricettario</span><br>'+esc(n)+(rn[n]>1?' <span class="times">×'+rn[n]+'</span>':"")+"</h3>"}
   if(g==="Piatti senza ingredienti")return'<h3>Piatti senza ingredienti</h3><p class="sub" style="margin:0 0 6px">Non ho riconosciuto alimenti nel nome: aggiungili a mano se servono.</p>';return"<h3>"+esc(g)+"</h3>"};
  $("#shop").innerHTML=Object.keys(grp).sort(grpOrd).map(g=>'<div class="grp">'+head(g)+grp[g].sort((a,b)=>a.preso-b.preso||a.voce.localeCompare(b.voce)).map(i=>{
-  const id="c"+btoa(unescape(encodeURIComponent(i.voce+(i.man?"m":"")))).replace(/[^a-z0-9]/gi,"");
+  const id="c"+btoa(unescape(encodeURIComponent(i.voce+(i.man?"m":"")))).replace(/[^a-z0-9]/gi,"")+"_"+(SHID++);   // numero in coda: la stessa voce può stare in due gruppi
   if(i.nofood)return'<div class="it"><span style="padding:6px 0">'+esc(i.voce)+(i.n>1?' <span class="times">×'+i.n+"</span>":"")+"</span></div>";
   if(i.xm)return'<div class="it done"><input type="checkbox" id="'+id+'" checked disabled><label for="'+id+'" title="'+esc(i.da.join(", "))+'">'+esc(i.voce)+(i.n>1?' <span class="times">×'+i.n+"</span>":"")+' <small style="color:var(--mut);text-decoration:none">· pasto escluso</small></label></div>';
   return '<div class="it'+(i.preso?" done":"")+'"><input type="checkbox" id="'+id+'" data-v="'+esc(i.voce)+'" data-m="'+(i.man?1:0)+'"'+(i.preso?" checked":"")+'><label data-ii="'+(SHOPI.push(i)-1)+'" title="Tocca per vedere in quali pasti serve">'+esc(i.voce)+' <span class="times">×'+(i.n||1)+"</span>"+(i.nx?' <small style="color:var(--mut)">· '+(i.nx===1?"più 1 pasto escluso":"più "+i.nx+" pasti esclusi")+'</small>':"")+"</label>"+fzHtml(i)+(i.man?'<button class="x" data-del="'+esc(i.voce)+'" aria-label="Elimina">×</button>':"")+"</div>"}).join("")+"</div>").join("");
@@ -2458,6 +2489,12 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))!important;backgroun
 .fz{color:#5bb5ff;font-size:12px;line-height:1.25;text-align:right}
 .fzok{min-height:32px!important;padding:0 12px!important;font-size:13px!important;border-radius:999px!important;background:color-mix(in srgb,#5bb5ff 18%,var(--card))!important;box-shadow:none!important;border:0!important;color:var(--ink)!important}
 .shml{display:grid;gap:6px;margin:8px 0}.shml>div{display:flex;justify-content:space-between;gap:12px;background:var(--card);border-radius:14px;padding:9px 12px}.shml small{color:var(--mut)}.shml>div>span:last-child{white-space:nowrap;font-weight:600}
+#scdlg{border:0;border-radius:20px;padding:18px;width:min(460px,94vw);background:var(--card,var(--bg));color:var(--ink);box-shadow:0 20px 60px #0008}
+#scdlg::backdrop{background:#000a}
+#scvb{position:relative;margin-bottom:12px;border-radius:14px;overflow:hidden;background:#06122a}
+#scvid{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+#scvb::after{content:"";position:absolute;inset:28% 10%;border:3px solid #ffd54a;border-radius:12px;pointer-events:none}
+#sctl{position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 14px;border-radius:12px;border:0;background:#06122acc;color:#fff;font-weight:600}#sctl[aria-pressed=true]{background:#ffd54a;color:#06122a}
 </style>
 </body>
 </html>
