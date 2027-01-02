@@ -288,14 +288,14 @@ textarea.cp{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;bor
 
 <script>
 (function(){try{var tm=localStorage.getItem("tema");if(tm==="light"||tm==="dark")document.documentElement.setAttribute("data-theme",tm)}catch(e){}})();
-window.APPV="202701021007";
+window.APPV="202701021643";
 (function(){var res;window.FB_READY=new Promise(function(r){res=r});window.__fbReady=res;
 function mk(){var ok=function(){},ko=function(){};var t={withSuccessHandler:function(f){ok=f;return p},withFailureHandler:function(f){ko=f;return p}};
 var p=new Proxy(t,{get:function(o,k){if(k in o)return o[k];return function(){var a=arguments;window.FB_READY.then(function(){return window.FBAPI[k].apply(null,a)}).then(function(r){ok(r)},function(e){ko(e instanceof Error?e:new Error(String(e&&(e.code||e.message)||e)))})}}});return p}
 window.google={script:{get run(){return mk()}}};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});})();
 </script>
-<script src="fb.js?v=202701021007" defer></script>
+<script src="fb.js?v=202701021643" defer></script>
 <script type="text/x-app" id="appmain">
 {
 const SID="1ACq_jz4RcEhLl0Z4-DDDnCzmoAIs2SFkIK208GUnJsY";
@@ -783,7 +783,7 @@ function refMeal(text){const t=" "+norm(text||"")+" ";
  // resta altro da stimare oltre al riferimento? (es. "avanzi di ieri sera più una mela", "metà degli avanzi")
  const rest=t.replace(/avanz\w*|rimast\w*|stess[oa]|uguale|quell\w*|come|\bieri\b|altro ?ieri|stamattina|stamani|stasera|oggi|\bsera\b|cena|pranzo|mezzogiorno|colazione|merenda|pomeriggio|spuntino|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|mangiat\w*|\bho\b|\bdi\b|\bdel\w*|\bdell\b|\bdegli\b|\bdei\b|\bil\b|\blo\b|\bla\b|\bi\b|\bgli\b|\ble\b|\ba\b|\bal\w*|\bda\b|\be\b|\bmi\w*|\bsono\b|\bstat\w*|pasto|piatto|porzion\w*|\bl\b|[^a-z0-9 ]/g," ").trim();
  r.only=!rest;return r}
-window.__ref={refMeal:t=>refMeal(t),dia:()=>DIA,dmy:d=>dmy(d),est:(t,i)=>estimateMeal(t,i)};   // per le prove
+window.__ref={alim:()=>ALIM.filter(f=>f.ean).map(f=>f.n+"="+f.ean),refMeal:t=>refMeal(t),dia:()=>DIA,dmy:d=>dmy(d),est:(t,i)=>estimateMeal(t,i)};   // per le prove
 async function estimateMeal(text,imgs){const names=ALIM.map(f=>f.n).join("; ");imgs=imgs||[];
  let ref=null;if(text&&!imgs.length){if(!DIA.rows)try{await loadDiario()}catch(e){}ref=refMeal(text)}
  if(ref&&ref.rows.length&&ref.only)return{titolo:(ref.nome||"Avanzi di "+ref.label),items:ref.rows.map(z=>({n:z.n,q:z.q,u:z.u||"g"})),ref};
@@ -1344,7 +1344,23 @@ function dpFind(voce){const F=window.FB&&window.FB.dispensa&&window.FB.dispensa(
 function fzHtml(i){if(i.preso||i.xm)return"";const T=[["❄ In freezer: ",fzFind(i.voce)],["🫙 In dispensa: ",dpFind(i.voce)]].filter(x=>x[1].length);if(!T.length)return"";
  const txt=L=>L.slice(0,3).map(x=>(x.q!=null&&x.q!==""?x.q+" · ":"")+x.where+(fzKey(x.n)!==fzKey(i.voce)?" ("+x.n+")":"")).join("; ")+(L.length>3?"; …":"");
  return'<span class="fzw"><small class="fz">'+T.map(([t,L])=>t+esc(txt(L))).join("<br>")+'</small><button type="button" class="btn fzok" data-fzok="'+esc(i.voce)+'" data-m="'+(i.man?1:0)+'">Ce l\'ho</button></span>'}
-window.__fzChanged=()=>{if(tab==="spesa")renderShop()};
+window.__fzChanged=()=>{if(tab==="spesa")renderShop();pantrySync()};setTimeout(pantrySync,4000)
+// prodotti scansionati in Dispensa e Freezer: li aggiungo agli Alimenti con i valori dell'etichetta (Open Food Facts)
+let PSYNC=false,PSYNCT=0;async function pantrySync(){if(PSYNC||!window.FB||!FB.dispensa)return;let ready=false;try{ready=ALIM.length>50}catch(e){}if(!ready){if(PSYNCT++<20)setTimeout(pantrySync,3000);return}PSYNC=true;
+ try{const dp=(FB.dispensa&&FB.dispensa())||{},fz=(FB.freezer&&FB.freezer())||{},L={};
+  Object.entries(dp.codes||{}).forEach(([c,x])=>{const n=x&&(x.n||x);if(typeof n==="string"&&n.trim())L[c]={n:n.trim(),da:"Dispensa"}});
+  Object.entries(fz.codes||{}).forEach(([c,n])=>{if(!L[c]&&typeof n==="string"&&n.trim())L[c]={n:n.trim(),da:"Freezer"}});
+  let tried={};try{tried=JSON.parse(localStorage.getItem("menu_psync")||"{}")}catch(e){}
+  const todo=Object.keys(L).map(c=>[SCAN.good(c),c]).filter(([g])=>g&&!/^0?2/.test(g)&&!ALIM.some(f=>f.ean===g)&&!(tried[g]>Date.now()-7*864e5)).slice(0,12);
+  if(!todo.length)return;const got=[];
+  for(const[g,c]of todo){let pr=null,bad=false;try{pr=await offByCode(g)}catch(e){bad=true}
+   if(!pr||pr.v.kcal==null){if(!bad)tried[g]=Date.now();continue}   // non trovato: riprovo tra una settimana; trovato: se il salvataggio si perde, lo rifaccio
+   const same=ALIM.find(f=>f.n.toLowerCase()===L[c].n.toLowerCase());   // stesso nome già usato: tengo il tuo nome e aggiungo la marca per non toccare l'altro
+   pr.nome=L[c].n;if(!same)pr.marca="";else if(!pr.marca)pr.marca="("+L[c].da.toLowerCase()+")";pr.ean=g;pr.src="Open Food Facts (etichetta) · da "+L[c].da;
+   const f=saveProduct(pr);if(f)got.push(f.n)}
+  try{localStorage.setItem("menu_psync",JSON.stringify(tried))}catch(e){}
+  if(got.length){toast("Da Dispensa e Freezer: "+got.length+(got.length===1?" alimento aggiunto":" alimenti aggiunti")+" agli Alimenti ("+got.slice(0,3).join(", ")+(got.length>3?"…":"")+")");if(tab==="ricette"&&RV.f==="al")renderAlimenti()}}
+ catch(e){}finally{PSYNC=false}};
 let SHOPI=[];
 // con la tastiera aperta il primo tocco chiude la tastiera e l'elenco si sposta: il tocco su un risultato vale subito
 (()=>{let st=null;const SEL="#pk button,#rbody button,#pfs button,#pprev button,#mpa button,#mdays button";
