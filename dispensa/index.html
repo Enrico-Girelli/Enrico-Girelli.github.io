@@ -22,6 +22,11 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 header{color:var(--on);padding-top:calc(18px + env(safe-area-inset-top))}
 h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
 #sum{margin:4px 0 14px;min-height:1.45em}#top{display:flex;justify-content:space-between;align-items:center;gap:12px}#set{flex:none;min-height:44px;padding:0;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#tw{display:flex;align-items:center;gap:8px}#tabs{flex:1;min-width:0}
+/* frecce solo dove si usa il mouse: sul telefono si scorre col dito */
+.ar{display:none;flex:none;width:44px;height:44px;border-radius:12px;background:#ffffff26;color:#fff}.ar:disabled{opacity:.35;cursor:default}
+.ar svg{display:block;width:24px;height:24px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover) and (pointer:fine){.ar{display:block}}
 #tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 12px;scrollbar-width:none}
 #tabs button{flex:none;min-height:44px;padding:0 15px;border-radius:12px;background:#ffffff26;color:#fff;font-weight:600}
 #tabs button[aria-pressed=true]{background:#fff;color:#0c3f94}
@@ -29,7 +34,7 @@ h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
 </style>
 <header><div class="w"><div id="top"><h1>Dispensa</h1><button id="set" hidden>Impostazioni</button></div><p id="sum" role="status"></p><div id="find" hidden>
 <input class="f" id="q" type="search" placeholder="Cerca in tutta la dispensa" aria-label="Cerca in tutta la dispensa" autocomplete="off">
-<div id="tabs" role="group" aria-label="Scegli lo sportello"></div></div></div></header>
+<div id="tw"><button type="button" class="ar" id="tp" aria-label="Sportello precedente" title="Sportello precedente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div id="tabs" role="group" aria-label="Scegli lo sportello"></div><button type="button" class="ar" id="tn" aria-label="Sportello successivo" title="Sportello successivo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div></div></header>
 <style>
 main{padding-bottom:210px}
 .dr{background:var(--card);border-radius:16px;margin-bottom:12px;overflow:hidden}
@@ -119,4 +124,4 @@ dialog .f{margin-top:4px;color:var(--ink)}
 <h3>Copia di sicurezza</h3><p>Copia l’elenco e tienilo dove vuoi. Se lo incolli qui, l’app aggiunge le voci mancanti e non cancella niente.</p>
 <button class="pl" id="copy">Copia l’elenco</button><textarea class="f" id="imp" aria-label="Elenco da incollare" placeholder="Incolla qui un elenco"></textarea><p id="im" role="status"></p><button class="go" id="ib">Aggiungi le voci</button>
 <h3>Accesso</h3><p id="who"></p><button class="pl" id="out">Esci (anche da Menu di casa)</button></dialog>
-<script src="fb.js?v=6"></script><script src="scan.js?v=6"></script><script src="app.js?v=6"></script></body></html>
+<script src="fb.js?v=7"></script><script src="scan.js?v=7"></script><script src="app.js?v=7"></script></body></html>

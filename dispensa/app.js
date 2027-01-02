@@ -75,6 +75,7 @@ function draw(){if(!seen)return;
  const net=navigator.onLine===false?"Senza rete: le modifiche partono appena torna":meta.pending?"Salvo…":"";
  $("sum").textContent=net||I.length+(I.length===1?" alimento":" alimenti")+(FIN.length?" · "+FIN.length+(FIN.length===1?" finito":" finiti"):", condivisi con la famiglia");
  $("tabs").innerHTML=`<button data-t="fin" aria-pressed="${!q&&tab==="fin"}">Finiti${FIN.length?` <b class="nb">${FIN.length}</b>`:""}</button>`+FR.map(f=>`<button data-t="${esc(f.id)}" aria-pressed="${!q&&tab===f.id}">${esc(short(f.n))}</button>`).join("");
+ $("tp").disabled=tab==="fin";$("tn").disabled=!FR.length||tab===FR[FR.length-1].id;
  let h;
  if(q){const L=I.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w)));h=`<section class="dr">${(L.map(i=>row(i,1)).join("")+FIN.filter(i=>q.split(/\s+/).every(w=>norm(i.n).includes(w))).map(frow1).join(""))||'<p class="no">In dispensa non c’è.</p>'}</section>`}
  else if(tab==="fin")h=`<section class="dr"><h2><span>Finiti${FIN.length?"":" <em>niente da ricomprare</em>"}</span></h2>${FIN.map(frow1).join("")||'<p class="no">Quando un alimento arriva a zero lo trovi qui.</p>'}</section>`;
@@ -86,7 +87,12 @@ function draw(){if(!seen)return;
 // nelle linguette in alto "Sportello" è sottinteso
 const short=n=>cap(n.replace(/^sportello\s+(?=\S)/i,""));
 const go=t=>{tab=t;ls("dispensa.tab",t);$("q").value=""};
-const show=()=>{const b=$("tabs").querySelector("[aria-pressed=true]");if(b)$("tabs").scrollLeft=b.offsetLeft-$("tabs").offsetLeft-16};
+const show=()=>{const b=$("tabs").querySelector("[aria-pressed=true]");if(b)$("tabs").scrollLeft=b.offsetLeft-$("tabs").offsetLeft-($("tabs").clientWidth-b.offsetWidth)/2};
+// frecce: sportello precedente o successivo; anche la rotella del mouse scorre la barra
+const order=()=>["fin",...FR.map(f=>f.id)];
+const step=k=>{const t=order()[order().indexOf(tab)+k];if(!t)return;go(t);if(t!=="fin")$("d").value=t;draw();show()};
+$("tp").onclick=()=>step(-1);$("tn").onclick=()=>step(1);
+$("tabs").addEventListener("wheel",e=>{const t=$("tabs");if(t.scrollWidth<=t.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.preventDefault();t.scrollLeft+=e.deltaY},{passive:false});
 $("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;go(b.dataset.t);if(tab!=="fin")$("d").value=tab;draw();show()};
 function toast(t,u){$("tt").textContent=t;$("undo").hidden=!u;$("toast").hidden=false;clearTimeout(tm);tm=setTimeout(()=>$("toast").hidden=true,7000)}
 function prev(){const p=parse($("n").value);$("prev").textContent=p.n?(p.q==null?"Senza quantità: ":num(p.q)+" × ")+p.n:"Scrivi nome e quantità, poi scegli lo sportello"}
